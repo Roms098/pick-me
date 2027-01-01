@@ -1,0 +1,575 @@
+(function () {
+  'use strict';
+  const { T, los, ray, findPath, walk, noticeRate } = Logic, A = Art, $ = s => document.querySelector(s);
+  const view = $('#view'), ctx = view.getContext('2d'), calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
+  let VW = 480, VH = 270;
+  const [dark, dg] = A.cv(480, 270), TAU = Math.PI * 2;
+  const clamp = (v, a, b) => v < a ? a : v > b ? b : v, hyp = Math.hypot, rand = (a, b) => a + Math.random() * (b - a), pickOf = a => a[Math.floor(Math.random() * a.length)];
+  const angd = (a, b) => { let d = (a - b) % TAU; if (d > Math.PI) d -= TAU; if (d < -Math.PI) d += TAU; return d; };
+  const store = { get(k, d) { try { const v = localStorage.getItem('rotward.' + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem('rotward.' + k, JSON.stringify(v)); } catch (e) { /* private mode: nothing is kept */ } } };
+
+  const DIFF = {
+    quiet:  { name: 'Quiet',  walkers: 4, dmg: 0.65, sense: 0.75, ammo: 8, cap: 10 },
+    hunted: { name: 'Hunted', walkers: 6, dmg: 1,    sense: 1,    ammo: 5, cap: 13 },
+    rotten: { name: 'Rotten', walkers: 8, dmg: 1.35, sense: 1.25, ammo: 3, cap: 17 },
+  };
+  const KIND = {
+    walker:  { hp: 70,  slow: 20, fast: 56,  dmg: 16, r: 6, hear: 1,   wind: 0.5,  skins: ['patient', 'nurse', 'doctor'] },
+    runner:  { hp: 50,  slow: 28, fast: 101, dmg: 13, r: 6, hear: 1.1, wind: 0.34, skins: ['runner'] },
+    listener:{ hp: 90,  slow: 24, fast: 92,  dmg: 22, r: 6, hear: 1.9, wind: 0.36, skins: ['listener'], blind: 1 },
+    butcher: { hp: 420, slow: 30, fast: 72,  dmg: 42, r: 9, hear: 1.4, wind: 0.85, skins: ['butcher'] },
+  };
+  let G = null, mode = 'menu', diff = store.get('diff', 'quiet'), muted = store.get('muted', false), touch = matchMedia('(pointer:coarse)').matches;
+  if (!DIFF[diff]) diff = 'quiet';
+  const keys = {}, mouse = { x: 0, y: 0, on: false }, stick = { id: null, x: 0, y: 0, dx: 0, dy: 0 };
+
+  /* ================= setup ================= */
+  function newGame(seed) {
+    const D = DIFF[diff], m = Logic.generate(seed === undefined ? (Math.random() * 1e9) | 0 : seed);
+    const floor = A.paintMap(m);
+    G = {
+      m, D, floor, fg: floor.getContext('2d'), t: 0, zs: [], fx: [], nums: [], shots: [], rings: [], falls: [], items: m.items.slice(), found: 0, power: false, shake: 0, flash: 0, kills: 0, hides: 0, over: false, banner: 0, seen: new Uint8Array(m.W * m.H), siren: 0, goalT: 0, danger: 0,
+      p: { x: m.start.cx * T + 12, y: m.start.cy * T + 12, hp: 100, st: 100, a: Math.PI / 2, dir: 0, step: 0, crouch: false, light: true, hide: null, back: null, inv: 0, cd: 0, swing: 0, swa: 0, ammo: D.ammo, bottle: 2, bandage: 1, busy: null, held: false, stepS: 0, breathT: 0, still: 0, tired: false, loud: 0, moving: false },
+    };
+    G.fogC = A.cv(m.W, m.H); G.fogI = G.fogC[1].createImageData(m.W, m.H);
+    for (let i = 0; i < m.W * m.H; i++) G.fogI.data[i * 4 + 3] = 255;
+    G.cam = { x: G.p.x, y: G.p.y };
+    for (let i = 0; i < D.walkers; i++) spawn('walker', 12);
+    spawn('runner', 20); spawn('listener', 20);
+    $('#log').textContent = '';
+    log('You wake to the smell of rot. The ward is dark.'); banner(pickOf(['The ward', 'Lights out', 'Visiting hours']));
+    setHud(true); tips(); mode = 'play'; show(null);
+  }
+  function spawn(kind, minSteps) {
+    const m = G.m, k = KIND[kind], px = Math.floor(G.p.x / T), py = Math.floor(G.p.y / T), d = Logic.flood(m, px, py);
+    for (let i = 0; i < 400; i++) {
+      const x = 1 + Math.floor(Math.random() * (m.W - 2)), y = 1 + Math.floor(Math.random() * (m.H - 2)), v = d[y * m.W + x];
+      if (m.g[y * m.W + x] !== 1 || v < minSteps - (i >> 4) || v < 7) continue;
+      if (los(m, G.p.x, G.p.y, x * T + 12, y * T + 12)) continue;
+      const z = { kind, k, skin: pickOf(k.skins), x: x * T + 12, y: y * T + 12, a: rand(0, TAU), hp: k.hp, st: 'patrol', see: 0, path: null, pi: 0, think: rand(0, 1), wait: rand(0, 3), step: rand(0, 9), cd: 0, wind: 0, stun: 0, last: null, lost: 0, groan: rand(1, 9), ph: rand(0, 4), dir: 0, sawHide: false, sus: 0, flash: 0, mark: 0 };
+      G.zs.push(z); return z;
+    }
+    return null;
+  }
+
+  /* ================= messages ================= */
+  function log(s, c) { const e = document.createElement('p'); e.textContent = s; if (c) e.className = c; const L = $('#log'); L.appendChild(e); while (L.children.length > 4) L.firstChild.remove(); setTimeout(() => { e.style.opacity = 0; }, 5200); setTimeout(() => e.remove(), 6400); }
+  function banner(s) { const b = $('#banner'); b.textContent = s; b.style.opacity = 1; G.banner = 2.4; }
+  const TIPS = () => touch ? ['Drag the left side to walk. Push to the edge to run.', 'Running is loud. Crouch and nothing hears you.', 'Stand by a locker or bed, then tap Hide.', 'Throw a bottle to pull them away from you.']
+    : ['WASD to walk, hold Shift to run.', 'Running is loud. Press C to crouch: nothing hears you.', 'Stand by a locker or bed and press E to hide.', 'Press 2 to throw a bottle and pull them away.'];
+  let tipTimers = [];
+  function tips() {
+    tipTimers.forEach(clearTimeout); tipTimers = []; $('#tip').style.opacity = 0;
+    if (store.get('runs', 0) > 2) return;
+    TIPS().forEach((s, i) => { tipTimers.push(setTimeout(() => { const e = $('#tip'); if (mode !== 'play') return; e.textContent = s; e.style.opacity = 1; }, 3000 + i * 9000), setTimeout(() => { $('#tip').style.opacity = 0; }, 8500 + i * 9000)); });
+  }
+
+  /* ================= noise and damage ================= */
+  const pan = x => clamp((x - G.p.x) / 200, -1, 1), vol = (x, y) => clamp(1 - hyp(x - G.p.x, y - G.p.y) / 330, 0, 1);
+  const play = (n, x, y, v) => { const k = vol(x, y) * (v || 1); if (k > 0.03) Sfx.play(n, k, pan(x)); };
+  function noise(x, y, r, mine) {
+    if (r > 50) G.rings.push({ x, y, r, t: 0 });
+    for (const z of G.zs) {
+      if (z.stun > 0.5) continue;
+      const d = hyp(z.x - x, z.y - y), reach = r * z.k.hear * G.D.sense * (los(G.m, x, y, z.x, z.y) ? 1 : 0.7);
+      if (d > reach) continue;
+      if (z.st === 'chase' && !z.k.blind) continue;
+      z.last = { x, y }; z.path = null; z.think = 0; z.wait = 0;
+      if (z.k.blind) { if (z.st !== 'chase') alert(z); z.st = 'chase'; z.lost = 0; }
+      else { if (z.st === 'patrol') { z.mark = 1; play('groan', z.x, z.y); } z.st = 'look'; z.sus = Math.max(z.sus, mine ? 5 : 3.5); }
+    }
+  }
+  function alert(z) { z.mark = 1; play(z.kind === 'butcher' ? 'roar' : 'alert', z.x, z.y); if (hyp(z.x - G.p.x, z.y - G.p.y) < 70 && !G.p.hide && G.t - (G.scared || -99) > 20) { G.scared = G.t; Sfx.play('scare'); G.shake = 5; } }
+  function chase(z) { if (z.st !== 'chase') alert(z); z.st = 'chase'; z.see = 1; z.lost = 0; z.last = { x: G.p.x, y: G.p.y }; z.think = 0; }
+  function num(x, y, s, c) { G.nums.push({ x, y, s, c, t: 0 }); }
+  function gore(x, y, n, a) {
+    A.splat(G.fg, x, y, 0.5 + n / 30, 0.95, G.m);
+    for (let i = 0; i < n; i++) { const b = a === undefined ? rand(0, TAU) : a + rand(-0.7, 0.7), s = rand(20, 130); G.fx.push({ x, y, z: rand(6, 16), vx: Math.cos(b) * s, vy: Math.sin(b) * s * 0.8, vz: rand(10, 70), t: 0, c: pickOf(['#a5131f', '#7c0d16', '#d1222f']), s: rand(1, 3) | 0 }); }
+  }
+  function hurtZ(z, dmg, a, sneak) {
+    z.hp -= dmg; z.flash = 0.1; z.stun = Math.max(z.stun, z.kind === 'butcher' ? 0.08 : 0.38); if (z.kind !== 'butcher') z.wind = 0; z.hurt = 0.28;
+    push(z, Math.cos(a) * (z.kind === 'butcher' ? 2 : 8), Math.sin(a) * (z.kind === 'butcher' ? 2 : 8), z.k.r);
+    gore(z.x, z.y, sneak ? 22 : 12, a); play('hit', z.x, z.y); num(z.x, z.y - 30, sneak ? 'Silent kill' : String(Math.round(dmg)), sneak ? '#9cc47e' : '#f0d9a0');
+    if (z.hp > 0) { chase(z); return; }
+    gore(z.x, z.y, 26, a); G.falls.push({ who: z.skin, x: z.x, y: z.y, dir: Math.cos(a) > 0 ? 3 : 2, t: 0 });
+    G.zs.splice(G.zs.indexOf(z), 1); G.kills++;
+    log(z.kind === 'butcher' ? 'The Butcher is down.' : pickOf(['It stops moving.', 'It drops, still twitching.', 'You put it down.']), 'good');
+  }
+  function hurtP(dmg, a, why) {
+    const p = G.p; if (p.inv > 0 || G.over) return;
+    dmg = Math.round(dmg * G.D.dmg); p.hp -= dmg; p.inv = 0.7; p.busy = null; G.flash = 1; G.stop = 0.08; G.shake = calm ? 0 : 6;
+    gore(p.x, p.y, 12, a); Sfx.play('hurt'); num(p.x, p.y - 30, '-' + dmg, '#ff6a6a'); push(p, Math.cos(a) * 7, Math.sin(a) * 7, 6);
+    if (navigator.vibrate) try { navigator.vibrate(60); } catch (e) { /* not allowed here */ }
+    if (p.hp <= 0) { p.hp = 0; G.falls.push({ who: 'player', x: p.x, y: p.y, dir: Math.cos(a) > 0 ? 3 : 2, t: 0 }); G.over = 'dead'; G.why = why; G.endT = 1.6; gore(p.x, p.y, 40); Sfx.play('scare'); }
+  }
+
+  /* ================= movement ================= */
+  function solid(x, y) { return !walk(G.m, Math.floor(x / T), Math.floor(y / T)); }
+  function push(o, dx, dy, r) {
+    const h = r * 0.62, free = (x, y) => !solid(x - r, y - h) && !solid(x + r, y - h) && !solid(x - r, y + h) && !solid(x + r, y + h);
+    let moved = false; const n = Math.max(1, Math.ceil(Math.max(Math.abs(dx), Math.abs(dy)) / 6));
+    for (let i = 0; i < n; i++) { if (free(o.x + dx / n, o.y)) { o.x += dx / n; moved = true; } if (free(o.x, o.y + dy / n)) { o.y += dy / n; moved = true; } }
+    return moved;
+  }
+  const dirOf = a => { const c = Math.cos(a), s = Math.sin(a); return Math.abs(c) > Math.abs(s) * 0.9 ? (c > 0 ? 2 : 3) : s > 0 ? 0 : 1; };
+  const centre = o => ({ x: (o.x + o.w / 2) * T, y: (o.y + o.h / 2) * T });
+
+  /* ================= player ================= */
+  function target() {
+    const p = G.p, m = G.m; let best = null, bd = 34;
+    if (p.hide) return { kind: 'leave', label: 'Get out', icon: 'hide' };
+    for (const o of m.props) {
+      if (!o.hide && !o.search && o !== m.generator && o !== m.shutter) continue;
+      if (o.search && o.done) continue;
+      const nx = clamp(p.x, o.x * T, (o.x + o.w) * T), ny = clamp(p.y, o.y * T, (o.y + o.h) * T), d = hyp(nx - p.x, ny - p.y);
+      const key = o === m.generator || o === m.shutter ? -99 : 0; if (d < 25 && d + key < bd) { bd = d + key; best = o; }
+    }
+    if (!best) return null;
+    if (best === m.generator) return G.power ? null : { kind: 'power', o: best, label: G.found < 5 ? 'Needs ' + (5 - G.found) + ' more' : 'Restore power', icon: 'power', off: G.found < 5 };
+    if (best === m.shutter) return { kind: 'exit', o: best, label: G.power ? 'Raise shutter' : 'No power', icon: 'exit', off: !G.power };
+    return best.hide ? { kind: 'hide', o: best, label: 'Hide', icon: 'hide' } : { kind: 'search', o: best, label: 'Search', icon: 'search' };
+  }
+  function act() {
+    const p = G.p, t = target(); if (!t || G.over) return;
+    if (p.busy) { p.busy = null; return; }
+    if (t.kind === 'leave') { p.x = p.back.x; p.y = p.back.y; p.hide = null; p.held = false; Sfx.play('locker'); noise(p.x, p.y, 34, true); return; }
+    if (t.kind === 'hide') {
+      for (const z of G.zs) z.sawHide = z.st === 'chase' && !z.k.blind && z.lost < 0.35 && los(G.m, z.x, z.y, p.x, p.y);
+      p.back = { x: p.x, y: p.y }; const c = centre(t.o); p.x = c.x; p.y = c.y; p.hide = t.o; p.crouch = false; p.breathT = 0; G.hides++; Sfx.play('locker');
+      if (G.zs.some(z => z.sawHide)) log('It saw you get in.', 'bad'); else if (G.hides === 1) log('Hidden. Hold your breath when one is close.');
+      return;
+    }
+    if (t.off) { log(t.kind === 'power' ? 'The fuse box is missing ' + (5 - G.found) + '.' : 'Dead. The shutter needs power.'); Sfx.play('click'); return; }
+    p.busy = { kind: t.kind, o: t.o, t: 0, need: t.kind === 'search' ? 1.3 : t.kind === 'power' ? 2 : 3.5, n: 0 };
+  }
+  function finishBusy(b) {
+    const p = G.p;
+    if (b.kind === 'search') {
+      b.o.done = true; const r = Math.random();
+      if (r < 0.3) { const n = Math.random() < 0.4 ? 2 : 1; p.ammo += n; log('Found ' + n + (n > 1 ? ' bullets.' : ' bullet.'), 'good'); Sfx.play('pick'); }
+      else if (r < 0.58) { p.bandage++; log('Found a bandage.', 'good'); Sfx.play('pick'); }
+      else if (r < 0.82) { p.bottle++; log('Found an empty bottle.', 'good'); Sfx.play('pick'); }
+      else log(pickOf(['Nothing but teeth.', 'Empty. Someone was here first.', 'Just stained paperwork.']));
+    } else if (b.kind === 'power') {
+      G.power = true; Sfx.play('power'); G.shake = 6; banner('They are awake'); log('The lights scream on. Get to the ambulance bay!', 'bad');
+      spawn('butcher', 16); spawn('runner', 16); const c = centre(G.m.generator); noise(c.x, c.y, 2000, false);
+    } else { G.over = 'won'; G.endT = 0.9; Sfx.play('power'); }
+    hud();
+  }
+  function nearest(maxD, arc) {
+    const p = G.p; let b = null, s = 1e9;
+    for (const z of G.zs) { const d = hyp(z.x - p.x, z.y - p.y); if (d > maxD || !los(G.m, p.x, p.y, z.x, z.y)) continue; const off = Math.abs(angd(Math.atan2(z.y - p.y, z.x - p.x), p.a)); if (off > arc) continue; const k = d + off * 40; if (k < s) { s = k; b = z; } }
+    return b;
+  }
+  const usingMouse = () => mouse.on && !touch;
+  function melee() {
+    const p = G.p; if (p.cd > 0 || p.hide || G.over) return;
+    if (p.st < 14) { num(p.x, p.y - 30, 'Tired', '#d8a93a'); return; }
+    if (!usingMouse()) { const z = nearest(46, 2.6); if (z) p.a = Math.atan2(z.y - p.y, z.x - p.x); }
+    p.busy = null; p.st -= 16; p.cd = 0.42; p.swing = 0.2; p.swung = true; p.swa = p.a; Sfx.play('swing'); let any = false;
+    for (const z of G.zs.slice()) {
+      const d = hyp(z.x - p.x, z.y - p.y), a = Math.atan2(z.y - p.y, z.x - p.x);
+      if (d > 32 + z.k.r || Math.abs(angd(a, p.a)) > 1 || !los(G.m, p.x, p.y, z.x, z.y)) continue;
+      const sneak = z.kind !== 'butcher' && z.st !== 'chase' && z.see < 0.6 && (z.k.blind || Math.abs(angd(z.a, a)) < 1.25);
+      hurtZ(z, sneak ? 999 : rand(27, 36), a, sneak); any = true; if (!sneak) noise(p.x, p.y, 95, true);
+    }
+    if (any) { G.shake = Math.max(G.shake, 2.5); G.stop = 0.06; }
+  }
+  function shoot() {
+    const p = G.p; if (p.cd > 0 || p.hide || G.over) return;
+    if (!p.ammo) { Sfx.play('click'); p.cd = 0.3; num(p.x, p.y - 30, 'Empty', '#aaa'); return; }
+    if (!usingMouse()) { const z = nearest(200, 2.2); if (z) p.a = Math.atan2(z.y - p.y, z.x - p.x); }
+    p.busy = null; p.ammo--; p.cd = 0.5; p.aim = 0.34; Sfx.play('shot'); G.shake = calm ? 0 : 5; G.muzzle = 0.09;
+    const a = p.a, max = ray(G.m, p.x, p.y, a, 260); let hit = null, hd = max;
+    for (const z of G.zs) { const dx = z.x - p.x, dy = z.y - p.y, f = dx * Math.cos(a) + dy * Math.sin(a), s = Math.abs(-dx * Math.sin(a) + dy * Math.cos(a)); if (f > 0 && f < hd && s < z.k.r + 5) { hd = f; hit = z; } }
+    G.shots.push({ x: p.x, y: p.y - 14, x2: p.x + Math.cos(a) * hd, y2: p.y - 14 + Math.sin(a) * hd, t: 0 });
+    if (hit) hurtZ(hit, 80, a, false);
+    noise(p.x, p.y, 430, true); hud();
+  }
+  function toss() {
+    const p = G.p; if (p.cd > 0 || p.hide || !p.bottle || G.over) return;
+    p.busy = null; p.bottle--; p.cd = 0.4; const want = usingMouse() ? clamp(hyp(mouse.x - sx(p.x), mouse.y - sy(p.y)), 30, 170) : 150, d = Math.min(want, ray(G.m, p.x, p.y, p.a, want) - 5);
+    G.fx.push({ bottle: 1, x: p.x, y: p.y, x0: p.x, y0: p.y, x1: p.x + Math.cos(p.a) * d, y1: p.y + Math.sin(p.a) * d, t: 0, dur: 0.25 + d / 320 }); Sfx.play('swing'); hud();
+  }
+  function heal() {
+    const p = G.p; if (!p.bandage || p.hp >= 100 || p.busy || G.over) return;
+    p.busy = { kind: 'heal', t: 0, need: 1.5, n: 0 };
+  }
+  const ACT = { act, melee, shoot, throw: toss, heal, crouch() { const p = G.p; if (!p.hide) p.crouch = !p.crouch; }, light() { G.p.light = !G.p.light; Sfx.play('click'); } };
+  function fire(a) { if (mode !== 'play' || !G || G.over) return; if (G.p.hide && a === 'melee') return; ACT[a](); hud(); }
+
+  function updP(dt) {
+    const p = G.p, m = G.m; let mx = 0, my = 0, run = false;
+    p.inv -= dt; p.cd -= dt; p.aim = (p.aim || 0) - dt; p.swing -= dt;
+    if (stick.id !== null) { mx = stick.dx; my = stick.dy; run = hyp(mx, my) > 0.97; }
+    else { mx = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0); my = (keys.KeyS || keys.ArrowDown ? 1 : 0) - (keys.KeyW || keys.ArrowUp ? 1 : 0); run = !!(keys.ShiftLeft || keys.ShiftRight); }
+    const mag = hyp(mx, my); p.moving = false; p.loud = 0;
+    if (p.hide) {
+      p.held = !!(keys.Space || keys.KeyQ || G.holdBreath) && !p.tired;
+      if (p.held) { p.st -= dt * 15; if (p.st <= 0) { p.st = 0; p.tired = true; log('You gasp for air!', 'bad'); Sfx.play('breath'); noise(p.x, p.y, 75, true); } }
+      else { p.st = Math.min(100, p.st + dt * 13); if (p.st > 30) p.tired = false; p.breathT -= dt; if (p.breathT < 0) { p.breathT = 2.4; Sfx.play('breath', 0.5); } }
+      return;
+    }
+    if (mag > 0.15 && !G.over) {
+      if (p.busy && p.busy.t > 0.12) p.busy = null;
+      if (run && p.crouch && stick.id === null) p.crouch = false;
+      run = run && !p.crouch && !p.tired && p.st > 0;
+      const sp = p.crouch ? 36 : run ? 112 : 64, k = Math.min(1, mag) / mag; const ox = p.x, oy = p.y;
+      push(p, mx * k * sp * dt, my * k * sp * dt, 6); const went = hyp(p.x - ox, p.y - oy); p.moving = went > 0.05;
+      if (run && p.moving) { p.st -= dt * 17; if (p.st <= 0) { p.st = 0; p.tired = true; } }
+      if (!usingMouse()) p.a += angd(Math.atan2(my, mx), p.a) * Math.min(1, dt * 12);
+      p.step += went / 9; p.stepS += went; if (p.stepS > (run ? 30 : 22)) { p.stepS = 0; Sfx.play('step', p.crouch ? 0.15 : run ? 1 : 0.5); const r = p.crouch ? 0 : run ? 180 : 58; if (r) noise(p.x, p.y, r, true); }
+      p.loud = p.crouch ? 0 : run ? 2 : 1;
+    }
+    if (!(run && p.moving)) p.st = Math.min(100, p.st + dt * (p.moving ? 9 : 17));
+    if (p.st > 25) p.tired = false;
+    if (usingMouse()) p.a = Math.atan2(mouse.y - sy(p.y - 12), mouse.x - sx(p.x));
+    p.dir = dirOf(p.a);
+    if (p.busy) {
+      const b = p.busy; b.t += dt; b.n -= dt;
+      if (b.n < 0) { b.n = 0.4; if (b.kind === 'search') { Sfx.play('rummage'); noise(p.x, p.y, 42, true); } if (b.kind === 'exit') { Sfx.play('shutter'); noise(p.x, p.y, 260, true); } if (b.kind === 'heal') Sfx.play('heal'); }
+      if (b.t >= b.need) { p.busy = null; if (b.kind === 'heal') { p.bandage--; p.hp = Math.min(100, p.hp + 45); num(p.x, p.y - 30, '+45', '#9cc47e'); } else finishBusy(b); }
+    }
+    for (let i = G.items.length - 1; i >= 0; i--) {
+      const o = G.items[i]; if (hyp(o.x - p.x, o.y - p.y) > 16) continue;
+      G.items.splice(i, 1);
+      if (o.type === 'fuse') {
+        G.found++; Sfx.play('fuse'); banner(G.found < 5 ? 'Fuse ' + G.found + ' of 5' : 'All fuses found'); log(G.found < 5 ? 'Something stirs in the dark.' : 'Now the generator.', G.found < 5 ? 'bad' : 'good');
+        if (G.zs.length < G.D.cap) spawn(['walker', 'runner', 'listener', 'runner', 'walker'][G.found - 1], 14);
+      } else { p[o.type]++; Sfx.play('pick'); log(o.type === 'bottle' ? 'Picked up a bottle.' : 'Picked up a bandage.', 'good'); }
+    }
+    for (const d of m.doors) {
+      const cx = d.x * T + 12, cy = d.y * T + 12; let near = Math.abs(p.x - cx) < 20 && Math.abs(p.y - cy) < 20;
+      if (!near) for (const z of G.zs) if (Math.abs(z.x - cx) < 20 && Math.abs(z.y - cy) < 20) { near = true; break; }
+      if (near) { if (d.hold <= 0 && d.open < 0.5) play('door', cx, cy, 0.6); d.hold = 1.1; } else d.hold -= dt;
+      d.open = clamp(d.open + (d.hold > 0 ? dt * 6 : -dt * 4), 0, 1);
+    }
+  }
+
+  /* ================= zombies ================= */
+  function goTo(z, x, y, sp, dt) {
+    const m = G.m; z.think -= dt;
+    if (!z.path || z.think <= 0) { z.think = z.st === 'chase' ? 0.35 : 1.2; z.path = findPath(m, Math.floor(z.x / T), Math.floor(z.y / T), Math.floor(x / T), Math.floor(y / T)) || []; z.pi = 0; }
+    let tx, ty; const d = hyp(x - z.x, y - z.y);
+    while (z.pi < z.path.length && hyp(z.path[z.pi][0] * T + 12 - z.x, z.path[z.pi][1] * T + 12 - z.y) < 5) z.pi++;
+    if (z.pi < z.path.length) { tx = z.path[z.pi][0] * T + 12; ty = z.path[z.pi][1] * T + 12; }
+    else if (d < 30 && !solid(x, y)) { tx = x; ty = y; } else return true;
+    if (d < 4) return true;
+    const a = Math.atan2(ty - z.y, tx - z.x); z.a += angd(a, z.a) * Math.min(1, dt * 9);
+    const ox = z.x, oy = z.y; push(z, Math.cos(a) * sp * dt, Math.sin(a) * sp * dt, Math.min(z.k.r, 8)); const w = hyp(z.x - ox, z.y - oy); z.step += w / 8;
+    if (w < sp * dt * 0.2) { z.stuck = (z.stuck || 0) + dt; if (z.stuck > 0.6) { z.stuck = 0; z.think = 0; push(z, rand(-6, 6), rand(-6, 6), 5); } } else z.stuck = 0;
+    return false;
+  }
+  function wander(z, r) { const m = G.m; for (let i = 0; i < 30; i++) { const x = Math.floor(z.x / T + rand(-r, r)), y = Math.floor(z.y / T + rand(-r, r)); if (x > 0 && y > 0 && x < m.W && y < m.H && walk(m, x, y)) return { x: x * T + 12, y: y * T + 12 }; } return { x: z.x, y: z.y }; }
+  function drag(z) {
+    const p = G.p; log('Dragged out!', 'bad'); p.x = p.back.x; p.y = p.back.y; p.hide = null; p.held = false; Sfx.play('scare'); p.inv = 0;
+    hurtP(24, Math.atan2(p.y - z.y, p.x - z.x), 'Dragged out of hiding'); z.stun = 1; z.sawHide = false; p.inv = 1.1; chase(z); z.stun = 1;
+  }
+  function updZ(z, dt) {
+    const p = G.p, k = z.k, d = hyp(p.x - z.x, p.y - z.y), a = Math.atan2(p.y - z.y, p.x - z.x), D = G.D, see = los(G.m, z.x, z.y, p.x, p.y);
+    z.flash -= dt; z.hurt = (z.hurt || 0) - dt; z.hit = (z.hit || 0) - dt; z.mark = Math.max(0, z.mark - dt * 0.8); z.groan -= dt; z.cd -= dt;
+    if (z.groan < 0) { z.groan = rand(4, 11); play('groan', z.x, z.y, 0.8); }
+    if (z.stun > 0) { z.stun -= dt; return; }
+    const rate = noticeRate({ blind: k.blind, hidden: !!p.hide, los: see, crouch: p.crouch, light: p.light || G.power, dist: d, angle: Math.abs(angd(a, z.a)) }) * D.sense;
+    if (rate) z.see = Math.min(1, z.see + rate * dt); else z.see = Math.max(0, z.see - dt * 0.35);
+    if (z.see >= 1 && z.st !== 'chase') chase(z);
+    else if (z.see > 0.45 && z.st === 'patrol') { z.st = 'look'; z.sus = 3; z.last = { x: p.x, y: p.y }; z.mark = 1; z.path = null; }
+    if (!p.hide && d < k.r + 12 && see && z.st !== 'chase' && (!k.blind || p.loud > 0 || d < k.r + 7)) chase(z);
+
+    if (z.wind > 0) {
+      z.wind -= dt;
+      if (z.wind <= 0) {
+        z.cd = z.kind === 'butcher' ? 1.3 : 0.7; z.hit = 0.3;
+        if (z.kind === 'butcher') { Sfx.play('slam'); G.shake = calm ? 0 : 8; G.fx.push({ slam: 1, x: z.tx, y: z.ty, t: 0 }); if (!p.hide && hyp(p.x - z.tx, (p.y - z.ty) * 1.3) < 38) hurtP(k.dmg, a, 'Butchered'); }
+        else { push(z, Math.cos(z.a) * 6, Math.sin(z.a) * 6, k.r); play('swing', z.x, z.y); if (!p.hide && hyp(p.x - z.x, p.y - z.y) < 27 && see) hurtP(k.dmg, a, { walker: 'Eaten by a walker', runner: 'Run down', listener: 'The Listener heard you' }[z.kind]); }
+      }
+      return;
+    }
+    if (z.st === 'chase') {
+      const sense = k.blind ? p.loud > 0 && d < 130 || d < 26 : see && d < T * 11;
+      if (p.hide && z.sawHide) { if (hyp(z.x - p.back.x, z.y - p.back.y) < 20 || d < 30) { drag(z); return; } goTo(z, p.back.x, p.back.y, k.fast, dt); return; }
+      if (sense && !p.hide) { z.last = { x: p.x, y: p.y }; z.lost = 0; } else z.lost += dt;
+      const reach = z.kind === 'butcher' ? 44 : 22;
+      if (!p.hide && d < reach && see && sense) { z.a = a; if (z.cd <= 0) { z.wind = k.wind; if (z.kind === 'butcher') { z.tx = p.x; z.ty = p.y; play('roar', z.x, z.y, 0.6); } } return; }
+      const there = goTo(z, z.last.x, z.last.y, k.fast * (D.sense * 0.3 + 0.7), dt);
+      if ((there && z.lost > 0.4) || z.lost > 6) { z.st = 'look'; z.sus = 7; z.see = 0.3; z.path = null; z.hop = 1; if (d < 220) log(pickOf(['It lost you. It is still looking.', 'It sniffs the air.'])); }
+      return;
+    }
+    if (z.st === 'look') {
+      z.sus -= dt;
+      if (z.wait > 0) { z.wait -= dt; z.a += Math.sin(G.t * 2.3 + z.groan) * dt * 1.6; }
+      else if (!z.last || goTo(z, z.last.x, z.last.y, k.slow * 1.7, dt)) {
+        z.wait = rand(0.7, 1.5); z.path = null;
+        // A searching zombie sometimes checks the nearest hiding place.
+        const near = G.m.props.filter(o => o.hide && hyp((o.x + 0.5) * T - z.x, (o.y + 0.5) * T - z.y) < 110);
+        z.last = near.length && Math.random() < 0.4 ? centre(pickOf(near)) : wander(z, 4);
+      }
+      if (p.hide && d < 62) {
+        if (!p.held) { z.see = Math.min(1, z.see + dt * (0.3 + 0.35) * D.sense); z.found = (z.found || 0) + dt * (d < 40 ? 0.5 : 0.28) * D.sense; if (z.found > 1) { z.found = 0; if (d < 46) { drag(z); return; } z.last = { x: p.back.x, y: p.back.y }; z.path = null; z.wait = 0; z.found = 0.6; } }
+      } else z.found = Math.max(0, (z.found || 0) - dt * 0.3);
+      if (z.sus <= 0) { z.st = 'patrol'; z.path = null; z.goal = null; z.found = 0; }
+      return;
+    }
+    if (z.wait > 0) { z.wait -= dt; if (Math.random() < dt * 0.5) z.a += rand(-1, 1); return; }
+    if (!z.goal) {
+      // Patrols drift toward the player's part of the building so the ward never goes quiet.
+      z.goal = Math.random() < 0.3 ? wander({ x: p.x, y: p.y }, 10) : wander(z, 11); z.path = null;
+    }
+    if (goTo(z, z.goal.x, z.goal.y, k.slow * (G.power ? 1.5 : 1), dt)) { z.goal = null; z.wait = rand(0.5, 3.5); }
+  }
+
+  /* ================= step ================= */
+  function update(dt) {
+    G.t += dt; const p = G.p;
+    if (G.over) { G.endT -= dt; if (G.endT <= 0) { end(); return; } }
+    if (G.over !== 'dead') updP(dt);
+    if (G.over !== 'won') for (const z of G.zs.slice()) updZ(z, dt);
+    for (let i = 0; i < G.zs.length; i++) for (let j = i + 1; j < G.zs.length; j++) { const a = G.zs[i], b = G.zs[j], dx = b.x - a.x, dy = b.y - a.y, d = hyp(dx, dy), r = a.k.r + b.k.r + 2; if (d < r && d > 0.01) { const f = (r - d) * 0.25 / d; push(a, -dx * f, -dy * f, 6); push(b, dx * f, dy * f, 6); } }
+    let dng = 0; for (const z of G.zs) { const d = hyp(z.x - p.x, z.y - p.y); dng = Math.max(dng, clamp(1 - d / (z.st === 'chase' ? 300 : 130), 0, 1) * (z.st === 'chase' ? 1 : z.st === 'look' ? 0.75 : 0.5)); }
+    G.danger += (dng - G.danger) * Math.min(1, dt * 4); Sfx.pulse(dt, G.over ? 0 : G.danger);
+    for (let i = G.fx.length - 1; i >= 0; i--) {
+      const f = G.fx[i]; f.t += dt;
+      if (f.bottle) { const q = Math.min(1, f.t / f.dur); f.x = f.x0 + (f.x1 - f.x0) * q; f.y = f.y0 + (f.y1 - f.y0) * q; if (q >= 1) { play('glass', f.x, f.y); noise(f.x, f.y, 300 / G.D.sense, false); for (let j = 0; j < 9; j++) G.fx.push({ x: f.x, y: f.y, z: 3, vx: rand(-60, 60), vy: rand(-45, 45), vz: rand(20, 70), t: 0, c: '#7fb083', s: 1 }); G.fx.splice(i, 1); } }
+      else if (f.slam) { if (f.t > 0.35) G.fx.splice(i, 1); }
+      else { f.x += f.vx * dt; f.y += f.vy * dt; f.z += f.vz * dt; f.vz -= 260 * dt; if (f.z <= 0 || f.t > 1.4) { if (G.m.g[Math.floor(f.y / T) * G.m.W + Math.floor(f.x / T)]) { G.fg.fillStyle = f.c; G.fg.fillRect(f.x | 0, f.y | 0, f.s + 1, f.s); } G.fx.splice(i, 1); } }
+    }
+    for (let i = G.falls.length - 1; i >= 0; i--) { const f = G.falls[i]; f.t += dt; if (f.t > 0.72) { A.frame(G.fg, f.who, 'die', 5, f.dir, f.x, f.y); G.fg.globalAlpha = 0.28; A.splat(G.fg, f.x, f.y - 2, 0.7, 0.8, G.m); G.fg.globalAlpha = 1; G.falls.splice(i, 1); } }
+    for (const L of [G.nums, G.shots, G.rings]) for (let i = L.length - 1; i >= 0; i--) { L[i].t += dt; if (L[i].t > (L === G.nums ? 0.9 : L === G.shots ? 0.08 : 0.5)) L.splice(i, 1); }
+    G.shake = Math.max(0, G.shake - dt * 14); G.flash = Math.max(0, G.flash - dt * 1.6); G.muzzle = (G.muzzle || 0) - dt;
+    if (G.banner > 0) { G.banner -= dt; if (G.banner <= 0) $('#banner').style.opacity = 0; }
+    if (G.power) { G.siren -= dt; if (G.siren < 0) { G.siren = 2.6; Sfx.play('siren'); } }
+    const look = p.hide ? 0 : 26; G.cam.x += (p.x + Math.cos(p.a) * look - G.cam.x) * Math.min(1, dt * 4); G.cam.y += (p.y - 8 + Math.sin(p.a) * look - G.cam.y) * Math.min(1, dt * 4);
+    G.goalT -= dt; if (G.goalT < 0) { G.goalT = 0.25; goal(); }
+    hud();
+  }
+  const WAY = ['east', 'south-east', 'south', 'south-west', 'west', 'north-west', 'north', 'north-east'];
+  function goal() {
+    const p = G.p; let t, s;
+    if (G.found < 5) { let b = 1e9; for (const o of G.items) if (o.type === 'fuse') { const d = hyp(o.x - p.x, o.y - p.y); if (d < b) { b = d; t = o; } } s = 'Find the fuses (' + G.found + ' of 5)'; }
+    else if (!G.power) { t = centre(G.m.generator); s = 'Fit the fuses in the generator'; } else { t = centre(G.m.shutter); s = 'Escape by the ambulance bay'; }
+    const n = Math.round(hyp(t.x - p.x, t.y - p.y) / T), w = WAY[(Math.round(Math.atan2(t.y - p.y, t.x - p.x) / (TAU / 8)) + 8) % 8];
+    $('#goal strong').textContent = s; $('#goal span').textContent = n < 3 ? 'Right here' : n + ' steps ' + w; G.aimAt = t;
+  }
+
+  /* ================= drawing ================= */
+  let camX = 0, camY = 0; const sx = x => x - camX, sy = y => y - camY;
+  function resize() {
+    const r = $('#app').getBoundingClientRect(), s = Math.max(1, Math.min(r.width, r.height) / 250);
+    VW = Math.max(200, Math.round(r.width / s)); VH = Math.max(200, Math.round(r.height / s));
+    view.width = dark.width = VW; view.height = dark.height = VH; ctx.imageSmoothingEnabled = false;
+  }
+  const RAYS = 320, poly = new Float32Array(RAYS * 2);
+  function scan() {
+    const p = G.p, m = G.m, oy = p.y - 2, reach = 205, seen = G.seen, W = m.W;
+    const lit = p.light && !p.hide ? T * 7.5 : 0;
+    for (let i = 0; i < RAYS; i++) {
+      const a = i / RAYS * TAU + 0.0007, inCone = Math.abs(angd(a, p.a)) < 0.62, lim = inCone ? Math.max(lit, T * 3.5) : T * 3.5;
+      const t = ray(m, p.x, oy, a, reach, (x, y, d) => { if (x >= 0 && y >= 0 && x < W && y < m.H && (d < lim || G.power)) { const k = y * W + x; if (!seen[k]) { seen[k] = 1; G.fogI.data[k * 4 + 3] = 190; G.fogDirty = true; } } });
+      const e = t < reach ? t + 19 : t; poly[i * 2] = p.x + Math.cos(a) * e; poly[i * 2 + 1] = oy + Math.sin(a) * e;
+    }
+    if (G.fogDirty !== false) { G.fogC[1].putImageData(G.fogI, 0, 0); G.fogDirty = false; }
+  }
+  function polyPath(g) { g.beginPath(); for (let i = 0; i < RAYS; i++) { const x = sx(poly[i * 2]), y = sy(poly[i * 2 + 1]); if (i) g.lineTo(x, y); else g.moveTo(x, y); } g.closePath(); }
+  function glow(g, x, y, r, a0, rgb) { const q = g.createRadialGradient(x, y, 0, x, y, r); q.addColorStop(0, 'rgba(' + rgb + ',' + a0 + ')'); q.addColorStop(0.55, 'rgba(' + rgb + ',' + a0 * 0.62 + ')'); q.addColorStop(1, 'rgba(' + rgb + ',0)'); g.fillStyle = q; g.fillRect(x - r, y - r, r * 2, r * 2); }
+  function cone(g, x, y, a, half, r, a0, rgb) { const q = g.createRadialGradient(x, y, 4, x, y, r); q.addColorStop(0, 'rgba(' + rgb + ',' + a0 + ')'); q.addColorStop(0.6, 'rgba(' + rgb + ',' + a0 * 0.8 + ')'); q.addColorStop(1, 'rgba(' + rgb + ',0)'); g.fillStyle = q; g.beginPath(); g.moveTo(x, y); g.arc(x, y, r, a - half, a + half); g.closePath(); g.fill(); }
+  const shadow = (x, y, w) => { ctx.fillStyle = 'rgba(0,0,0,.4)'; ctx.beginPath(); ctx.ellipse(sx(x), sy(y), w, w * 0.4, 0, 0, TAU); ctx.fill(); };
+  function drawZ(z) {
+    let a = 'idle', i = Math.floor(G.t * 3 + z.ph) & 3; const moved = z.step !== z.was; z.was = z.step; z.mv = moved ? 0.12 : (z.mv || 0) - 1 / 60;
+    if (z.hurt > 0) { a = 'hurt'; i = z.hurt > 0.14 ? 0 : 1; }
+    else if (z.wind > 0) { a = 'bite'; i = Math.min(2, Math.floor((1 - z.wind / z.k.wind) * 3)); }
+    else if (z.hit > 0) { a = 'bite'; i = z.hit > 0.14 ? 3 : 4; }
+    else if (z.mv > 0) { a = 'walk'; i = Math.floor(z.step * (z.kind === 'butcher' ? 1.9 : z.kind === 'runner' ? 2 : 2.8)) & 7; }
+    z.fr = a; z.fi = i; shadow(z.x, z.y, z.kind === 'butcher' ? 15 : 9); A.frame(ctx, z.skin, a, i, z.dir, sx(z.x), sy(z.y)); if (z.flash > 0) { ctx.globalAlpha = 0.7; A.frame(ctx, z.skin, a, i, z.dir, sx(z.x), sy(z.y), true); ctx.globalAlpha = 1; }
+  }
+  function drawP(p) {
+    let a = 'idle', i = Math.floor(G.t * 3) & 3;
+    if (p.swing > -0.12 && p.swing < 0.2 && p.swung) { a = 'swing'; i = p.swing > 0.15 ? 0 : p.swing > 0.08 ? 1 : p.swing > 0 ? 2 : 3; } else if (p.aim > 0) { a = 'shoot'; i = p.aim > 0.26 ? 0 : 1; }
+    else if (p.inv > 0.45) { a = 'hurt'; i = p.inv > 0.58 ? 0 : 1; } else if (p.busy) { a = 'use'; i = Math.floor(G.t * 8) & 3; }
+    else if (p.crouch) { a = 'sneak'; i = p.moving ? Math.floor(p.step * 3.4) & 7 : 1; } else if (p.moving) { a = p.loud > 1 ? 'run' : 'walk'; i = Math.floor(p.step * (p.loud > 1 ? 1.9 : 2.8)) & 7; }
+    shadow(p.x, p.y, 9); A.frame(ctx, 'player', a, i, p.dir, sx(p.x), sy(p.y));
+  }
+  function draw() {
+    const p = G.p, m = G.m, shx = G.shake ? rand(-G.shake, G.shake) * 0.5 : 0, shy = G.shake ? rand(-G.shake, G.shake) * 0.5 : 0;
+    if (mode === 'menu') { camX = Math.round(G.cam.x - VW / 2); camY = Math.round(G.cam.y - VH / 2); } else {
+    camX = Math.round(clamp(G.cam.x - VW / 2, Math.min(0, (m.W * T - VW) / 2), Math.max((m.W * T - VW) / 2, m.W * T - VW)) + shx); camY = Math.round(clamp(G.cam.y - VH / 2, Math.min(0, (m.H * T - VH) / 2), Math.max((m.H * T - VH) / 2, m.H * T - VH)) + shy); }
+    scan();
+    ctx.fillStyle = '#050507'; ctx.fillRect(0, 0, VW, VH); ctx.drawImage(G.floor, -camX, -camY);
+
+    for (const z of G.zs) if (z.kind === 'butcher' && z.wind > 0) { const q = 1 - z.wind / z.k.wind; ctx.fillStyle = 'rgba(190,25,35,.28)'; ctx.strokeStyle = '#e0323c'; ctx.beginPath(); ctx.ellipse(sx(z.tx), sy(z.ty), 38, 29, 0, 0, TAU); ctx.fill(); ctx.stroke(); ctx.beginPath(); ctx.ellipse(sx(z.tx), sy(z.ty), 38 * q, 29 * q, 0, 0, TAU); ctx.fill(); }
+    for (const r of G.rings) { const q = r.t / 0.5; ctx.strokeStyle = 'rgba(217,210,189,' + 0.16 * (1 - q) + ')'; ctx.beginPath(); ctx.ellipse(sx(r.x), sy(r.y), Math.min(r.r, 200) * q, Math.min(r.r, 200) * q * 0.8, 0, 0, TAU); ctx.stroke(); }
+
+    const L = [], on = (x, y, w, h) => x + w > camX && y + h > camY && x < camX + VW && y < camY + VH;
+    for (const o of m.props) if (on(o.x * T, o.y * T - 24, o.w * T, o.h * T + 24)) L.push([(o.y + o.h) * T - 3, 0, o]);
+    for (const d of m.doors) if (on(d.x * T, d.y * T, T, T)) L.push([d.vert ? d.y * T + 6 : (d.y + 1) * T - 4, 3, d]);
+    for (const o of G.items) if (on(o.x - 12, o.y - 12, 24, 24)) L.push([o.y - 4, 1, o]);
+    for (const z of G.zs) if (on(z.x - 24, z.y - 50, 48, 60)) { z.vis = los(m, p.x, p.y, z.x, z.y); if (z.vis) L.push([z.y, 2, z]); } else z.vis = false;
+    if (!p.hide && G.over !== 'dead') L.push([p.y, 4, p]);
+    for (const f of G.falls) L.push([f.y, 5, f]);
+    L.sort((a, b) => a[0] - b[0]);
+    for (const [, t, o] of L) {
+      if (t === 0) { const s = A.props[o.type][o.id % 3]; let dx = 0; if (o === p.hide && p.held === false && G.danger > 0.3) dx = Math.round(Math.sin(G.t * 30) * 0.5); ctx.drawImage(s, sx(o.x * T) + dx, sy((o.y + o.h) * T) - s.height); if (o === m.generator && G.power) { A.box(ctx, '#7cf08a', sx(o.x * T) + 33, sy((o.y + 1) * T) - 16, 3, 3); } }
+      else if (t === 1) { const s = A.icons[o.type], b = Math.round(Math.sin(G.t * 3 + o.x) * 1.5); ctx.drawImage(s, Math.round(sx(o.x) - 8), Math.round(sy(o.y) - 10 + b)); }
+      else if (t === 2) { o.dir = dirOf(o.a); drawZ(o); }
+      else if (t === 3) drawDoor(o);
+      else if (t === 5) { shadow(o.x, o.y, 11); A.frame(ctx, o.who, 'die', Math.min(5, Math.floor(o.t / 0.11)), o.dir, sx(o.x), sy(o.y)); }
+      else {
+        p.dir = dirOf(p.a); if (p.inv > 0 && p.inv < 0.45 && (G.t * 16 | 0) % 2) continue;
+        drawP(p);
+        weapon(p);
+      }
+    }
+    for (const f of G.fx) {
+      if (f.bottle) { const q = f.t / f.dur; ctx.save(); ctx.translate(sx(f.x), sy(f.y) - 12 - Math.sin(q * Math.PI) * 26); ctx.rotate(f.t * 14); ctx.drawImage(A.icons.bottle, -8, -8); ctx.restore(); }
+      else if (f.slam) { const q = f.t / 0.35; ctx.strokeStyle = 'rgba(235,225,205,' + (1 - q) + ')'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(sx(f.x), sy(f.y), 20 + q * 30, 15 + q * 22, 0, 0, TAU); ctx.stroke(); ctx.lineWidth = 1; }
+      else A.box(ctx, f.c, sx(f.x) | 0, sy(f.y - f.z) | 0, f.s, f.s);
+    }
+    lights();
+    for (const s of G.shots) { ctx.strokeStyle = '#ffe9a0'; ctx.beginPath(); ctx.moveTo(sx(s.x), sy(s.y)); ctx.lineTo(sx(s.x2), sy(s.y2)); ctx.stroke(); }
+    for (const z of G.zs) if (z.vis) {
+      // Eyes catch the light: the warning you get before the torch reaches them.
+      if (!z.k.blind && z.dir !== 1 && (z.fr === 'walk' || z.fr === 'idle')) { const big = z.kind === 'butcher', h = big ? 45 : 28, c = z.st === 'chase' ? '#ff3b30' : '#e6c34a', s = big ? 2 : 1, x = Math.round(sx(z.x)), y = Math.round(sy(z.y)) - h; if (z.dir === 0) { A.box(ctx, c, x - (big ? 3 : 2), y, s, s); A.box(ctx, c, x + (big ? 3 : 2), y, s, s); } else { const e = big ? 7 : z.kind === 'runner' ? 8 : 5; A.box(ctx, c, x + (z.dir === 2 ? e : -e), y, s, s); } }
+      if (z.hp < z.k.hp) { const w = z.kind === 'butcher' ? 34 : 18, x = Math.round(sx(z.x) - w / 2), y = Math.round(sy(z.y)) - (z.kind === 'butcher' ? 60 : 38); A.box(ctx, '#0a0809', x - 1, y - 1, w + 2, 4); A.box(ctx, '#b81c28', x, y, Math.max(1, w * z.hp / z.k.hp), 2); }
+      const y = Math.round(sy(z.y)) - (z.kind === 'butcher' ? 72 : 50), x = Math.round(sx(z.x));
+      if (z.st === 'chase') { A.box(ctx, '#0a0809', x - 2, y - 1, 5, 10); A.box(ctx, '#ff3b30', x - 1, y, 3, 5); A.box(ctx, '#ff3b30', x - 1, y + 6, 3, 2); }
+      else if (z.see > 0.05 || z.st === 'look') { A.box(ctx, '#0a0809', x - 7, y + 3, 15, 4); A.box(ctx, '#e6c34a', x - 6, y + 4, Math.max(1, 13 * Math.max(z.see, z.st === 'look' ? 0.12 : 0)), 2); }
+    }
+    if (p.hide) hideView();
+    if (p.busy) { const q = p.busy.t / p.busy.need, x = Math.round(sx(p.x)) - 16, y = Math.round(sy(p.y)) - 38; A.box(ctx, '#0a0809', x - 1, y - 1, 34, 6); A.box(ctx, '#d8a94a', x, y, 32 * q, 4); }
+    ctx.font = '12px Jersey, monospace'; ctx.textAlign = 'center';
+    for (const n of G.nums) { ctx.globalAlpha = Math.min(1, (0.9 - n.t) * 3); const x = Math.round(sx(n.x)), y = Math.round(sy(n.y) - n.t * 20); ctx.fillStyle = '#000'; ctx.fillText(n.s, x + 1, y + 1); ctx.fillStyle = n.c; ctx.fillText(n.s, x, y); ctx.globalAlpha = 1; }
+    const t = G.aimAt; if (t && !p.hide && hyp(t.x - p.x, t.y - p.y) > 70) { const a = Math.atan2(t.y - p.y, t.x - p.x), x = sx(p.x) + Math.cos(a) * 46, y = sy(p.y) - 10 + Math.sin(a) * 40; ctx.save(); ctx.translate(Math.round(x), Math.round(y)); ctx.rotate(a); ctx.globalAlpha = 0.55; A.box(ctx, '#d8a94a', -3, -1, 5, 2); A.box(ctx, '#d8a94a', 0, -3, 2, 6); A.box(ctx, '#d8a94a', 2, -2, 2, 4); A.box(ctx, '#d8a94a', 4, -1, 2, 2); ctx.restore(); }
+    $('#hurt').style.opacity = Math.max(G.flash * 0.9, p.hp < 30 ? 0.35 + Math.sin(G.t * 4) * 0.1 : 0);
+  }
+  // The blade trail. The arm and pipe themselves are part of the rig.
+  function weapon(p) {
+    if (p.swing <= 0 || p.swing > 0.15) return;
+    const q = 1 - p.swing / 0.15, x = Math.round(sx(p.x)), y = Math.round(sy(p.y)) - 14; ctx.lineWidth = 1;
+    for (let r = 0; r < 6; r++) { ctx.strokeStyle = 'rgba(246,236,212,' + (0.9 - q * 0.8) * (r < 3 ? 1 : 0.45) + ')'; ctx.beginPath(); ctx.arc(x, y, 27 - r, p.swa - 1 + q * 0.9 + r * 0.06, p.swa - 0.6 + q * 1.8 - r * 0.1); ctx.stroke(); }
+  }
+  function drawDoor(d) {
+    const x = sx(d.x * T), y = sy(d.y * T), o = d.open;
+    if (!d.vert) { A.box(ctx, '#23211d', x, y, 2, 24); A.box(ctx, '#23211d', x + 22, y, 2, 24); A.box(ctx, '#2d2a26', x, y, 24, 3); const w = Math.round(20 * (1 - o * 0.85)); A.box(ctx, '#3f2d1f', x + 2, y + 3, w, 20); if (w > 6) { A.box(ctx, '#5e4630', x + 3, y + 4, w - 2, 18); A.box(ctx, '#1d2a2c', x + 6, y + 6, Math.max(0, w - 11), 6); A.box(ctx, '#4a686c', x + 6, y + 6, Math.max(0, w - 15), 2); A.box(ctx, '#c9b458', x + w - 2, y + 14, 2, 2); } }
+    else { const h = Math.round(24 * (1 - o * 0.85)); A.box(ctx, '#0b0a0c', x + 8, y - 12, 8, h + 12); A.box(ctx, '#5e4630', x + 9, y - 11, 6, h); A.box(ctx, '#3f2d1f', x + 9, y - 11 + h, 6, 11); if (h > 12) A.box(ctx, '#c9b458', x + 13, y + h - 6, 2, 2); }
+  }
+  function lights() {
+    const p = G.p, m = G.m, px = sx(p.x), py = sy(p.y) - 10, fl = calm ? 1 : 0.94 + Math.sin(G.t * 13) * 0.02 + Math.random() * 0.04;
+    dg.globalCompositeOperation = 'source-over'; dg.clearRect(0, 0, VW, VH); dg.fillStyle = '#040406'; dg.fillRect(0, 0, VW, VH);
+    dg.globalCompositeOperation = 'copy'; dg.imageSmoothingEnabled = true; dg.drawImage(G.fogC[0], -camX, -camY, m.W * T, m.H * T);
+    dg.globalCompositeOperation = 'destination-over'; dg.globalAlpha = 1;
+    dg.globalCompositeOperation = 'destination-out'; dg.save(); polyPath(dg); dg.clip();
+    dg.fillStyle = 'rgba(0,0,0,' + (G.power ? 0.55 : 0.2) + ')'; dg.fillRect(0, 0, VW, VH);
+    glow(dg, px, py, p.hide ? 70 : p.light ? 92 : 78, p.hide ? 0.75 : p.light ? 0.96 : 0.72, '0,0,0');
+    if (p.light && !p.hide) { cone(dg, px, py, p.a, 0.62, 200, 0.55 * fl, '0,0,0'); cone(dg, px, py, p.a, 0.46, 215, 0.95 * fl, '0,0,0'); }
+    const lamps = []; for (const l of m.lamps) { const x = sx(l.x * T + 12), y = sy(l.y * T + 2); if (x < -100 || y < -100 || x > VW + 100 || y > VH + 100) continue; const f = calm ? 0.7 : Math.sin(G.t * 1.7 + l.ph) > 0.93 || Math.sin(G.t * 31 + l.ph * 7) > 0.95 ? 0.15 : 0.8; lamps.push([x, y, l, f]); glow(dg, x, y + 12, 66, f * 0.8, '0,0,0'); }
+    if (G.muzzle > 0) glow(dg, px, py, 230, 1, '0,0,0');
+    dg.restore(); ctx.drawImage(dark, 0, 0);
+    ctx.save(); polyPath(ctx); ctx.clip(); ctx.globalCompositeOperation = 'overlay';
+    if (p.light && !p.hide) cone(ctx, px, py, p.a, 0.5, 215, 0.3, '255,214,140');
+    ctx.globalCompositeOperation = 'lighter'; glow(ctx, px, py, 80, 0.07, '255,190,120');
+    if (p.light && !p.hide) cone(ctx, px, py, p.a, 0.46, 200, 0.07, '255,220,150');
+    for (const [x, y, l, f] of lamps) { glow(ctx, x, y + 12, 66, f * 0.24, l.red || G.power ? '200,30,25' : '70,130,105'); A.box(ctx, l.red || G.power ? '#ff6a58' : '#b8f0cf', Math.round(x) - 4, Math.round(y) - 18, 8, 2); }
+    if (G.power) { ctx.fillStyle = 'rgba(150,15,15,' + (calm ? 0.1 : 0.08 + Math.max(0, Math.sin(G.t * 2.4)) * 0.13) + ')'; ctx.fillRect(0, 0, VW, VH); }
+    for (const o of G.items) if (o.type === 'fuse') glow(ctx, sx(o.x), sy(o.y), 26, 0.35 + Math.sin(G.t * 4) * 0.1, '230,170,60');
+    ctx.restore();
+  }
+  function hideView() {
+    ctx.fillStyle = 'rgba(0,0,0,.42)'; ctx.fillRect(0, 0, VW, VH);
+    if (G.p.hide.hide === 'locker') { ctx.fillStyle = '#030303'; for (let y = 0; y < VH; y += 30) ctx.fillRect(0, y, VW, 11); }
+    else { ctx.fillStyle = '#030303'; ctx.fillRect(0, 0, VW, VH * 0.2); ctx.fillRect(0, VH * 0.86, VW, VH); }
+  }
+
+  /* ================= HUD ================= */
+  const btn = {}; document.querySelectorAll('#bar button').forEach(b => { const a = b.dataset.a, ic = { melee: 'pipe', shoot: 'pistol', throw: 'bottle', heal: 'bandage', crouch: 'crouch', light: 'torch' }[a], c = document.createElement('canvas'); c.width = c.height = 16; c.getContext('2d').drawImage(A.icons[ic], 0, 0); b.appendChild(c); const n = document.createElement('b'), k = document.createElement('u'); k.textContent = { melee: 'J', shoot: '1', throw: '2', heal: '3', crouch: 'C', light: 'F' }[a]; b.append(n, k); b.setAttribute('aria-label', { melee: 'Swing pipe', shoot: 'Shoot pistol', throw: 'Throw bottle', heal: 'Use bandage', crouch: 'Crouch', light: 'Torch' }[a]); btn[a] = { b, n }; });
+  for (let i = 0; i < 5; i++) { const c = document.createElement('canvas'); c.width = c.height = 16; c.getContext('2d').drawImage(A.icons.fuse, 0, 0); $('#fuses').appendChild(c); }
+  let hudKey = '';
+  function hud() {
+    const p = G.p, t = p.busy ? null : target(), key = [p.hp | 0, p.st | 0, G.found, p.ammo, p.bottle, p.bandage, p.crouch, p.light, t && t.label, !!p.hide, p.tired].join(); if (key === hudKey) return; hudKey = key;
+    $('.hp i').style.width = p.hp + '%'; $('.hp b').textContent = 'HP ' + Math.ceil(p.hp); $('.st i').style.width = p.st + '%'; $('.st b').textContent = p.hide ? 'Breath ' + Math.ceil(p.st) : 'ST ' + Math.ceil(p.st);
+    [...$('#fuses').children].forEach((c, i) => c.classList.toggle('on', i < G.found));
+    btn.shoot.n.textContent = p.ammo; btn.throw.n.textContent = p.bottle; btn.heal.n.textContent = p.bandage;
+    btn.shoot.b.classList.toggle('off', !p.ammo); btn.throw.b.classList.toggle('off', !p.bottle); btn.heal.b.classList.toggle('off', !p.bandage || p.hp >= 100);
+    btn.crouch.b.classList.toggle('on', p.crouch); btn.light.b.classList.toggle('on', p.light); 
+    const hb = btn.melee.b.querySelector('canvas').getContext('2d'); hb.clearRect(0, 0, 16, 16); hb.drawImage(A.icons[p.hide ? 'breath' : 'pipe'], 0, 0); btn.melee.b.setAttribute('aria-label', p.hide ? 'Hold breath' : 'Swing pipe'); btn.melee.b.querySelector('u').textContent = p.hide ? 'Q' : 'J'; btn.melee.b.classList.toggle('on', !!p.hide && !p.tired);
+    const b = $('#bAct'); b.style.display = t ? 'flex' : 'none'; if (t) { b.querySelector('span').textContent = t.label; const g = b.querySelector('canvas').getContext('2d'); g.clearRect(0, 0, 16, 16); g.drawImage(A.icons[t.icon], 0, 0); b.style.opacity = t.off ? 0.6 : 1; }
+  }
+  function setHud(on) { $('#hud').hidden = !on; hudKey = ''; }
+
+  /* ================= screens ================= */
+  function show(id) { for (const s of ['menu', 'how', 'pause', 'end']) $('#' + s).hidden = s !== id; if (id) { const b = $('#' + id + ' .big'); if (b && !touch) b.focus(); } }
+  const clock = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
+  function menu() { mode = 'menu'; setHud(false); $('#hurt').style.opacity = 0; show('menu'); drawMenuUi(); attract(); }
+  function drawMenuUi() {
+    const d = $('#diffs'); d.textContent = ''; for (const k in DIFF) { const b = document.createElement('button'); b.textContent = DIFF[k].name; b.className = k === diff ? 'on' : ''; b.setAttribute('aria-pressed', k === diff); b.onclick = () => { diff = k; store.set('diff', k); drawMenuUi(); }; d.appendChild(b); }
+    const t = store.get('best.' + diff, 0); $('#best').textContent = { quiet: 'Fewer dead, softer bites. ', hunted: 'They hear well and hit hard. ', rotten: 'Three bullets. Good luck. ' }[diff] + (t ? 'Best escape: ' + clock(t) : 'No one has escaped yet.');
+    for (const b of ['#bMute', '#bMute2']) $(b).textContent = 'Sound: ' + (muted ? 'off' : 'on');
+  }
+  // The menu shows a live, harmless scene from a random ward.
+  function attract() { const k = diff; diff = 'quiet'; const keep = mode; newGame((Math.random() * 1e6) | 0); diff = k; mode = keep; tipTimers.forEach(clearTimeout); $('#banner').style.opacity = 0; $('#log').textContent = ''; G.demo = true; setHud(false); show('menu'); for (let i = 0; i < 4; i++) { const w = wander({ x: G.p.x, y: G.p.y }, 5); G.zs.push(Object.assign(spawn('walker', 7) || {}, {})); const z = G.zs.pop(); z.x = w.x; z.y = w.y; } }
+  function end() {
+    const won = G.over === 'won'; mode = 'end'; setHud(false); tipTimers.forEach(clearTimeout); store.set('runs', store.get('runs', 0) + 1);
+    const k = 'best.' + diff, old = store.get(k, 0), rec = won && (!old || G.t < old); if (rec) store.set(k, Math.round(G.t));
+    $('#endT').textContent = won ? 'You got out' : 'You are one of them'; $('#endP').textContent = won ? (rec ? 'A new best escape.' : 'Cold air. Real air. Keep walking.') : G.why + '.';
+    const s = [['Time', clock(G.t)], ['Fuses', G.found + ' of 5'], ['Put down', G.kills], ['Times hidden', G.hides]], dl = $('#endS'); dl.textContent = ''; for (const [a, b] of s) { const x = document.createElement('dt'), y = document.createElement('dd'); x.textContent = a; y.textContent = b; dl.append(x, y); }
+    $('#bAgain').textContent = won ? 'Go back in' : 'Try again'; show('end');
+  }
+  function pause() {
+    if (mode !== 'play' || G.over) return; mode = 'pause'; letGo(); Sfx.suspend(); show('pause');
+    const m = G.m, c = $('#map'), s = 6; c.width = m.W * s; c.height = m.H * s; const g = c.getContext('2d'); A.box(g, '#cdbb92', 0, 0, c.width, c.height);
+    for (let y = 0; y < m.H; y++) for (let x = 0; x < m.W; x++) { const i = y * m.W + x; if (!G.seen[i]) continue; A.box(g, m.g[i] === 0 ? '#4a3a24' : m.g[i] === 2 ? '#8a5a2a' : '#e6d8b2', x * s, y * s, s, s); if (m.block[i]) A.box(g, '#b09a6c', x * s + 1, y * s + 1, s - 2, s - 2); }
+    for (const [o, col] of [[m.generator, '#b8862e'], [m.shutter, '#2f7a4d']]) if (G.seen[o.y * m.W + o.x]) A.box(g, col, o.x * s - 2, o.y * s - 2, o.w * s + 4, s + 4);
+    const x = G.p.x / T * s, y = G.p.y / T * s; A.box(g, '#000', x - 5, y - 5, 10, 10); A.box(g, '#fff', x - 3, y - 3, 6, 6);
+    $('#mapKey').textContent = 'White: you. Gold: generator. Green: ambulance bay. Only places you have seen are drawn.';
+  }
+  function resume() { if (mode !== 'pause') return; Sfx.resume(); mode = 'play'; show(null); last = 0; }
+  function letGo() { stick.id = null; $('#stick').style.display = 'none'; for (const k in keys) keys[k] = false; if (G) G.holdBreath = false; }
+  function setMute() { muted = !muted; store.set('muted', muted); Sfx.mute(muted); drawMenuUi(); }
+
+  /* ================= input ================= */
+  const HOW = () => ['Find 5 fuses, fit them in the generator, then escape by the ambulance bay.', 'Everything hunts by sight and sound. Running is loud. Crouching is silent, and makes you harder to see.', 'The yellow bar over a zombie is how close it is to noticing you. Red means run.', 'Hide in lockers and under beds, but not while one is watching. Hold your breath (' + (touch ? 'the first button' : 'Q or Space') + ') if it searches nearby.', 'Hit one from behind before it notices and it dies silently.', 'The bandaged ones are blind. Crouch past them, or throw a bottle.', 'A gunshot wakes the whole floor.'].concat(touch ? [] : ['WASD move, Shift run, C crouch, E use, left click or J pipe, right click or 1 pistol, 2 bottle, 3 bandage, F torch, Esc map.']);
+  $('#bPlay').onclick = $('#bAgain').onclick = () => { Sfx.start(); Sfx.mute(muted); newGame(); };
+  $('#bHow').onclick = () => { const u = $('#howList'); u.textContent = ''; for (const s of HOW()) { const l = document.createElement('li'); l.textContent = s; u.appendChild(l); } show('how'); };
+  $('#bHowBack').onclick = () => show('menu'); $('#bMute').onclick = $('#bMute2').onclick = setMute; $('#bResume').onclick = resume; $('#bPause').onclick = pause;
+  $('#bQuit').onclick = $('#bMenu').onclick = () => { Sfx.resume(); menu(); };
+  addEventListener('keydown', e => {
+    if (e.repeat) { if (mode === 'play') e.preventDefault(); return; }
+    if (e.code === 'Escape' || e.code === 'KeyP' || e.code === 'Tab' && mode === 'play') { if (mode === 'play') { pause(); e.preventDefault(); } else if (mode === 'pause') resume(); return; }
+    if (mode !== 'play') return;
+    keys[e.code] = true; if (touch) { touch = false; document.body.classList.remove('nokeys'); }
+    const a = { KeyE: 'act', Enter: 'act', KeyJ: 'melee', Space: 'melee', Digit1: 'shoot', KeyK: 'shoot', Digit2: 'throw', Digit3: 'heal', KeyC: 'crouch', ControlLeft: 'crouch', KeyF: 'light' }[e.code]; if (a) fire(a);
+    if (!e.metaKey && !e.ctrlKey) e.preventDefault();
+  });
+  addEventListener('keyup', e => { keys[e.code] = false; });
+  const local = e => { const r = view.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * VW, (e.clientY - r.top) / r.height * VH]; };
+  const knob = $('#stick i'), ST = 46;
+  const setTouch = b => { touch = b; document.body.classList.toggle('nokeys', b); }; setTouch(touch);
+  view.addEventListener('pointerdown', e => {
+    if (mode !== 'play') return; e.preventDefault();
+    if (e.pointerType === 'mouse') { if (touch) setTouch(false); mouse.on = true; [mouse.x, mouse.y] = local(e); fire(e.button === 2 ? 'shoot' : 'melee'); return; }
+    if (!touch) setTouch(true);
+    if (stick.id !== null || e.clientX > innerWidth * 0.6) return;
+    stick.id = e.pointerId; stick.x = e.clientX; stick.y = e.clientY; stick.dx = stick.dy = 0; const s = $('#stick'); s.style.display = 'block'; s.style.left = e.clientX + 'px'; s.style.top = e.clientY + 'px'; knob.style.transform = ''; s.classList.remove('run');
+  });
+  addEventListener('pointermove', e => {
+    if (e.pointerType === 'mouse') { mouse.on = true; [mouse.x, mouse.y] = local(e); return; }
+    if (e.pointerId !== stick.id) return; let x = (e.clientX - stick.x) / ST, y = (e.clientY - stick.y) / ST; const d = hyp(x, y); if (d > 1) { x /= d; y /= d; } stick.dx = x; stick.dy = y; knob.style.transform = 'translate(' + x * ST + 'px,' + y * ST + 'px)'; $('#stick').classList.toggle('run', hyp(x, y) > 0.97);
+  });
+  const up = e => { if (e.pointerId === stick.id) { stick.id = null; $('#stick').style.display = 'none'; } if (G && e.pointerId === G.breathId) G.holdBreath = false; };
+  addEventListener('pointerup', up); addEventListener('pointercancel', up); addEventListener('contextmenu', e => e.preventDefault());
+  document.querySelectorAll('#pad button').forEach(b => { b.addEventListener('pointerdown', e => { e.preventDefault(); if (e.pointerType !== 'mouse' && !touch) setTouch(true); const a = b.dataset.a; if (a === 'melee' && G && G.p.hide) { G.holdBreath = true; G.breathId = e.pointerId; return; } fire(a); }); b.addEventListener('click', e => { if (e.detail === 0) fire(b.dataset.a); }); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { if (mode === 'play') pause(); else Sfx.suspend(); } else if (mode !== 'pause') Sfx.resume(); });
+  addEventListener('blur', () => { for (const k in keys) keys[k] = false; }); addEventListener('resize', resize);
+  // Android back button: true means the game dealt with it.
+  window.rotwardBack = () => { if (mode === 'play') { pause(); return true; } if (mode === 'pause') { resume(); return true; } if (mode === 'end' || !$('#how').hidden) { if (mode === 'end') menu(); else show('menu'); return true; } return false; };
+
+  /* ================= loop ================= */
+  let last = 0;
+  function demo(dt) { const p = G.p; G.t += dt; p.a += dt * 0.35; p.dir = dirOf(p.a); for (const z of G.zs) { z.see = 0; z.st = 'patrol'; z.flash = 0; z.mark = 0; if (z.wait > 0) z.wait -= dt; else { if (!z.goal) z.goal = wander(hyp(z.x - p.x, z.y - p.y) > 150 ? { x: p.x, y: p.y } : z, 5); if (goTo(z, z.goal.x, z.goal.y, z.k.slow, dt)) { z.goal = null; z.wait = rand(0.3, 2); } } } const wide = VW > VH; G.cam.x = p.x - (wide ? VW * 0.22 : 0); G.cam.y = p.y + (wide ? 0 : VH * 0.24); }
+  function frame(t) {
+    requestAnimationFrame(frame); let dt = last ? Math.min(0.1, (t - last) / 1000) : 0.016; last = t; if (!G) return;
+    if (mode === 'play') { if (G.stop > 0) { G.stop -= dt; dt = 0; } while (dt > 0 && mode === 'play') { const s = Math.min(dt, 1 / 40); update(s); dt -= s; } draw(); }
+    else if (mode === 'menu') { demo(Math.min(dt, 0.05)); G.aimAt = null; draw(); }
+    else if (mode === 'end') draw();
+  }
+  A.ready.then(() => { resize(); Sfx.mute(muted); menu(); requestAnimationFrame(frame); });
+  window.Rotward = { get G() { return G; }, get mode() { return mode; }, newGame, update, draw, fire, hurtZ, keys, spawn, DIFF };
+})();

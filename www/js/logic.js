@@ -1,0 +1,243 @@
+// Pure game rules: map generation, line of sight, pathfinding. No DOM, so it runs under node for tests.
+(function (root) {
+  'use strict';
+  const T = 24, WALL = 0, FLOOR = 1, DOOR = 2;
+
+  function rng(seed) {
+    let a = seed >>> 0;
+    return function () {
+      a = (a + 0x6D2B79F5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  const PROPS = {
+    locker:   { w: 1, h: 1, solid: 1, opaque: 1, hide: 'locker', wall: 1 },
+    bed:      { w: 1, h: 2, solid: 1, hide: 'bed', wall: 1 },
+    gurney:   { w: 2, h: 1, solid: 1, hide: 'gurney' },
+    cabinet:  { w: 1, h: 1, solid: 1, search: 1, wall: 1 },
+    shelf:    { w: 2, h: 1, solid: 1, opaque: 1, wall: 1 },
+    sink:     { w: 1, h: 1, solid: 1, wall: 1 },
+    desk:     { w: 2, h: 1, solid: 1, search: 1 },
+    slab:     { w: 1, h: 2, solid: 1 },
+    optable:  { w: 1, h: 2, solid: 1, hide: 'bed' },
+    drawers:  { w: 2, h: 1, solid: 1, opaque: 1, wall: 1 },
+    iv:       { w: 1, h: 1 },
+    chair:    { w: 1, h: 1 },
+    generator:{ w: 2, h: 1, solid: 1, wall: 1 },
+    shutter:  { w: 2, h: 1, solid: 1, wall: 1 },
+  };
+  const SETS = {
+    ward:    ['bed', 'bed', 'bed', 'bed', 'iv', 'iv', 'cabinet', 'locker', 'chair'],
+    surgery: ['optable', 'iv', 'cabinet', 'cabinet', 'sink', 'sink', 'locker', 'gurney'],
+    morgue:  ['drawers', 'drawers', 'drawers', 'slab', 'slab', 'locker', 'gurney'],
+    office:  ['desk', 'desk', 'shelf', 'locker', 'cabinet', 'chair', 'chair'],
+    storage: ['shelf', 'shelf', 'shelf', 'locker', 'locker', 'cabinet', 'cabinet'],
+    power:   ['shelf', 'locker', 'locker', 'cabinet'],
+    exit:    ['locker', 'gurney', 'cabinet', 'chair'],
+    start:   ['bed', 'bed', 'locker', 'cabinet', 'iv'],
+  };
+
+  function build(seed) {
+    const R = rng(seed), ri = (a, b) => a + Math.floor(R() * (b - a + 1));
+    const W = 60, H = 44, g = new Uint8Array(W * H), leaves = [], I = (x, y) => y * W + x;
+    const carve = (x, y, w, h) => { for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) g[I(i, j)] = FLOOR; };
+    (function split(x, y, w, h, depth) {
+      const cw = depth === 0 ? 3 : 2, canV = w >= 14 + cw, canH = h >= 14 + cw;
+      if (!canV && !canH) { leaves.push({ x, y, w, h }); return; }
+      if (canV && (!canH || w * 0.8 > h * (0.7 + R() * 0.6))) {
+        const c = ri(7, w - 7 - cw); carve(x + c, y, cw, h);
+        split(x, y, c, h, depth + 1); split(x + c + cw, y, w - c - cw, h, depth + 1);
+      } else {
+        const c = ri(7, h - 7 - cw); carve(x, y + c, w, cw);
+        split(x, y, w, c, depth + 1); split(x, y + c + cw, w, h - c - cw, depth + 1);
+      }
+    })(1, 1, W - 2, H - 2, 0);
+
+    const corridor = g.slice(), rooms = [], doors = [];
+    for (const l of leaves) {
+      const r = { x: l.x + 1, y: l.y + 1, w: l.w - 2, h: l.h - 2, id: rooms.length };
+      r.cx = r.x + (r.w >> 1); r.cy = r.y + (r.h >> 1);
+      rooms.push(r); carve(r.x, r.y, r.w, r.h);
+    }
+    for (const r of rooms) {
+      const sides = [[], [], [], []];
+      for (let i = r.x + 1; i < r.x + r.w - 1; i++) {
+        if (r.y >= 2 && corridor[I(i, r.y - 2)]) sides[0].push([i, r.y - 1]);
+        if (r.y + r.h + 1 < H && corridor[I(i, r.y + r.h + 1)]) sides[1].push([i, r.y + r.h]);
+      }
+      for (let j = r.y + 1; j < r.y + r.h - 1; j++) {
+        if (r.x >= 2 && corridor[I(r.x - 2, j)]) sides[2].push([r.x - 1, j]);
+        if (r.x + r.w + 1 < W && corridor[I(r.x + r.w + 1, j)]) sides[3].push([r.x + r.w, j]);
+      }
+      const ok = sides.filter(s => s.length).sort(() => R() - 0.5).slice(0, 3);
+      for (const s of ok) {
+        const [x, y] = s[ri(0, s.length - 1)];
+        g[I(x, y)] = DOOR; doors.push({ x, y, open: 0, vert: g[I(x - 1, y)] !== WALL, hold: 0 });
+      }
+    }
+
+    const map = { W, H, g, rooms, doors, props: [], block: new Uint8Array(W * H), opq: new Uint8Array(W * H), doorAt: new Int16Array(W * H).fill(-1), seed };
+    doors.forEach((d, i) => { map.doorAt[I(d.x, d.y)] = i; });
+    if (rooms.length < 9) return null;
+
+    // Roles: start somewhere, exit farthest away, power in between, fuses spread out.
+    const start = rooms[ri(0, rooms.length - 1)];
+    const dist = flood(map, start.cx, start.cy), d = r => dist[I(r.cx, r.cy)];
+    if (rooms.some(r => d(r) < 0)) return null;
+    const rest = rooms.filter(r => r !== start).sort((a, b) => d(a) - d(b));
+    const exit = rest.pop(), power = rest.splice(rest.length >> 1, 1)[0];
+    start.type = 'start'; exit.type = 'exit'; power.type = 'power';
+    const pool = ['ward', 'surgery', 'morgue', 'office', 'storage', 'ward'];
+    rest.forEach((r, i) => { r.type = pool[(i + seed) % pool.length]; });
+
+    // Props never seal anything off: each placement must keep every open tile reachable.
+    let open = 0; for (let i = 0; i < g.length; i++) if (g[i]) open++;
+    const isFloor = (x, y) => g[I(x, y)] === FLOOR && !map.block[I(x, y)];
+    const nearDoor = (x, y) => [[0, 1], [0, -1], [1, 0], [-1, 0]].some(([a, b]) => g[I(x + a, y + b)] === DOOR);
+    const taken = new Uint8Array(W * H);
+    const beside = o => {
+      const a = [];
+      for (let i = 0; i < o.w; i++) a.push(I(o.x + i, o.y - 1), I(o.x + i, o.y + o.h));
+      for (let j = 0; j < o.h; j++) a.push(I(o.x - 1, o.y + j), I(o.x + o.w, o.y + j));
+      return a;
+    };
+    function place(type, x, y, room) {
+      const p = PROPS[type];
+      for (let j = 0; j < p.h; j++) for (let i = 0; i < p.w; i++) {
+        if (!isFloor(x + i, y + j) || taken[I(x + i, y + j)] || nearDoor(x + i, y + j)) return null;
+        if (p.wall && j === 0 && g[I(x + i, y - 1)] !== WALL) return null;
+      }
+      const cells = []; for (let j = 0; j < p.h; j++) for (let i = 0; i < p.w; i++) cells.push(I(x + i, y + j));
+      if (p.solid) {
+        cells.forEach(c => { map.block[c] = 1; });
+        const f = flood(map, start.cx, start.cy); let n = 0;
+        for (let i = 0; i < f.length; i++) if (f[i] >= 0) n++;
+        const usable = q => beside(q).some(c => f[c] >= 0);
+        if (n !== open - cells.length || !usable({ x, y, w: p.w, h: p.h }) || !map.props.every(q => !(q.hide || q.search || q.type === 'generator' || q.type === 'shutter') || usable(q))) { cells.forEach(c => { map.block[c] = 0; }); return null; }
+        open -= cells.length;
+        if (p.opaque) cells.forEach(c => { map.opq[c] = 1; });
+      }
+      cells.forEach(c => { taken[c] = 1; });
+      const o = { type, x, y, w: p.w, h: p.h, hide: p.hide || null, search: p.search ? 1 : 0, room: room ? room.id : -1, id: map.props.length };
+      map.props.push(o); return o;
+    }
+    function scatter(type, r, tries) {
+      const p = PROPS[type];
+      for (let k = 0; k < (tries || 30); k++) {
+        const o = place(type, ri(r.x, r.x + r.w - p.w), p.wall ? r.y : ri(r.y + 1, r.y + r.h - p.h), r);
+        if (o) return o;
+      }
+      return null;
+    }
+    // Keep the spawn point clear, and check every key object fits.
+    taken[I(start.cx, start.cy)] = 1;
+    map.generator = scatter('generator', power, 80); map.shutter = scatter('shutter', exit, 80);
+    if (!map.generator || !map.shutter) return null;
+    for (const r of rooms) for (const t of SETS[r.type]) if (r.w * r.h > 30 || R() < 0.8) scatter(t, r);
+    const FILL = { ward: ['gurney', 'iv', 'chair'], surgery: ['slab', 'iv', 'gurney'], morgue: ['slab', 'slab', 'gurney'], office: ['desk', 'chair', 'desk'], storage: ['gurney', 'desk', 'slab'], power: ['desk', 'gurney'], exit: ['gurney', 'chair', 'iv'], start: ['gurney', 'chair', 'iv'] };
+    for (const r of rooms) for (let n = (r.w * r.h - 30) / 14; n > 0; n--) scatter(FILL[r.type][ri(0, FILL[r.type].length - 1)], r, 12);
+    for (let k = 0; k < 60; k++) {
+      const x = ri(2, W - 4), y = ri(2, H - 3);
+      if (corridor[I(x, y)] && R() < 0.5) place(R() < 0.45 ? 'locker' : R() < 0.6 ? 'gurney' : 'chair', x, y, null);
+    }
+
+    const freeIn = r => { const a = []; for (let j = r.y; j < r.y + r.h; j++) for (let i = r.x; i < r.x + r.w; i++) if (isFloor(i, j) && !taken[I(i, j)]) a.push([i, j]); return a; };
+    const pick = a => a.splice(ri(0, a.length - 1), 1)[0];
+    const chosen = [];
+    while (chosen.length < 5) {
+      const far = rest.filter(r => !chosen.includes(r)).map(r => ({ r, s: Math.min(d(r), ...chosen.map(c => Math.abs(c.cx - r.cx) + Math.abs(c.cy - r.cy))) + R() * 12 })).sort((a, b) => b.s - a.s);
+      chosen.push(far[0].r);
+    }
+    map.items = [];
+    for (const r of chosen) { const f = freeIn(r); if (!f.length) return null; const [x, y] = pick(f); map.items.push({ type: 'fuse', x: x * T + 12, y: y * T + 12 }); }
+    for (const r of rooms) if (R() < 0.6) { const f = freeIn(r); if (f.length) { const [x, y] = pick(f); map.items.push({ type: R() < 0.75 ? 'bottle' : 'bandage', x: x * T + 12, y: y * T + 12 }); } }
+    map.lamps = [];
+    for (let k = 0; k < 400 && map.lamps.length < 14; k++) {
+      const x = ri(2, W - 3), y = ri(2, H - 3);
+      if (g[I(x, y)] === FLOOR && g[I(x, y - 1)] === WALL && map.lamps.every(l => Math.hypot(l.x - x, l.y - y) > 8)) map.lamps.push({ x, y, red: R() < 0.4, ph: R() * 9 });
+    }
+    map.start = start; map.exit = exit; map.power = power; map.corridor = corridor; map.dist = dist;
+    return map;
+  }
+
+  function generate(seed) { for (let i = 0; ; i++) { const m = build((seed + i * 7919) >>> 0); if (m) return m; } }
+
+  const walk = (m, x, y) => x >= 0 && y >= 0 && x < m.W && y < m.H && m.g[y * m.W + x] !== WALL && !m.block[y * m.W + x];
+  function flood(m, sx, sy) {
+    const d = new Int16Array(m.W * m.H).fill(-1), q = [sy * m.W + sx]; d[q[0]] = 0;
+    for (let h = 0; h < q.length; h++) {
+      const c = q[h], x = c % m.W, y = (c / m.W) | 0;
+      if (walk(m, x + 1, y) && d[c + 1] < 0) { d[c + 1] = d[c] + 1; q.push(c + 1); }
+      if (walk(m, x - 1, y) && d[c - 1] < 0) { d[c - 1] = d[c] + 1; q.push(c - 1); }
+      if (walk(m, x, y + 1) && d[c + m.W] < 0) { d[c + m.W] = d[c] + 1; q.push(c + m.W); }
+      if (walk(m, x, y - 1) && d[c - m.W] < 0) { d[c - m.W] = d[c] + 1; q.push(c - m.W); }
+    }
+    return d;
+  }
+  // Breadth-first path in tiles. A solid goal (a locker, say) is allowed: the path ends beside it.
+  const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
+  function findPath(m, sx, sy, tx, ty) {
+    const W = m.W, s = sy * W + sx, t = ty * W + tx;
+    if (s === t) return [];
+    const prev = new Int32Array(W * m.H).fill(-1), q = [s]; prev[s] = s;
+    const trace = n => { const p = []; for (let i = n; i !== s; i = prev[i]) p.push([i % W, (i / W) | 0]); p.reverse(); if (!walk(m, tx, ty)) p.pop(); return p; };
+    for (let h = 0; h < q.length; h++) {
+      const c = q[h], x = c % W, y = (c / W) | 0;
+      for (let k = 0; k < 8; k++) {
+        const a = DIRS[k][0], b = DIRS[k][1], nx = x + a, ny = y + b, n = ny * W + nx;
+        if (nx < 0 || ny < 0 || nx >= W || ny >= m.H || prev[n] >= 0) continue;
+        if (n === t && k < 4) { prev[n] = c; return trace(n); }
+        if (!walk(m, nx, ny)) continue;
+        if (k > 3 && (!walk(m, nx, y) || !walk(m, x, ny) || m.g[n] === DOOR || m.g[c] === DOOR)) continue;
+        prev[n] = c; q.push(n);
+        if (n === t) return trace(n);
+      }
+    }
+    return null;
+  }
+
+  function opaque(m, x, y) {
+    if (x < 0 || y < 0 || x >= m.W || y >= m.H) return true;
+    const i = y * m.W + x, c = m.g[i];
+    if (c === WALL || m.opq[i]) return true;
+    return c === DOOR && m.doors[m.doorAt[i]].open < 0.5;
+  }
+  function los(m, x0, y0, x1, y1) {
+    const ax = Math.floor(x0 / T), ay = Math.floor(y0 / T), bx = Math.floor(x1 / T), by = Math.floor(y1 / T);
+    const n = Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 5);
+    for (let i = 1; i < n; i++) {
+      const x = Math.floor((x0 + (x1 - x0) * i / n) / T), y = Math.floor((y0 + (y1 - y0) * i / n) / T);
+      if ((x === ax && y === ay) || (x === bx && y === by)) continue;
+      if (opaque(m, x, y)) return false;
+    }
+    return true;
+  }
+  // Distance a ray travels before something blocks it. onTile gets every tile it passes, the blocker included.
+  function ray(m, x, y, a, max, onTile) {
+    const dx = Math.cos(a), dy = Math.sin(a); let tx = Math.floor(x / T), ty = Math.floor(y / T);
+    const sx = dx > 0 ? 1 : -1, sy = dy > 0 ? 1 : -1, ddx = Math.abs(T / dx), ddy = Math.abs(T / dy);
+    let nx = Math.abs(((dx > 0 ? tx + 1 : tx) * T - x) / dx), ny = Math.abs(((dy > 0 ? ty + 1 : ty) * T - y) / dy), t = 0;
+    while (t < max) {
+      if (nx < ny) { t = nx; nx += ddx; tx += sx; } else { t = ny; ny += ddy; ty += sy; }
+      if (t >= max) return max;
+      if (onTile) onTile(tx, ty, t);
+      if (opaque(m, tx, ty)) return t;
+    }
+    return max;
+  }
+
+  // How fast a zombie notices you, per second. 0 means it cannot.
+  function noticeRate(o) {
+    if (o.blind || o.hidden || !o.los) return 0;
+    const range = T * (o.crouch ? 4.2 : 7) * (o.light ? 1.3 : 0.85);
+    if (o.dist > range) return 0;
+    if (o.angle > 1.05 && o.dist > 20) return 0;
+    return (1 - o.dist / range) * 3 + 0.5;
+  }
+
+  const api = { T, WALL, FLOOR, DOOR, PROPS, rng, generate, flood, findPath, walk, opaque, los, ray, noticeRate };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Logic = api;
+})(typeof window !== 'undefined' ? window : globalThis);
