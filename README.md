@@ -51,6 +51,7 @@ Trades are play money unless you turn on real trading. Every coin, price, chart,
   ```
   Then open `http://127.0.0.1:8791` in Chrome, or in Phantom's own browser to connect the wallet.
 - **Start with Termux:** `bash dex/autostart.sh` adds one line to `~/.bashrc`; `bash dex/autostart.sh off` removes it.
+- **Web address:** `bash dex/start.sh` starts PYDEX with a temporary https address from Cloudflare, prints it, and asks again if Cloudflare refuses. `bash dex/autostart.sh site` does the same when Termux opens. Anyone with the address can open the page, but not your account.
 - **Phantom's browser:** it does not load `127.0.0.1`, so *Open in Phantom app* asks Cloudflare for a temporary https address (`pkg install cloudflared`). Only the page files are served there; the account API refuses it. The address changes each time, and the browser data of the old one, such as the list of real coins bought and the 24-hour spending count, does not carry over.
 - **From the ptesting project:** order flow (`flow.js`: dollars sold and bought at each price, from finished trades), RugCheck safety reports (holders, creator, locked liquidity, danger flags that stop the agent) and PumpPortal's feed of new Pump.fun coins.
 - **Trading while the page is closed:** `server.js` keeps the practice agent running at live prices. An open page takes the account over and hands it back when closed or hidden, so only one side trades. The account is saved in `~/.pydex/live.json`. The server listens on this device only, holds no keys and cannot make real swaps.

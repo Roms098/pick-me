@@ -1,4 +1,4 @@
-/* Runs PYDEX on this phone or computer: node dex/server.js
+/* Runs PYDEX on this phone or computer: node dex/server.js   With a temporary https address: bash dex/start.sh
    Serves the page, and keeps the practice agent trading at live prices while no page is open.
    One account, one trader at a time: an open page holds the account and hands it back when it is closed or hidden.
    It holds no keys and cannot trade real SOL. */
@@ -26,12 +26,17 @@ setInterval(() => { if (lease && Date.now() - beat > IDLE) { say('The page stopp
 
 /* Phantom's browser needs an https address. On request, Cloudflare gives this server a temporary one.
    Only the page files are reachable through it: every /api/ call from that address is refused below. */
-const tun = { state: 'off', url: '', err: '', p: null };
-function tunnel() {
-  if (tun.p) return; Object.assign(tun, { state: 'starting', url: '', err: '' }); let text = '', up = false; const p = tun.p = spawn('cloudflared', ['tunnel', '--no-autoupdate', '--protocol', 'http2', '--url', `http://127.0.0.1:${PORT}`], { stdio: ['ignore', 'pipe', 'pipe'] });
-  const fail = e => { if (tun.p !== p) return; tun.p = null; clearTimeout(to); p.kill(); if (tun.state === 'ready') say('The Phantom address stopped working. Tap the button again for a new one.'); Object.assign(tun, { state: 'failed', url: '', err: e }); };
+const SITE = process.argv[2] === 'site', WAIT = +process.env.PYDEX_RETRY || 20000, tun = { state: 'off', url: '', err: '', p: null }; let closing = false;
+function tunnel(tries = SITE ? 5 : 3, n = 1) { // Cloudflare limits quick restarts, so it is asked again after a pause (as the ptesting project does)
+  if (n === 1 && (tun.state === 'starting' || tun.state === 'ready')) return; Object.assign(tun, { state: 'starting', url: '', err: '' }); if (SITE) say(`Asking Cloudflare for a web address (try ${n} of ${tries})...`);
+  let text = '', up = false; const p = tun.p = spawn('cloudflared', ['tunnel', '--no-autoupdate', '--protocol', 'http2', '--url', `http://127.0.0.1:${PORT}`], { stdio: ['ignore', 'pipe', 'pipe'] });
+  const fail = e => {
+    if (tun.p !== p || closing) return; const was = tun.state === 'ready'; tun.p = null; clearTimeout(to); p.kill(); if (was) say(`The web address stopped working. ${SITE ? 'Getting a new one.' : 'Tap the button again for a new one.'}`);
+    if (e !== 'missing' && (was ? SITE : n < tries)) { Object.assign(tun, { state: 'starting', url: '' }); setTimeout(() => { if (!closing) tunnel(tries, was ? 2 : n + 1); }, WAIT); return; }
+    Object.assign(tun, { state: 'failed', url: '', err: e }); if (SITE) say(e === 'missing' ? 'cloudflared is not installed. Run: pkg install -y cloudflared' : `${e} PYDEX still works at http://127.0.0.1:${PORT}`);
+  };
   const to = setTimeout(() => fail('Cloudflare did not answer in time. Try again.'), 45000);
-  const read = d => { text = (text + d).slice(-8000); const m = text.match(/https:\/\/(?!api\.)[a-z0-9-]+\.trycloudflare\.com/); if (m) tun.url = m[0]; if (tun.url && !up && /Registered tunnel connection/.test(text)) { up = true; clearTimeout(to); setTimeout(() => { if (tun.p !== p) return; tun.state = 'ready'; say(`Address for Phantom, until you stop PYDEX: ${tun.url}`); }, +process.env.PYDEX_DNS || 5000); } }; // a brand-new name takes a few seconds to exist
+  const read = d => { text = (text + d).slice(-8000); const m = text.match(/https:\/\/(?!api\.)[a-z0-9-]+\.trycloudflare\.com/); if (m) tun.url = m[0]; if (tun.url && !up && /Registered tunnel connection/.test(text)) { up = true; clearTimeout(to); setTimeout(() => { if (tun.p !== p) return; tun.state = 'ready'; console.log(`\n  Your PYDEX site:  ${tun.url}\n  It works until you stop PYDEX, and changes each time you start it.\n`); }, +process.env.PYDEX_DNS || 5000); } }; // a brand-new name takes a few seconds to exist
   p.stdout.on('data', read); p.stderr.on('data', read); p.on('error', e => fail(e.code === 'ENOENT' ? 'missing' : e.message)); p.on('exit', () => fail('Cloudflare could not open an address. Check your connection and try again.'));
 }
 process.on('exit', () => tun.p?.kill());
@@ -58,7 +63,8 @@ const server = http.createServer((q, r) => {
 server.on('error', e => { console.log(e.code === 'EADDRINUSE' ? `Port ${PORT} is already in use. PYDEX or the old Python server is still running: press Ctrl+C there first.` : e.message); process.exit(1); });
 server.listen(PORT, '127.0.0.1', () => {
   console.log(`PYDEX is running. Open http://127.0.0.1:${PORT}\nKeep Termux open. Ctrl+C stops it.\n`); execFile('termux-wake-lock', () => {}); // keeps Android from putting Termux to sleep; does nothing elsewhere
+  if (SITE) tunnel();
   try { const s = fs.readFileSync(FILE, 'utf8'); if (valid(s)) { state = s; run(); } else { fs.renameSync(FILE, FILE + '.bad'); say('The saved account was damaged and set aside.'); } } catch { say('Open the page once with live prices on. After that, Termux keeps your agent trading when you close it.'); }
 });
-const quit = () => { halt(); if (state) write(); execFile('termux-wake-unlock', () => process.exit(0)); setTimeout(() => process.exit(0), 800).unref(); };
+const quit = () => { closing = true; halt(); if (state) write(); execFile('termux-wake-unlock', () => process.exit(0)); setTimeout(() => process.exit(0), 800).unref(); };
 process.on('SIGINT', quit); process.on('SIGTERM', quit); process.on('SIGHUP', quit); process.on('unhandledRejection', e => say('Error: ' + (e?.message || e)));
