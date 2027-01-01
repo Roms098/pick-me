@@ -4,7 +4,7 @@
   const T = 24, YAW = 0.6, PITCH = 0.86, FOV = 26, TAU = Math.PI * 2, H3 = window.THREE;
   const clamp = (v, a, b) => v < a ? a : v > b ? b : v, lerp = (a, b, t) => a + (b - a) * t;
   let gl = null, cam, scene, W = null, canvas, VW = 480, VH = 270, dead = false;
-  const V = (x, y, z) => new H3.Vector3(x, y, z), uniform = { uP: { value: null }, uT: { value: 0 }, uHit: { value: null } };
+  const V = (x, y, z) => new H3.Vector3(x, y, z), uniform = { uP: { value: null }, uT: { value: 0 }, uHit: { value: null }, uLift: { value: 0 } };
 
   /* ---------- geometry builder ---------- */
   const tmpC = { c: null };
@@ -29,10 +29,20 @@
       for (let i = 1; i < n - 1; i += 2) { this.quad(R(y1, r1, 1, 0), R(y1, r1, 1, Math.min(i + 2, n - 1)), R(y1, r1, 1, i + 1), R(y1, r1, 1, i), o.top || col); if (o.both) this.quad(R(y0, r0, 0, 0), R(y0, r0, 0, i), R(y0, r0, 0, i + 1), R(y0, r0, 0, Math.min(i + 2, n - 1)), col); }
       return this;
     }
+    // Smooth rounded tube through a list of rings [along, rx, rz, cx, cz, bone, bone2, share, colour]. Shared normals and blended joints, so sleeves and trousers bend like cloth.
+    loft(rings, n, col, o) {
+      o = o || {}; const ax = o.ax || 'y', sq = o.sq || 1, pw = v => Math.sign(v) * Math.pow(Math.abs(v), sq), put = (u, a, w) => ax === 'y' ? [u, a, w] : ax === 'z' ? [u, -w, a] : [a, u, -w], R = []; let pc = null;
+      for (const r of rings) { const c = r[8] || col; if (pc && c !== pc) { const q = R[R.length - 1].slice(0, 8); q[8] = c; R.push(q); } const q = r.slice(0, 8); q[8] = c; R.push(q); pc = c; }
+      const s = this.p.length / 3, last = R.length - 1;
+      R.forEach((r, j) => { const A = R[Math.max(0, j - 1)], B = R[Math.min(last, j + 1)], dy = B[0] - A[0] || 1e-3, sl = clamp(-((B[1] + B[2]) - (A[1] + A[2])) / 2 / dy, -6, 6), k = this.col(r[8], 1);
+        for (let i = 0; i < n; i++) { const a = (i + 0.5) / n * TAU, c = pw(Math.cos(a)), d = pw(Math.sin(a)), m = Math.max(r[1], r[2], 1e-3), nx = c * m / Math.max(r[1], 1e-3), nz = d * m / Math.max(r[2], 1e-3), l = Math.hypot(nx, nz) || 1, e = Math.hypot(1, sl); this.p.push(...put((r[3] || 0) + c * r[1], r[0], (r[4] || 0) + d * r[2])); this.n.push(...put(nx / l / e, sl / e, nz / l / e)); this.c.push(...k); this.u.push(0, 0); this.b.push(r[6] === undefined || r[6] === null ? this.bone : [r[5], r[6], r[7]]); } });
+      for (let j = 0; j < last; j++) for (let i = 0; i < n; i++) { const a = s + j * n + i, b = s + j * n + (i + 1) % n; this.i.push(a, a + n, b, b, a + n, b + n); }
+      return this;
+    }
     at(x, y, z, ry, s, rx, rz) { this.m = new H3.Matrix4().compose(V(x, y, z), new H3.Quaternion().setFromEuler(new H3.Euler(rx || 0, ry || 0, rz || 0, 'YXZ')), V(s || 1, s || 1, s || 1)); return this; }
     done(skin) {
       const g = new H3.BufferGeometry(), A = (k, a, n) => g.setAttribute(k, new H3.BufferAttribute(new Float32Array(a), n)); A('position', this.p, 3); A('normal', this.n, 3); A('color', this.c, 3); A('uv', this.u, 2);
-      if (skin) { const si = new Uint16Array(this.b.length * 4), sw = new Float32Array(this.b.length * 4); this.b.forEach((b, i) => { si[i * 4] = b; sw[i * 4] = 1; }); g.setAttribute('skinIndex', new H3.BufferAttribute(si, 4)); g.setAttribute('skinWeight', new H3.BufferAttribute(sw, 4)); }
+      if (skin) { const si = new Uint16Array(this.b.length * 4), sw = new Float32Array(this.b.length * 4); this.b.forEach((b, i) => { if (b.length) { si[i * 4] = b[0]; si[i * 4 + 1] = b[1]; sw[i * 4] = 1 - b[2]; sw[i * 4 + 1] = b[2]; } else { si[i * 4] = b; sw[i * 4] = 1; } }); g.setAttribute('skinIndex', new H3.BufferAttribute(si, 4)); g.setAttribute('skinWeight', new H3.BufferAttribute(sw, 4)); }
       g.setIndex(this.p.length / 3 > 65000 ? new H3.BufferAttribute(new Uint32Array(this.i), 1) : new H3.BufferAttribute(new Uint16Array(this.i), 1)); return g;
     }
   }
@@ -68,14 +78,14 @@
   let M = null;
   function materials() {
     if (M) return; const t = tex, ghost = () => { const m = new H3.MeshBasicMaterial({ colorWrite: false, depthWrite: false }); return m; };
-    M = { flat: mat({}), flatCut: mat({}, 1), brick: mat({ map: t.brick }, 1), siding: mat({ map: t.siding }, 1), roof: mat({ map: t.roof }, 1), leaf: mat({ map: t.leaf, alphaTest: 0.5, side: H3.DoubleSide }, 1), needle: mat({ map: t.needle, alphaTest: 0.5, side: H3.DoubleSide }, 1), grass: mat({ map: t.grass, alphaTest: 0.5, side: H3.DoubleSide }, 0, 1), glow: new H3.MeshBasicMaterial({ color: '#ffc765' }), ghost: ghost(), skin: mat({}), white: new H3.MeshBasicMaterial({ color: '#f6e8d8' }) };
+    M = { flat: mat({}), flatCut: mat({}, 1), brick: mat({ map: t.brick }, 1), siding: mat({ map: t.siding }, 1), roof: mat({ map: t.roof }, 1), leaf: mat({ map: t.leaf, alphaTest: 0.5, side: H3.DoubleSide }, 1), needle: mat({ map: t.needle, alphaTest: 0.5, side: H3.DoubleSide }, 1), grass: mat({ map: t.grass, alphaTest: 0.5, side: H3.DoubleSide }, 0, 1), glow: new H3.MeshBasicMaterial({ color: '#ffc765' }), ghost: ghost(), skin: (() => { const m = mat({}); m.onBeforeCompile = q => { q.uniforms.uLift = uniform.uLift; q.fragmentShader = 'uniform float uLift;\n' + q.fragmentShader.replace('#include <opaque_fragment>', 'outgoingLight += diffuseColor.rgb * vec3(1.0, 0.9, 0.8) * uLift;\n#include <opaque_fragment>'); }; m.customProgramCacheKey = () => 'skin'; return m; })(), line: (() => { const m = new H3.MeshLambertMaterial({ vertexColors: true, color: '#33282e', side: 1 }); m.onBeforeCompile = q => { q.vertexShader = q.vertexShader.replace('#include <skinning_vertex>', 'transformed += normalize(objectNormal) * 0.02;\n#include <skinning_vertex>'); }; m.customProgramCacheKey = () => 'line'; return m; })(), white: new H3.MeshBasicMaterial({ color: '#f6e8d8' }) };
   }
 
   /* ---------- people ---------- */
   // Thirteen joints, every limb its own bone, so knees, elbows, hips and spine all bend like a person's.
-  const J = { hips: [null, 0, 0.84, 0], spine: ['hips', 0, 0.94, 0], head: ['spine', 0, 1.38, 0], aL: ['spine', 0.21, 1.31, 0], eL: ['aL', 0.24, 1.04, 0], aR: ['spine', -0.21, 1.31, 0], eR: ['aR', -0.24, 1.04, 0], tL: ['hips', 0.095, 0.82, 0], kL: ['tL', 0.1, 0.46, 0], fL: ['kL', 0.1, 0.09, 0], tR: ['hips', -0.095, 0.82, 0], kR: ['tR', -0.1, 0.46, 0], fR: ['kR', -0.1, 0.09, 0] };
+  const J = { hips: [null, 0, 0.84, 0], spine: ['hips', 0, 0.94, 0], head: ['spine', 0, 1.38, 0], aL: ['spine', 0.175, 1.31, 0], eL: ['aL', 0.195, 1.04, 0], aR: ['spine', -0.175, 1.31, 0], eR: ['aR', -0.195, 1.04, 0], tL: ['hips', 0.095, 0.82, 0], kL: ['tL', 0.1, 0.46, 0], fL: ['kL', 0.1, 0.09, 0], tR: ['hips', -0.095, 0.82, 0], kR: ['tR', -0.1, 0.46, 0], fR: ['kR', -0.1, 0.09, 0] };
   const JN = Object.keys(J), LOOK = {
-    player: { skin: '#d39a72', hair: '#3a2417', top: '#d98a24', sleeve: '#c97c1e', leg: '#35476a', shoe: '#3a2b22', pack: '#5f6b34', hood: 1 },
+    player: { skin: '#dba27a', hair: '#3a2417', top: '#e27a2c', sleeve: '#d8712a', leg: '#8f8256', shoe: '#4e3524', pack: '#66753a', hood: 1, jacket: 1 },
     guardA: { skin: '#b97f58', hair: '#1d1512', top: '#8c2f2a', sleeve: '#7d2925', leg: '#4a4438', shoe: '#2a211c', hat: '#4b5a34' },
     guardB: { skin: '#e0ad88', hair: '#a8662c', top: '#3f6a72', sleeve: '#38606a', leg: '#3a3f55', shoe: '#2a211c' },
     guardC: { skin: '#8a5a3c', hair: '#1a1412', top: '#c9b268', sleeve: '#b8a25c', leg: '#54432f', shoe: '#2a211c', hat: '#a3402e' },
@@ -92,27 +102,45 @@
     butcher: { skin: '#b3a184', hair: '#b3a184', top: '#a89778', sleeve: '#b3a184', leg: '#33303e', shoe: '#1c1a20', gown: '#c7b88c', gore: 1, big: 1 },
   }, geoOf = {};
   function bodyGeo(who) {
-    if (geoOf[who]) return geoOf[who]; const L = LOOK[who], g = new Geo(), f = L.big ? 1.45 : 1, on = k => { g.bone = JN.indexOf(k); return g; }, blood = '#7e1018'; g.jit = 0.1; g.seed = who.length * 777 + 5;
-    on('hips').prism(0, 0, 0.78, 0.97, 0.145 * f, 0.15 * f, 6, L.leg, { fz: 0.72 });
-    on('spine').prism(0, 0, 0.94, 1.2, 0.15 * f, 0.19 * f, 6, L.top, { fz: 0.66 }).prism(0, 0, 1.2, 1.37, 0.19 * f, 0.125 * f, 6, L.top, { fz: 0.66 }).prism(0, 0, 1.36, 1.45, 0.05 * f, 0.05 * f, 6, L.skin);
-    if (L.gown) { on('hips').prism(0, 0, 0.5, 0.96, 0.2 * f, 0.165 * f, 7, L.gown, { fz: 0.8 }); if (L.big) on('spine').box(-0.17, 0.95, 0.13, 0.17, 1.28, 0.19, L.gown); }
-    if (L.pack) { on('spine').box(-0.15, 0.97, -0.3, 0.15, 1.33, -0.1, L.pack, '#77844a').box(-0.11, 1.0, -0.36, 0.11, 1.16, -0.3, '#4d572a').prism(0, -0.2, 1.33, 1.41, 0.07, 0.07, 6, '#8c7a4c', { fx: 2.2 }); g.box(0.07, 1.0, 0.1, 0.11, 1.36, 0.135, '#4d572a').box(-0.11, 1.0, 0.1, -0.07, 1.36, 0.135, '#4d572a'); }
-    const hr = L.big ? 1.12 : 1; on('head').prism(0, 0.01, 1.42, 1.5, 0.085 * hr, 0.118 * hr, 7, L.skin).prism(0, 0.01, 1.5, 1.62, 0.118 * hr, 0.112 * hr, 7, L.skin); g.box(-0.02, 1.5, 0.11, 0.02, 1.545, 0.15, L.skin);
-    if (!L.big) g.prism(0, -0.012, 1.58, 1.68, 0.132, 0.085, 7, L.hair).prism(0, -0.05, 1.47, 1.6, 0.1, 0.126, 7, L.hair);
-    if (L.hood) g.prism(0, -0.09, 1.36, 1.45, 0.14, 0.11, 7, L.sleeve); if (L.hat) g.prism(0, 0, 1.6, 1.71, 0.145, 0.12, 8, L.hat).box(-0.1, 1.6, 0.1, 0.1, 1.625, 0.23, L.hat);
-    if (L.wrap) g.prism(0, 0.01, 1.52, 1.6, 0.134, 0.13, 8, '#e8dfc4').box(-0.07, 1.53, 0.12, 0.07, 1.57, 0.143, blood);
-    else if (L.gore) { g.box(0.03, 1.55, 0.118, 0.066, 1.578, 0.136, '#ffd34a').box(-0.066, 1.55, 0.118, -0.03, 1.578, 0.136, '#ffd34a').box(-0.05, 1.45, 0.095, 0.05, 1.49, 0.125, '#4a0a10'); }
-    else g.box(0.03, 1.55, 0.118, 0.055, 1.578, 0.132, '#1c1412').box(-0.055, 1.55, 0.118, -0.03, 1.578, 0.132, '#1c1412');
-    if (L.gore) on('spine').box(-0.09, 1.02, 0.1, 0.06, 1.16, 0.142 * f, blood).box(0, 1.18, 0.1, 0.1, 1.27, 0.137 * f, '#5e0c12');
+    if (geoOf[who]) return geoOf[who]; const L = LOOK[who], g = new Geo(), f = L.big ? 1.45 : 1, N = who === 'player' ? 12 : 9, id = k => JN.indexOf(k), on = k => { g.bone = id(k); return g; }, blood = '#7e1018', H = id('hips'), Sp = id('spine'), Hd = id('head');
+    const shade = (c, k) => '#' + new H3.Color(c).multiplyScalar(k).getHexString(), live = !L.gore, dark = shade(L.top, 0.55), belt = shade(L.leg, 0.5);
+    // Coat or shirt: one piece from hem to collar, loose at the waist, sloping into the neck.
+    const hem = L.gown ? 0.5 : L.jacket ? 0.72 : 0.84, cl = L.gown || L.top, T0 = (y, x, z, w, c) => [y, x * f, z * f, 0, 0, H, Sp, w, c];
+    g.loft([T0(hem, 0.02, 0.02, 0, dark), T0(hem, L.gown ? 0.205 : 0.172, L.gown ? 0.165 : 0.132, 0, L.jacket ? dark : cl), T0(hem + 0.035, L.gown ? 0.203 : 0.174, L.gown ? 0.163 : 0.134, 0, L.jacket ? dark : cl), T0(0.9, 0.158, 0.12, 0.15, cl), T0(1, 0.152, 0.114, 0.6, cl), T0(1.1, 0.163, 0.118, 1, L.top), T0(1.22, 0.182, 0.123, 1, L.top), T0(1.31, 0.178, 0.114, 1, L.top), T0(1.365, 0.132, 0.094, 1, L.top), T0(1.4, 0.075, 0.072, 1, L.top), T0(1.41, 0.052, 0.054, 1, L.skin), T0(1.47, 0.05, 0.052, 1, L.skin)], N, L.top);
     for (const s of ['L', 'R']) {
-      const k = s === 'L' ? 1 : -1, x = k * 0.21 * (L.big ? 1.25 : 1); on('a' + s).prism(x, 0, 1.03, 1.36, 0.05 * f, 0.07 * f, 6, L.sleeve); on('e' + s).prism(x + k * 0.03, 0, 0.8, 1.06, 0.036 * f, 0.05 * f, 6, L.pack || L.hat && !L.gore ? L.sleeve : L.skin).prism(x + k * 0.03, 0.01, 0.7, 0.81, 0.035 * f, 0.042 * f, 5, L.gore ? '#8c3a34' : L.skin);
-      const t = k * 0.095 * (L.big ? 1.3 : 1); on('t' + s).prism(t, 0, 0.45, 0.85, 0.066 * f, 0.092 * f, 6, L.leg); on('k' + s).prism(t, 0, 0.08, 0.48, 0.046 * f, 0.068 * f, 6, L.bare ? L.skin : L.leg); on('f' + s).box(t - 0.05 * f, 0, -0.07, t + 0.05 * f, 0.1, 0.17, L.shoe);
+      const k = s === 'L' ? 1 : -1, x = k * 0.175 * (L.big ? 1.4 : 1), A = id('a' + s), E = id('e' + s), sl = L.sleeve, bare = sl === L.skin, hand = L.gore ? '#8c3a34' : L.skin, a = (y, r, dx, b1, b2, w, c) => [y, r * f, r * f * 1.05, x + k * dx, 0, b1, b2, w, c || sl];
+      g.loft([a(0.655, 0.008, 0.02, E, E, 0, hand), a(0.675, 0.028, 0.02, E, E, 0, hand), a(0.73, 0.036, 0.02, E, E, 0, hand), a(0.78, 0.03, 0.02, E, E, 0, hand), a(0.785, bare ? 0.032 : 0.046, 0.02, E, E, 0, bare ? sl : shade(sl, 0.6)), a(0.82, bare ? 0.036 : 0.048, 0.02, E, E, 0, bare ? sl : shade(sl, 0.6)), a(0.9, bare ? 0.042 : 0.051, 0.02, E, E, 0), a(1, 0.052, 0.02, E, A, 0.25), a(1.08, 0.055, 0.016, E, A, 0.8), a(1.18, 0.06, 0.01, A, A, 0, L.top), a(1.28, 0.066, 0, A, Sp, 0.1, L.top), a(1.335, 0.056, -0.008, A, Sp, 0.35, L.top), a(1.365, 0.02, -0.025, A, Sp, 0.5, L.top)], N - 2, sl);
+      const t = k * 0.092 * (L.big ? 1.35 : 1), Th = id('t' + s), K = id('k' + s), lc = L.bare ? L.skin : L.leg, l = (y, r, b1, b2, w, c) => [y, r * f, r * f * 1.08, t, 0, b1, b2, w, c || L.leg];
+      g.loft([l(0.15, 0.02, K, K, 0, shade(lc, 0.7)), l(0.15, live ? 0.064 : 0.055, K, K, 0, shade(lc, 0.7)), l(0.18, live ? 0.067 : 0.057, K, K, 0, lc), l(0.28, 0.064, K, K, 0, lc), l(0.4, 0.07, K, Th, 0.15, lc), l(0.47, 0.073, K, Th, 0.5), l(0.55, 0.077, K, Th, 0.9), l(0.68, 0.087, Th, Th, 0), l(0.8, 0.095, Th, H, 0.25), l(0.88, 0.092, Th, H, 0.7), l(0.94, 0.07, H, H, 0, belt)], N - 2, L.leg);
+      on('k' + s).loft([[0.06, 0.05 * f, 0.055 * f, t, 0], [0.19, 0.054 * f, 0.06 * f, t, 0]], N - 2, L.shoe);
+      on('f' + s).loft([[-0.075, 0.01, 0.01, t, -0.045], [-0.065, 0.04 * f, 0.042, t, -0.045], [0.0, 0.052 * f, 0.055, t, -0.055], [0.08, 0.055 * f, 0.045, t, -0.045], [0.15, 0.048 * f, 0.034, t, -0.034], [0.18, 0.015, 0.012, t, -0.028]], 8, L.shoe, { ax: 'z', sq: 0.75 });
     }
-    const q = g.done(true); q.boundingSphere = new H3.Sphere(V(0, 0.9, 0), 2.4); return geoOf[who] = q;
+    // Head, then hood or hair over it.
+    const q = L.big ? 1.1 : 1, h = (y, x, z, cz, c) => [y, x * q, z * q, 0, cz || 0, 0, null, 0, c]; on('head').loft([h(1.425, 0.03, 0.035, 0.01), h(1.445, 0.062, 0.07, 0.018), h(1.49, 0.084, 0.095, 0.012), h(1.55, 0.095, 0.105, 0.005), h(1.61, 0.094, 0.105), h(1.66, 0.075, 0.085), h(1.69, 0.02, 0.02)], N, L.skin); g.loft([[0.1, 0.018, 0.022, 0, -1.535], [0.13, 0.014, 0.018, 0, -1.528], [0.137, 0.003, 0.003, 0, -1.525]], 6, shade(L.skin, 0.92), { ax: 'z' });
+    if (L.hood) {
+      on('spine').loft([h(1.33, 0.1, 0.08, -0.01), h(1.37, 0.12, 0.11, -0.012), h(1.42, 0.1, 0.105, -0.012)], N, L.sleeve);
+      on('head').loft([h(1.4, 0.09, 0.1, -0.015), h(1.45, 0.108, 0.118, -0.02), h(1.53, 0.12, 0.128, -0.026), h(1.61, 0.122, 0.128, -0.026), h(1.675, 0.1, 0.108, -0.03), h(1.72, 0.055, 0.065, -0.045), h(1.735, 0.01, 0.01, -0.06)], N, L.top);
+      g.loft([h(1.435, 0.02, 0.01, 0.07), h(1.45, 0.076, 0.045, 0.072), h(1.54, 0.096, 0.05, 0.074), h(1.63, 0.088, 0.045, 0.068), h(1.665, 0.02, 0.01, 0.06)], N, dark); g.loft([h(1.45, 0.02, 0.01, 0.088), h(1.465, 0.062, 0.05, 0.09), h(1.54, 0.081, 0.06, 0.09), h(1.6, 0.078, 0.057, 0.088), h(1.605, 0.079, 0.059, 0.088, L.hair), h(1.632, 0.055, 0.04, 0.08, L.hair), h(1.642, 0.01, 0.01, 0.075, L.hair)], N, L.skin);
+    } else if (!L.big) {
+      g.loft([h(1.49, 0.06, 0.05, -0.06), h(1.52, 0.092, 0.075, -0.046), h(1.58, 0.106, 0.1, -0.026), h(1.625, 0.108, 0.117, -0.006), h(1.67, 0.092, 0.102, -0.006), h(1.705, 0.05, 0.055, -0.008), h(1.715, 0.01, 0.01, -0.008)], N, L.hair);
+      if (L.hat) g.loft([h(1.6, 0.1, 0.108, 0), h(1.605, 0.117, 0.125, 0), h(1.66, 0.112, 0.12, -0.004), h(1.71, 0.075, 0.08, -0.008), h(1.73, 0.01, 0.01, -0.008)], N, L.hat).loft([h(1.6, 0.07, 0.07, 0.09, shade(L.hat, 0.7)), h(1.618, 0.078, 0.08, 0.1, shade(L.hat, 0.7)), h(1.625, 0.02, 0.02, 0.09, shade(L.hat, 0.7))], N, L.hat);
+    }
+    const ez = L.hood ? 0.143 : 0.096 * q;
+    if (L.wrap) g.loft([h(1.515, 0.09, 0.1, 0.006), h(1.525, 0.103, 0.114, 0.006), h(1.585, 0.103, 0.114, 0.004), h(1.595, 0.09, 0.1, 0.004)], N, '#e8dfc4').box(-0.06, 1.535, 0.1, 0.06, 1.57, 0.122, blood);
+    else for (const k of [-1, 1]) g.box(k * 0.036 - 0.014, 1.548, ez - 0.02, k * 0.036 + 0.014, live ? 1.572 : 1.574, ez + 0.004, live ? '#1c1412' : '#ffd34a');
+    if (L.gore && !L.wrap) g.box(-0.04, 1.465, 0.08, 0.04, 1.497, 0.108 * q, '#4a0a10');
+    if (L.gore) on('spine').loft([[1.02, 0.02, 0.01, -0.02, 0.1 * f], [1.05, 0.085 * f, 0.03, -0.03, 0.1 * f], [1.14, 0.07 * f, 0.03, 0, 0.104 * f], [1.24, 0.05 * f, 0.025, 0.03, 0.106 * f], [1.27, 0.01, 0.01, 0.04, 0.1 * f]], 7, blood);
+    if (L.jacket) on('spine').box(-0.008, 0.98, 0.1, 0.008, 1.34, 0.128, dark); // zip
+    if (L.pack) {
+      const pk = L.pack, d = shade(pk, 0.65), r = (y, x, z, cz, c) => [y, x, z, 0, cz, 0, null, 0, c]; on('spine').loft([r(0.965, 0.09, 0.05, -0.19), r(0.985, 0.132, 0.082, -0.19), r(1.1, 0.138, 0.09, -0.195), r(1.25, 0.134, 0.086, -0.19), r(1.26, 0.14, 0.092, -0.19, shade(pk, 1.25)), r(1.34, 0.128, 0.084, -0.185, shade(pk, 1.25)), r(1.385, 0.08, 0.05, -0.18, shade(pk, 1.25))], 10, pk, { sq: 0.6 });
+      g.loft([r(1.0, 0.07, 0.02, -0.28), r(1.02, 0.09, 0.034, -0.285), r(1.12, 0.09, 0.034, -0.285), r(1.14, 0.07, 0.02, -0.28)], 8, d, { sq: 0.6 }).loft([[-0.17, 0.02, 0.02, 0.93, 0.2], [-0.165, 0.052, 0.052, 0.93, 0.2], [0.165, 0.052, 0.052, 0.93, 0.2], [0.17, 0.02, 0.02, 0.93, 0.2]], 8, '#a8976a', { ax: 'x' });
+      for (const k of [-1, 1]) g.box(k * 0.095 - 0.017, 1.03, 0.09, k * 0.095 + 0.017, 1.34, 0.126, d).box(k * 0.095 - 0.017, 1.33, -0.12, k * 0.095 + 0.017, 1.385, 0.11, d);
+    }
+    const m = g.done(true); m.boundingSphere = new H3.Sphere(V(0, 0.9, 0), 2.4); return geoOf[who] = m;
   }
   const toolGeo = {};
   function tools() {
-    if (toolGeo.pipe) return; let g = new Geo(); g.prism(0, 0, -0.08, 0.62, 0.022, 0.026, 6, '#7d5a3a', { both: 1 }).box(-0.02, 0.48, -0.03, 0.02, 0.62, 0.17, '#9aa2a6').box(-0.014, 0.46, 0.13, 0.014, 0.64, 0.2, '#b82a2e'); toolGeo.pipe = g.done();
+    if (toolGeo.pipe) return; let g = new Geo(); g.prism(0, 0, -0.08, 0.62, 0.022, 0.026, 6, '#a87a4c', { both: 1 }).box(-0.02, 0.48, -0.03, 0.02, 0.62, 0.17, '#9aa2a6').box(-0.014, 0.46, 0.13, 0.014, 0.64, 0.2, '#b82a2e'); toolGeo.pipe = g.done();
     g = new Geo(); g.box(-0.022, 0, -0.03, 0.022, 0.05, 0.2, '#2b2e34').box(-0.02, -0.1, -0.03, 0.02, 0.01, 0.03, '#4a3324'); toolGeo.gun = g.done();
     g = new Geo(); g.prism(0, 0, -0.1, 0.55, 0.04, 0.03, 6, '#6a4a30').box(-0.03, 0.4, -0.24, 0.03, 0.66, 0.06, '#aab0b0').box(-0.032, 0.4, -0.26, 0.032, 0.66, -0.2, '#8a1a20'); toolGeo.cleaver = g.done();
   }
@@ -120,7 +148,7 @@
     constructor(who, big) {
       tools(); this.who = who; this.big = big || LOOK[who].big; this.o = new H3.Group(); this.B = {}; const list = [];
       for (const k of JN) { const b = new H3.Bone(), [par, x, y, z] = J[k], P = par && J[par]; b.position.set(x - (P ? P[1] : 0), y - (P ? P[2] : 0), z - (P ? P[3] : 0)); b.rotation.order = 'YXZ'; if (par) this.B[par].add(b); this.B[k] = b; list.push(b); }
-      this.mesh = new H3.SkinnedMesh(bodyGeo(who), M.skin); this.mesh.add(this.B.hips); this.mesh.updateMatrixWorld(true); this.mesh.bind(new H3.Skeleton(list)); this.mesh.castShadow = this.mesh.receiveShadow = true; this.mesh.frustumCulled = false; this.o.add(this.mesh); this.o.scale.setScalar(this.big ? 1.42 : 1.04);
+      this.mesh = new H3.SkinnedMesh(bodyGeo(who), M.skin); this.mesh.add(this.B.hips); this.mesh.updateMatrixWorld(true); this.mesh.bind(new H3.Skeleton(list)); this.mesh.castShadow = this.mesh.receiveShadow = true; this.mesh.frustumCulled = false; this.o.add(this.mesh); this.line = new H3.SkinnedMesh(bodyGeo(who), M.line); this.line.bind(this.mesh.skeleton, this.mesh.bindMatrix); this.line.frustumCulled = false; this.o.add(this.line); this.o.scale.setScalar(this.big ? 1.42 : 1.04);
       const hold = (geo, v) => { const m = new H3.Mesh(geo, M.skin); m.castShadow = true; m.position.set(-0.03, -0.29, 0.04); m.rotation.x = 1.45; m.visible = v; this.B.eR.add(m); return m; };
       if (/^guard[DEF]/.test(who)) this.tool = hold(toolGeo.pipe, true); else if (who === 'player') { this.tool = hold(toolGeo.pipe, true); this.gun = hold(toolGeo.gun, false); this.gun.rotation.x = 1.5; } if (who === 'butcher') this.tool = hold(toolGeo.cleaver, true); if (who.startsWith('guard')) { this.gun = hold(toolGeo.gun, who === 'guardA'); this.gun.rotation.x = 1.5; }
       this.now = {}; this.age = 0;
@@ -139,7 +167,7 @@
     if (!zed) {
       P.azL = 0.12; P.azR = -0.12; P.eL = -0.25; P.eR = -0.35; P.sx = 0.03 + br * 0.012; P.hx = -br * 0.012;
       if (a === 'walk') { gait(P, q, 0.5, 0.75, 0.035); P.aL = S(q) * 0.55; P.aR = -S(q) * 0.45; P.eL = -0.3 - Math.max(0, -S(q)) * 0.3; P.eR = -0.35 - Math.max(0, S(q)) * 0.25; P.sx = 0.07; }
-      if (a === 'run') { gait(P, q, 0.92, 1.45, 0.07); P.sx = 0.24; P.px = 0.08; P.hx = -0.2; P.aL = S(q) * 1.1; P.aR = -S(q) * 1; P.eL = -1.45; P.eR = -1.4; P.y -= 0.03; }
+      if (a === 'run') { gait(P, q, 0.74, 1.35, 0.06); P.sx = 0.22; P.px = 0.08; P.hx = -0.2; P.aL = S(q) * 0.85; P.aR = -S(q) * 0.75; P.eL = -1.35; P.eR = -1.25; P.y -= 0.03; }
       if (a === 'sneak') { P.y = -0.2; if (mv) gait(P, q, 0.42, 0.55, 0.02); else { P.tL = -0.7; P.tR = 0.1; } P.tL = (P.tL || 0) - 0.55; P.tR = (P.tR || 0) - 0.55; P.kL = (P.kL || 0) + 1.05; P.kR = (P.kR || 0) + 1.05; P.fL = -P.tL - P.kL; P.fR = -P.tR - P.kR; P.sx = 0.6; P.hx = -0.5; P.aL = -0.5; P.aR = -0.35; P.eL = -0.9; P.eR = -0.8; }
       if (a === 'swing') { const k = q; P.sy = lerp(-0.9, 0.95, k); P.py = P.sy * 0.35; P.aR = k < 0.25 ? -2.5 : lerp(-2.1, -0.5, k); P.azR = lerp(-0.7, 0.5, k); P.eR = lerp(-1.3, -0.1, k); P.aL = 0.4; P.eL = -0.9; P.sx = lerp(-0.1, 0.35, k); P.tL = -0.45; P.kL = 0.4; P.tR = 0.3; P.kR = 0.25; P.fR = -0.3; P.y = -0.05; }
       if (a === 'shoot') { P.aR = -1.5 - q * 0.25; P.azR = 0.18; P.eR = -0.05; P.aL = -1.35 - q * 0.2; P.ayL = -0.3; P.azL = -0.35; P.eL = -0.45; P.sx = 0.06 - q * 0.1; P.tL = -0.25; P.kL = 0.2; P.tR = 0.22; P.kR = 0.1; }
@@ -292,7 +320,8 @@
     if (!W || W.G !== G) build(G); const p = G.p, m = G.m, X = p.x / T, Z = p.y / T, day = G.day, t = G.t, storm = G.sky === 'rain', k = Math.min(1, dt * 14);
     /* camera */
     const cx = G.cam.x / T + (shake ? (Math.random() - 0.5) * shake * 0.05 : 0), cz = G.cam.y / T + (shake ? (Math.random() - 0.5) * shake * 0.05 : 0), ch = C(PITCH) * dist; cam.position.set(cx + S(YAW) * ch, S(PITCH) * dist + 0.8, cz + C(YAW) * ch); cam.lookAt(cx, 0.8, cz); cam.updateMatrixWorld();
-    uniform.uP.value.set(X, 0.9, Z).applyMatrix4(cam.matrixWorldInverse); uniform.uT.value = t; uniform.uHit.value.set(X, G.p.hide ? 0 : 1, Z);
+    uniform.uP.value.set(X, 0.9, Z).applyMatrix4(cam.matrixWorldInverse); uniform.uT.value = t; uniform.uLift.value = 0.03 + 0.3 * clamp(day * 1.4, 0, 1); // people stand out from the ground by day, sink into the dark at night
+    uniform.uHit.value.set(X, G.p.hide ? 0 : 1, Z);
     /* sky */
     const nt = 1 - day, sunK = clamp(day * 2.2, 0, 1) * (storm ? 0.32 : 1), moon = clamp((nt - 0.62) * 3, 0, 1) * (storm ? 0.4 : 1), useMoon = sunK < 0.02;
     const el = useMoon ? 0.75 : 0.28 + day * 0.42, az = useMoon ? 2.4 : -2.5, sx = C(az) * C(el), sz = S(az) * C(el) * 0.75; W.sun.target.position.set(Math.round(cx * 2) / 2, 0, Math.round(cz * 2) / 2); W.sun.position.copy(W.sun.target.position).add(V(sx, S(el), sz).multiplyScalar(42)); W.sun.color.copy(useMoon ? mix('#6f8cff', '#8ea6ff', 0.5) : mix('#ff8636', '#ffc87c', clamp(day * 1.25, 0, 1))); W.sun.intensity = useMoon ? 0.9 * moon : (G.sky === 'snow' ? 3 : 5.6) * sunK;
