@@ -23,6 +23,7 @@
     <div id="log" aria-live="polite"></div>
     <div id="goal"><em></em><strong></strong><span></span></div>
     <button id="bPause" aria-label="Pause"><i></i><i></i></button>
+    <button id="bBag" aria-label="Open bag"><canvas width="16" height="16"></canvas></button>
     <div id="banner"></div>
     <div id="tip"></div>
     <div id="stick"><i></i></div>
@@ -59,6 +60,16 @@
       <canvas id="map"></canvas>
       <p class="sub" id="mapKey"></p>
       <div class="row"><button class="big" id="bResume">Resume</button><button id="bMute2">Sound: on</button><button id="bQuit">Give up</button></div>
+    </div>
+  </section>
+  <section id="bag" class="screen" hidden>
+    <div class="panel">
+      <h2>Bag</h2>
+      <p class="sub" id="bagN"></p>
+      <div class="tiles" id="worn" aria-label="Wearing"></div>
+      <div class="tiles" id="stuff" aria-label="Carrying"></div>
+      <p class="sub" id="bagSay" aria-live="polite"></p>
+      <div class="row"><button id="bagGo"></button><button id="bagDrop">Drop</button><button class="big" id="bagShut">Close</button></div>
     </div>
   </section>
   <section id="end" class="screen" hidden>

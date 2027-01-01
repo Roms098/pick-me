@@ -27,6 +27,25 @@
     pass:  { name: 'Snow', open: ['Coldwater Pass', 'White out'], wake: 'Coldwater Pass. Snow is loud underfoot, and it keeps your tracks.', won: 'Down below the snow line, something like spring.', lead: 'Always snowing. Every step is heard.', sky: 'snow' },
     city:  { name: 'City', open: ['Marrow Street', 'Rush hour'], wake: 'Marrow Street. Ten buildings to search, and twice as many of them.', won: 'The bridge is clear. You do not stop.', lead: 'Ten buildings, full streets. The most food and the most teeth.' },
   }; for (const k in LV) Object.assign(LV[k], PARTS);
+  /* Things to wear or hold. Everything else in the bag is a supply. */
+  const GEAR = {
+    axe:     { name: 'Hand axe', slot: 'hand', say: 'Steady and quiet enough.', dmg: [27, 36], st: 8, cd: 0.42, loud: 95, stun: 0 },
+    bat:     { name: 'Baseball bat', slot: 'hand', say: 'Knocks them back and stuns them longer.', dmg: [24, 32], st: 7, cd: 0.46, loud: 120, stun: 0.9 },
+    machete: { name: 'Machete', slot: 'hand', say: 'Faster, and cuts much deeper.', dmg: [40, 52], st: 7, cd: 0.34, loud: 80, stun: 0 },
+    cap:     { name: 'Wool cap', slot: 'head', say: 'Warm. You grow hungry 15% slower.' },
+    helmet:  { name: 'Hard hat', slot: 'head', say: 'Bites and blows hurt 15% less.' },
+    leather: { name: 'Leather jacket', slot: 'body', say: 'Hard to bite through. 25% less damage.' },
+    camo:    { name: 'Camo coat', slot: 'body', say: 'They notice you 25% slower.' },
+    hiker:   { name: 'Hiking pack', slot: 'back', say: 'Room for 10 more things.' },
+    soft:    { name: 'Soft shoes', slot: 'feet', say: 'Your footsteps carry 35% less far.' },
+  }, SLOTS = { head: 'Head', body: 'Body', back: 'Back', feet: 'Feet', hand: 'Hand' };
+  const STUFF = { food: ['Canned food', 'Fills you up by 45.', 'eat', 'Eat'], water: ['Water', 'Quenches 50 of your thirst.', 'drink', 'Drink'], bandage: ['Bandage', 'Heals 45 health.', 'heal', 'Use'], bottle: ['Empty bottle', 'Throw it to draw them away.'], wood: ['Plank', 'Boards up one door.'] };
+  const wears = id => Object.values(G.p.wear).includes(id), room = () => wears('hiker') ? 24 : 14, used = () => { const p = G.p; let n = p.gear.length; for (const k in STUFF) n += p[k]; return n; };
+  // Whatever does not fit is left on the ground beside you.
+  function stow(k, n) { const p = G.p; for (let i = 0; i < n; i++) if (used() < room()) p[k]++; else spill(k); }
+  function spill(type, part) { const p = G.p, a = rand(0, TAU); let x = p.x + Math.cos(a) * 20, y = p.y + Math.sin(a) * 20; if (solid(x, y)) { x = p.x; y = p.y; } G.items.push({ type, part, x, y, rest: 1.5 }); }
+  function gain(id) { const p = G.p, g = GEAR[id]; if (!p.wear[g.slot] || g.slot === 'hand' && p.wear.hand === 'axe') { if (p.wear[g.slot]) { if (used() < room()) p.gear.push(p.wear[g.slot]); else spill('gear', p.wear[g.slot]); } p.wear[g.slot] = id; log('You put on the ' + g.name.toLowerCase() + '. ' + g.say, 'good'); if (g.slot === 'hand') $('#log').lastChild.textContent = 'You take the ' + g.name.toLowerCase() + '. ' + g.say; } else { p.gear.push(id); log('Found a ' + g.name.toLowerCase() + '. It is in your bag.', 'good'); } Sfx.play('pick'); }
+  function dropGear(n) { const ids = Object.keys(GEAR).filter(k => k !== 'axe' && !G.items.some(i => i.part === k) && !G.p.gear.includes(k) && !wears(k)).sort(() => Math.random() - 0.5); for (const id of ids.slice(0, n)) { const r = pickOf(G.m.rooms), q = wander({ x: r.cx * T + 12, y: r.cy * T + 12 }, 2); G.items.push({ type: 'gear', part: id, x: q.x, y: q.y }); } }
   // A day lasts four and a half minutes: light, a slow dusk, a minute of night, then dawn.
   const DAY = 270, DUSK = 185, DAWN = 250;
   const daylight = t => { const c = t % DAY; return c < DAWN ? clamp(1 - (c - 15) / 170, 0, 1) : (c - DAWN) / (DAY - DAWN); };
@@ -42,12 +61,12 @@
     const sky = forceSky || LV[level].sky || ['clear', 'rain', 'clear', 'snow'][sd % 4], floor = A.paintTown(m, W3, sky);
     G = {
       L: LV[level], sky, bolt: 0, horde: 0, camp: campers(m), day: 1, nights: 0, night: false, hunt: 0, cap: Math.round(D.cap * Math.sqrt(size)), warm: 0, wave: 0, shade: !W3 ? A.paintShadows(m) : null, roofs: !W3 ? m.houses.map(h => ({ h, c: A.paintRoof(h), a: 1 })) : [], m, D, floor, fg: floor.getContext('2d'), t: 0, zs: [], fx: [], nums: [], shots: [], rings: [], falls: [], surv: [], turning: [], saved: 0, have: [], items: m.items.slice(), found: 0, power: false, shake: 0, flash: 0, kills: 0, hides: 0, over: false, banner: 0, seen: new Uint8Array(m.W * m.H), siren: 0, goalT: 0, danger: 0,
-      p: { x: m.start.cx * T + 12, y: m.start.cy * T + 12, hp: 100, st: 100, a: Math.PI / 2, dir: 0, step: 0, crouch: false, light: true, hide: null, back: null, inv: 0, cd: 0, swing: 0, swa: 0, ammo: D.ammo, bottle: 2, bandage: 1, food: 1, water: 1, wood: 2, fed: 100, wet: 100, busy: null, held: false, stepS: 0, breathT: 0, still: 0, tired: false, loud: 0, moving: false },
+      p: { x: m.start.cx * T + 12, y: m.start.cy * T + 12, hp: 100, st: 100, a: Math.PI / 2, dir: 0, step: 0, crouch: false, light: true, hide: null, back: null, inv: 0, cd: 0, swing: 0, swa: 0, ammo: D.ammo, bottle: 2, bandage: 1, food: 1, water: 1, wood: 2, gear: [], wear: { hand: 'axe' }, fed: 100, wet: 100, busy: null, held: false, stepS: 0, breathT: 0, still: 0, tired: false, loud: 0, moving: false },
     };
     G.fogC = A.cv(m.W, m.H); G.fogI = G.fogC[1].createImageData(m.W, m.H);
     for (let i = 0; i < m.W * m.H; i++) G.fogI.data[i * 4 + 3] = 255;
     G.cam = { x: G.p.x, y: G.p.y }; resize(); if (W3) scavengers();
-    for (let i = 0; i < Math.round(D.walkers * 1.7 * size); i++) spawn('walker', 16); G.base = G.zs.length + 2;
+    for (let i = 0; i < Math.round(D.walkers * 1.7 * size); i++) spawn('walker', 16); G.base = G.zs.length + 2; dropGear(2 + Math.round(m.houses.length / 2));
     spawn('runner', 20); spawn('listener', 20);
     $('#log').textContent = '';
     partIcons(); log(G.L.wake); banner(pickOf(G.L.open));
@@ -92,8 +111,8 @@
   function talk(s) {
     const p = G.p; s.a = Math.atan2(p.y - s.y, p.x - s.x);
     if (s.st === 'follow') { s.st = 'stay'; say(s, pickOf(['I will hold here.', 'Do not be long.'])); return; }
-    if (!s.met) { s.met = true; const g = pickOf(['bandage', 'ammo', 'bottle']); p[g] += g === 'ammo' ? 2 : 1; Sfx.play('pick'); log(s.name + ' joins you and shares ' + { bandage: 'a bandage.', ammo: '2 bullets.', bottle: 'a bottle.' }[g], 'good'); say(s, pickOf(['Thought I was the last one.', 'Two is better than one. Lead on.', 'You have a truck? I am in.'])); }
-    else { if (s.loot > 1) { s.loot = 0; p.bandage++; Sfx.play('pick'); log(s.name + ' found you a bandage.', 'good'); } say(s, pickOf(['Right behind you.', 'Let us move.'])); }
+    if (!s.met) { s.met = true; const g = pickOf(['bandage', 'ammo', 'bottle']); if (g === 'ammo') p.ammo += 2; else stow(g, 1); Sfx.play('pick'); log(s.name + ' joins you and shares ' + { bandage: 'a bandage.', ammo: '2 bullets.', bottle: 'a bottle.' }[g], 'good'); say(s, pickOf(['Thought I was the last one.', 'Two is better than one. Lead on.', 'You have a truck? I am in.'])); }
+    else { if (s.loot > 1) { s.loot = 0; stow('bandage', 1); Sfx.play('pick'); log(s.name + ' found you a bandage.', 'good'); } say(s, pickOf(['Right behind you.', 'Let us move.'])); }
     s.st = 'follow'; s.path = null;
   }
   function spawn(kind, minSteps) {
@@ -143,7 +162,7 @@
     for (let i = 0; i < n; i++) { const b = a === undefined ? rand(0, TAU) : a + rand(-0.7, 0.7), s = rand(20, 130); G.fx.push({ x, y, z: rand(6, 16), vx: Math.cos(b) * s, vy: Math.sin(b) * s * 0.8, vz: rand(10, 70), t: 0, c: pickOf(['#a5131f', '#7c0d16', '#d1222f']), s: rand(1, 3) | 0 }); }
   }
   function hurtZ(z, dmg, a, sneak, by) {
-    z.hp -= dmg; z.flash = 0.1; z.stun = Math.max(z.stun, z.kind === 'butcher' ? 0.08 : 0.38); if (z.kind !== 'butcher') z.wind = 0; z.hurt = 0.28;
+    z.hp -= dmg; z.flash = 0.1; z.stun = Math.max(z.stun, z.kind === 'butcher' ? 0.08 : !by && G.p.swing > 0 && GEAR[G.p.wear.hand].stun || 0.38); if (z.kind !== 'butcher') z.wind = 0; z.hurt = 0.28;
     push(z, Math.cos(a) * (z.kind === 'butcher' ? 2 : 8), Math.sin(a) * (z.kind === 'butcher' ? 2 : 8), z.k.r);
     gore(z.x, z.y, sneak ? 22 : 12, a); play('hit', z.x, z.y); num(z.x, z.y - 30, sneak ? 'Silent kill' : String(Math.round(dmg)), sneak ? '#9cc47e' : '#f0d9a0');
     if (z.hp > 0) { if (!by) chase(z); else if (z.st !== 'chase') { z.st = 'look'; z.sus = 4; z.path = null; z.last = { x: by.x, y: by.y }; } return; }
@@ -153,7 +172,7 @@
   }
   function hurtP(dmg, a, why) {
     const p = G.p; if (p.inv > 0 || G.over) return;
-    dmg = Math.round(dmg * G.D.dmg); p.hp -= dmg; p.inv = 0.7; p.busy = null; G.flash = 1; G.stop = 0.08; G.shake = calm ? 0 : 6;
+    dmg = Math.round(dmg * G.D.dmg * (wears('helmet') ? 0.85 : 1) * (wears('leather') ? 0.75 : 1)); p.hp -= dmg; p.inv = 0.7; p.busy = null; G.flash = 1; G.stop = 0.08; G.shake = calm ? 0 : 6;
     gore(p.x, p.y, 12, a); Sfx.play('hurt'); num(p.x, p.y - 30, '-' + dmg, '#ff6a6a'); push(p, Math.cos(a) * 7, Math.sin(a) * 7, 6);
     if (navigator.vibrate) try { navigator.vibrate(60); } catch (e) { /* not allowed here */ }
     if (p.hp <= 0) die(p, a, why);
@@ -210,8 +229,10 @@
   function finishBusy(b) {
     const p = G.p;
     if (b.kind === 'search') {
-      b.o.done = true; const r = Math.random(), t = b.o.type, give = (k, n, s) => { p[k] += n; log('Found ' + s, 'good'); Sfx.play('pick'); };
-      if (t === 'sink') { if (r < 0.85) give('water', 1, 'a bottle of clean water.'); else log('The tap coughs up rust.'); }
+      b.o.done = true; const r = Math.random(), t = b.o.type, give = (k, n, s) => { if (k === 'ammo') p.ammo += n; else stow(k, n); log('Found ' + s, 'good'); Sfx.play('pick'); };
+      const rare = t !== 'sink' && Math.random() < 0.08 && Object.keys(GEAR).filter(k => k !== 'axe' && !p.gear.includes(k) && !wears(k));
+      if (rare && rare.length && used() < room()) gain(pickOf(rare));
+      else if (t === 'sink') { if (r < 0.85) give('water', 1, 'a bottle of clean water.'); else log('The tap coughs up rust.'); }
       else if (t === 'fridge') { if (r < 0.6) give('food', 1, 'something still sealed.'); else if (r < 0.85) give('water', 1, 'a bottle of water.'); else log('Everything in here has legs now.'); }
       else if (r < 0.2) { const n = Math.random() < 0.4 ? 2 : 1; give('ammo', n, n + (n > 1 ? ' bullets.' : ' bullet.')); }
       else if (r < 0.37) give('bandage', 1, 'a bandage.'); else if (r < 0.5) give('bottle', 1, 'an empty bottle.'); else if (r < 0.7) give('wood', 2, 'two good planks.'); else if (r < 0.84) give('food', 1, 'a dented can of food.');
@@ -222,7 +243,7 @@
     } else if (b.kind === 'board') {
       const d = b.o, x = d.x * T + 12, y = d.y * T + 12; if ([p].concat(G.zs, G.surv).some(o => Math.abs(o.x - x) < 19 && Math.abs(o.y - y) < 17)) { log('Something is in the doorway.'); return; }
       p.wood--; d.board = 100; d.hold = 0; log('Boarded up. It will hold for a while.', 'good');
-    } else if (b.kind === 'unboard') { if (b.o.board > 50) p.wood++; b.o.board = 0; Sfx.play('door');
+    } else if (b.kind === 'unboard') { if (b.o.board > 50) stow('wood', 1); b.o.board = 0; Sfx.play('door');
     } else if (b.kind === 'power') {
       G.power = true; Sfx.play('power'); G.shake = 6; banner('They are awake');
       G.warm = 30; G.wave = 4; log('The engine coughs. Everything for a mile heard it.', 'bad');
@@ -238,14 +259,14 @@
   const usingMouse = () => mouse.on && !touch;
   function melee() {
     const p = G.p; if (p.cd > 0 || p.hide || G.over) return;
-    if (p.st < 8) { num(p.x, p.y - 30, 'Tired', '#d8a93a'); return; }
+    const arm = GEAR[p.wear.hand]; if (p.st < arm.st) { num(p.x, p.y - 30, 'Tired', '#d8a93a'); return; }
     if (!usingMouse()) { const z = nearest(46, 2.6); if (z) p.a = Math.atan2(z.y - p.y, z.x - p.x); }
-    p.busy = null; p.st -= 8; p.cd = 0.42; p.swing = 0.2; p.swung = true; p.swa = p.a; Sfx.play('swing'); let any = false;
+    p.busy = null; p.st -= arm.st; p.cd = arm.cd; p.swing = 0.2; p.swung = true; p.swa = p.a; Sfx.play('swing'); let any = false;
     for (const z of G.zs.slice()) {
       const d = hyp(z.x - p.x, z.y - p.y), a = Math.atan2(z.y - p.y, z.x - p.x);
       if (d > 32 + z.k.r || Math.abs(angd(a, p.a)) > 1 || !los(G.m, p.x, p.y, z.x, z.y)) continue;
       const sneak = z.kind !== 'butcher' && z.st !== 'chase' && z.see < 0.6 && (z.k.blind || Math.abs(angd(z.a, a)) < 1.25);
-      hurtZ(z, sneak ? 999 : rand(27, 36), a, sneak); any = true; if (!sneak) noise(p.x, p.y, 95, true);
+      hurtZ(z, sneak ? 999 : rand(...arm.dmg), a, sneak); any = true; if (!sneak) noise(p.x, p.y, arm.loud, true);
     }
     if (any) { G.shake = Math.max(G.shake, 2.5); G.stop = 0.06; }
   }
@@ -282,7 +303,7 @@
 
   // Food lasts a little over a day, water a little less. Empty means you are dying; well fed means you slowly mend.
   function needs(p, dt, hard) {
-    if (G.over) return; const was = [p.fed, p.wet], k = (hard ? 1.5 : 1) * (diff === 'quiet' ? 0.8 : diff === 'rotten' ? 1.2 : 1); p.fed = Math.max(0, p.fed - dt * 0.33 * k); p.wet = Math.max(0, p.wet - dt * 0.42 * k);
+    if (G.over) return; const was = [p.fed, p.wet], k = (hard ? 1.5 : 1) * (diff === 'quiet' ? 0.8 : diff === 'rotten' ? 1.2 : 1); p.fed = Math.max(0, p.fed - dt * 0.33 * k * (wears('cap') ? 0.85 : 1)); p.wet = Math.max(0, p.wet - dt * 0.42 * k);
     for (const [i, v, low, out] of [[0, p.fed, 'Your stomach is cramping. Eat something.', 'You are starving.'], [1, p.wet, 'Your mouth is dust. Drink something.', 'You are dying of thirst.']]) { if (was[i] >= 25 && v < 25) log(low, 'bad'); if (was[i] > 0 && v <= 0) { log(out, 'bad'); Sfx.play('hurt'); } }
     const bad = (p.fed <= 0 ? 0.9 : 0) + (p.wet <= 0 ? 1.3 : 0); if (bad) { p.hp -= dt * bad; if (p.hp <= 0) die(p, p.a, p.wet <= 0 ? 'Died of thirst' : 'Starved'); }
     else if (p.fed > 50 && p.wet > 50 && p.hp < 100 && G.danger < 0.3) p.hp = Math.min(100, p.hp + dt * 0.5);
@@ -308,7 +329,7 @@
       push(p, mx * k * sp * dt, my * k * sp * dt, 6); const went = hyp(p.x - ox, p.y - oy); p.moving = went > 0.05;
       if (run && p.moving) { p.st -= dt * 8; if (p.st <= 0) { p.st = 0; p.tired = true; } }
       if (!usingMouse()) p.a += angd(Math.atan2(my, mx), p.a) * Math.min(1, dt * 12);
-      p.step += went / 9; p.stepS += went; if (p.stepS > (run ? 30 : 22)) { p.stepS = 0; Sfx.play('step', p.crouch ? 0.15 : run ? 1 : 0.5); const r = (p.crouch ? 0 : run ? 180 : 58) * (G.sky === 'rain' ? 0.65 : G.sky === 'snow' ? 1.15 : 1); if (G.sky === 'snow' && W3 && G.m.gt[Math.floor(p.y / T) * G.m.W + Math.floor(p.x / T)] !== 4) { G.fg.fillStyle = '#a3adc4'; const s = (G.foot = -(G.foot || 1)) * 3; G.fg.fillRect(Math.round(p.x - Math.sin(p.a) * s) - 1, Math.round(p.y + Math.cos(p.a) * s) - 1, 3, 2); G.floorDirty = true; } if (r) noise(p.x, p.y, r, true); }
+      p.step += went / 9; p.stepS += went; if (p.stepS > (run ? 30 : 22)) { p.stepS = 0; Sfx.play('step', p.crouch ? 0.15 : run ? 1 : 0.5); const r = (p.crouch ? 0 : run ? 180 : 58) * (wears('soft') ? 0.65 : 1) * (G.sky === 'rain' ? 0.65 : G.sky === 'snow' ? 1.15 : 1); if (G.sky === 'snow' && W3 && G.m.gt[Math.floor(p.y / T) * G.m.W + Math.floor(p.x / T)] !== 4) { G.fg.fillStyle = '#a3adc4'; const s = (G.foot = -(G.foot || 1)) * 3; G.fg.fillRect(Math.round(p.x - Math.sin(p.a) * s) - 1, Math.round(p.y + Math.cos(p.a) * s) - 1, 3, 2); G.floorDirty = true; } if (r) noise(p.x, p.y, r, true); }
       p.loud = p.crouch ? 0 : run ? 2 : 1;
     }
     if (!(run && p.moving)) p.st = Math.min(100, p.st + dt * (p.moving ? 16 : 28) * (Math.min(p.fed, p.wet) < 15 ? 0.45 : 1));
@@ -321,13 +342,15 @@
       if (b.t >= b.need) { p.busy = null; if (b.kind === 'heal') { p.bandage--; p.hp = Math.min(100, p.hp + 45); num(p.x, p.y - 30, '+45', '#9cc47e'); } else finishBusy(b); }
     }
     for (let i = G.items.length - 1; i >= 0; i--) {
-      const o = G.items[i]; if (hyp(o.x - p.x, o.y - p.y) > 16) continue;
+      const o = G.items[i]; if (o.rest > 0) { o.rest -= dt; continue; } if (hyp(o.x - p.x, o.y - p.y) > 16) continue;
+      if (o.type !== 'part' && used() >= room()) { if (!(G.full > G.t)) { G.full = G.t + 6; log('Your bag is full. Drop something first.', 'bad'); } continue; }
       G.items.splice(i, 1);
       if (o.type === 'part') {
         G.found++; Sfx.play('part'); banner(G.found < G.L.need ? G.L.got + ' ' + G.found + ' of ' + G.L.need : G.L.all); log(G.found < G.L.need ? 'Something stirs in the dark.' : G.L.next, G.found < G.L.need ? 'bad' : 'good');
         G.have.push(o.part || 'part');
         if (G.zs.length < G.cap) spawn(['walker', 'runner', 'listener', 'runner', 'walker'][G.found - 1], 14);
-      } else { p[o.type]++; Sfx.play('pick'); log('Picked up ' + { bottle: 'an empty bottle.', bandage: 'a bandage.', food: 'a can of food.', water: 'a bottle of water.', wood: 'a plank.' }[o.type], 'good'); }
+      } else if (o.type === 'gear') gain(o.part);
+      else { p[o.type]++; Sfx.play('pick'); log('Picked up ' + { bottle: 'an empty bottle.', bandage: 'a bandage.', food: 'a can of food.', water: 'a bottle of water.', wood: 'a plank.' }[o.type], 'good'); }
     }
     for (const d of m.doors) {
       const cx = d.x * T + 12, cy = d.y * T + 12; let near = Math.abs(p.x - cx) < 20 && Math.abs(p.y - cy) < 20;
@@ -367,7 +390,7 @@
     z.flash -= dt; z.hurt = (z.hurt || 0) - dt; z.hit = (z.hit || 0) - dt; z.mark = Math.max(0, z.mark - dt * 0.8); z.groan -= dt; z.cd -= dt;
     if (z.groan < 0) { z.groan = rand(4, 11); play('groan', z.x, z.y, 0.8); }
     if (z.stun > 0) { z.stun -= dt; return; }
-    const rate = noticeRate({ blind: k.blind, hidden: !!p.hide, los: see, crouch: p.crouch, light: p.light || G.power || G.day > 0.4, grass: grassy(p), dist: d, angle: Math.abs(angd(a, z.a)) }) * D.sense;
+    const rate = noticeRate({ blind: k.blind, hidden: !!p.hide, los: see, crouch: p.crouch, light: p.light || G.power || G.day > 0.4, grass: grassy(p), dist: d, angle: Math.abs(angd(a, z.a)) }) * D.sense * (wears('camo') ? 0.75 : 1);
     if (rate) z.see = Math.min(1, z.see + rate * dt); else z.see = Math.max(0, z.see - dt * 0.35);
     if (z.see >= 1 && z.st !== 'chase') chase(z);
     else if (z.see > 0.45 && z.st === 'patrol') { z.st = 'look'; z.sus = 3; z.last = { x: p.x, y: p.y }; z.mark = 1; z.path = null; }
@@ -457,7 +480,7 @@
     if (G.night && c >= DAWN) {
       G.night = false; G.nights++; G.horde = 0; for (const z of G.zs.slice()) if (G.zs.length > G.base + G.nights && z.st !== 'chase' && hyp(z.x - p.x, z.y - p.y) > 330) G.zs.splice(G.zs.indexOf(z), 1);
       for (const o of G.m.props) if (o.search && o.done && Math.random() < 0.5) o.done = false; let n = 3 + Math.round(G.m.houses.length / 2); while (n--) { const r = pickOf(G.m.rooms), q = wander({ x: r.cx * T + 12, y: r.cy * T + 12 }, 2); G.items.push({ type: pickOf(['food', 'food', 'water', 'water', 'wood', 'bandage']), x: q.x, y: q.y }); }
-      for (const q of G.camp) if (q.who === 'guardA') q.ammo = 10; banner('Day ' + (G.nights + 1)); log('You made it through the night. Time to look for supplies.', 'good'); const k = 'nights.' + level + '.' + diff; if (G.nights > store.get(k, 0)) store.set(k, G.nights);
+      dropGear(1); for (const q of G.camp) if (q.who === 'guardA') q.ammo = 10; banner('Day ' + (G.nights + 1)); log('You made it through the night. Time to look for supplies.', 'good'); const k = 'nights.' + level + '.' + diff; if (G.nights > store.get(k, 0)) store.set(k, G.nights);
     }
   }
   function townLife(dt) {
@@ -689,7 +712,7 @@ function partIcons() { const f = $('#parts'); f.textContent = ''; for (const k o
   function setHud(on) { $('#hud').hidden = !on; hudKey = ''; }
 
   /* ================= screens ================= */
-  function show(id) { for (const s of ['menu', 'how', 'pause', 'end']) $('#' + s).hidden = s !== id; if (id) { const b = $('#' + id + ' .big'); if (b && !touch) b.focus(); } }
+  function show(id) { for (const s of ['menu', 'how', 'pause', 'bag', 'end']) $('#' + s).hidden = s !== id; if (id) { const b = $('#' + id + ' .big'); if (b && !touch) b.focus(); } }
   const clock = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
   function menu() { mode = 'menu'; setHud(false); $('#hurt').style.opacity = 0; show('menu'); drawMenuUi(); attract(); }
   const bestKey = () => 'best.' + level + '.' + diff, nightsSaid = n => n + (n === 1 ? ' night' : ' nights');
@@ -717,19 +740,41 @@ function partIcons() { const f = $('#parts'); f.textContent = ''; for (const k o
     const x = G.p.x / T * s, y = G.p.y / T * s; A.box(g, '#000', x - 5, y - 5, 10, 10); A.box(g, '#fff', x - 3, y - 3, 6, 6);
     if (yaw) { const src = A.cv(c.width, c.height)[0], co = Math.cos(yaw), si = Math.sin(yaw), w = c.width, h = c.height; src.getContext('2d').drawImage(c, 0, 0); c.width = Math.ceil(w * co + h * si); c.height = Math.ceil(w * si + h * co); g.imageSmoothingEnabled = false; g.translate(c.width / 2, c.height / 2); g.rotate(yaw); g.drawImage(src, -w / 2, -h / 2); } c.style.background = yaw ? 'none' : ''; c.style.borderColor = yaw ? 'transparent' : ''; $('#mapKey').textContent = 'White: you. Red: the truck. Orange: the camp.' + (m.pond ? ' Blue: clean water.' : '') + ' Supplies and parts are inside the houses.';
   }
+  /* ---------- the bag: time stops while you look through it ---------- */
+  let held = null;
+  const pic = id => { const c = document.createElement('canvas'), q = A.icons[id]; c.width = c.height = 16; if (q) c.getContext('2d').drawImage(q, (16 - q.width) >> 1, (16 - q.height) >> 1); return c; };
+  function openBag() { if (mode !== 'play' || G.over || G.p.hide) return; mode = 'bag'; letGo(); held = null; drawBag(); show('bag'); }
+  function shutBag() { if (mode !== 'bag') return; mode = 'play'; show(null); last = 0; hudKey = ''; hud(); }
+  function drawBag() {
+    const p = G.p, tile = (id, name, sub, key) => { const b = document.createElement('button'), t = document.createElement('span'); if (id) b.appendChild(pic(id === 'axe' ? 'pipe' : id)); t.textContent = name; b.appendChild(t); if (sub) { const n = document.createElement('b'); n.textContent = sub; b.appendChild(n); } const on = held && held.key === key; b.className = (on ? 'on ' : '') + (id ? '' : 'none'); b.setAttribute('aria-pressed', !!on); return b; };
+    $('#bagN').textContent = used() + ' of ' + room() + ' carried'; const W = $('#worn'), L = $('#stuff'), at = L.scrollTop; W.textContent = L.textContent = '';
+    for (const s in SLOTS) { const id = p.wear[s], b = tile(id, id ? GEAR[id].name : 'Nothing', SLOTS[s], 'w' + s); if (id) b.onclick = () => { held = { key: 'w' + s, id, slot: s }; drawBag(); }; else b.disabled = true; W.appendChild(b); }
+    for (const k in STUFF) if (p[k]) { const b = tile(k, STUFF[k][0], 'x' + p[k], k); b.onclick = () => { held = { key: k, k }; drawBag(); }; L.appendChild(b); }
+    p.gear.forEach((id, i) => { const b = tile(id, GEAR[id].name, '', 'g' + i); b.onclick = () => { held = { key: 'g' + i, id, i }; drawBag(); }; L.appendChild(b); }); if (!L.children.length) L.textContent = 'Empty. Search the houses.'; L.scrollTop = at;
+    const h = held, say = $('#bagSay'), go = $('#bagGo'), drop = $('#bagDrop'); go.hidden = drop.hidden = true;
+    if (!h) { say.textContent = 'Tap a thing to see what it does.'; return; }
+    if (h.k) { const q = STUFF[h.k]; say.textContent = q[1]; drop.hidden = false; if (q[2]) { go.hidden = false; go.textContent = q[3]; go.disabled = { eat: p.fed > 92, drink: p.wet > 92, heal: p.hp >= 100 }[q[2]]; go.onclick = () => { shutBag(); fire(q[2]); }; } drop.onclick = () => { p[h.k]--; spill(h.k); if (!p[h.k]) held = null; drawBag(); }; return; }
+    const g = GEAR[h.id]; say.textContent = g.say;
+    if (h.slot) { if (h.id === 'axe') return; go.hidden = false; go.disabled = false; go.textContent = g.slot === 'hand' ? 'Put away' : 'Take off'; go.onclick = () => { if (h.slot === 'hand') { const i = p.gear.indexOf('axe'); if (i < 0) { say.textContent = 'You would have nothing to fight with.'; return; } p.gear[i] = h.id; p.wear.hand = 'axe'; held = null; drawBag(); draw(); return; } if (h.id === 'hiker' ? used() + 1 > 14 : used() >= room()) { say.textContent = 'No room in the bag for it. Drop something first.'; return; } p.wear[h.slot] = undefined; p.gear.push(h.id); held = null; drawBag(); draw(); }; return; }
+    drop.hidden = false; go.hidden = false; go.disabled = false; go.textContent = g.slot === 'hand' ? 'Hold' : 'Wear'; go.onclick = () => { const old = p.wear[g.slot]; p.gear.splice(h.i, 1); if (old) p.gear.push(old); p.wear[g.slot] = h.id; held = null; Sfx.play('locker'); drawBag(); draw(); };
+    drop.onclick = () => { p.gear.splice(h.i, 1); spill('gear', h.id); held = null; drawBag(); };
+  }
+  $('#bBag canvas').getContext('2d').drawImage(A.icons.bag, 0, 0);
+  $('#bBag').onclick = openBag; $('#bagShut').onclick = shutBag;
   function resume() { if (mode !== 'pause') return; Sfx.resume(); mode = 'play'; show(null); last = 0; }
   function letGo() { stick.id = null; $('#stick').style.display = 'none'; for (const k in keys) keys[k] = false; if (G) G.holdBreath = false; }
   function setMute() { muted = !muted; store.set('muted', muted); Sfx.mute(muted); drawMenuUi(); }
 
   /* ================= input ================= */
-  const HOW = () => ['Stay alive. Watch food and water: when either runs out, you start to die. Keep both above half and you slowly heal.', 'Search houses for food, water, planks and bullets. Fridges and sinks are your best bet. Supplies come back at dawn.', 'Nights get worse each time. Go inside, stand by the door and board it up (' + (touch ? 'the plank button' : 'B') + '). They will pound on it until it breaks.', 'To leave for good, find the battery, fuel, keys and wheel, fix the red truck, and hold out while it warms up.', 'Everything hunts by sight and sound. Running is loud. Crouching is silent, and makes you harder to see.', 'The yellow bar over a zombie is how close it is to noticing you. Red means run.', 'Hide in lockers and under beds, but not while one is watching. Hold your breath (' + (touch ? 'the first button' : 'Q or Space') + ') if it searches nearby.', 'Crouch in tall grass and they will walk right past.'].concat(['Scavengers search the houses. Ask one to join you: they fight at your side, and you can drive them out.', 'Rest by the campfire to heal. The campers shoot what comes close, while their bullets last.'], [ 'Hit one from behind before it notices and it dies silently.', 'The bandaged ones are blind. Crouch past them, or throw a bottle.', 'A gunshot wakes everything near.']).concat(touch ? [] : ['WASD move, Shift run, C crouch, E use, left click or J pipe, right click or 1 pistol, 2 bottle, 3 bandage, 4 eat, 5 drink, B board a door, F torch, Esc map.']);
+  const HOW = () => ['Stay alive. Watch food and water: when either runs out, you start to die. Keep both above half and you slowly heal.', 'Search houses for food, water, planks and bullets. Fridges and sinks are your best bet. Supplies come back at dawn.', 'Nights get worse each time. Go inside, stand by the door and board it up (' + (touch ? 'the plank button' : 'B') + '). They will pound on it until it breaks.', 'Your bag holds 14 things. Open it to use, drop or wear what you find: coats, hats, shoes, a bigger pack, better weapons.', 'To leave for good, find the battery, fuel, keys and wheel, fix the red truck, and hold out while it warms up.', 'Everything hunts by sight and sound. Running is loud. Crouching is silent, and makes you harder to see.', 'The yellow bar over a zombie is how close it is to noticing you. Red means run.', 'Hide in lockers and under beds, but not while one is watching. Hold your breath (' + (touch ? 'the first button' : 'Q or Space') + ') if it searches nearby.', 'Crouch in tall grass and they will walk right past.'].concat(['Scavengers search the houses. Ask one to join you: they fight at your side, and you can drive them out.', 'Rest by the campfire to heal. The campers shoot what comes close, while their bullets last.'], [ 'Hit one from behind before it notices and it dies silently.', 'The bandaged ones are blind. Crouch past them, or throw a bottle.', 'A gunshot wakes everything near.']).concat(touch ? [] : ['WASD move, Shift run, C crouch, E use, left click or J pipe, right click or 1 pistol, 2 bottle, 3 bandage, 4 eat, 5 drink, B board a door, I bag, F torch, Esc map.']);
   $('#bPlay').onclick = $('#bAgain').onclick = () => { Sfx.start(); Sfx.mute(muted); newGame(); };
   $('#bHow').onclick = () => { const u = $('#howList'); u.textContent = ''; for (const s of HOW()) { const l = document.createElement('li'); l.textContent = s; u.appendChild(l); } show('how'); };
   $('#bHowBack').onclick = () => show('menu'); $('#bMute').onclick = $('#bMute2').onclick = setMute; $('#bResume').onclick = resume; $('#bPause').onclick = pause;
   $('#bQuit').onclick = $('#bMenu').onclick = () => { Sfx.resume(); menu(); };
   addEventListener('keydown', e => {
     if (e.repeat) { if (mode === 'play') e.preventDefault(); return; }
-    if (e.code === 'Escape' || e.code === 'KeyP' || e.code === 'Tab' && mode === 'play') { if (mode === 'play') { pause(); e.preventDefault(); } else if (mode === 'pause') resume(); return; }
+    if (e.code === 'Escape' || e.code === 'KeyP' || e.code === 'Tab' && mode === 'play') { if (mode === 'play') { pause(); e.preventDefault(); } else if (mode === 'pause') resume(); else if (mode === 'bag') shutBag(); return; }
+    if (e.code === 'KeyI' || e.code === 'KeyG' || e.code === 'Escape') { if (mode === 'bag') { shutBag(); return; } if (mode === 'play') { openBag(); e.preventDefault(); return; } }
     if (mode !== 'play') return;
     keys[e.code] = true; if (touch) { touch = false; document.body.classList.remove('nokeys'); }
     const a = { KeyE: 'act', Enter: 'act', KeyJ: 'melee', Space: 'melee', Digit1: 'shoot', KeyK: 'shoot', Digit2: 'throw', Digit3: 'heal', Digit4: 'eat', Digit5: 'drink', KeyB: 'board', KeyC: 'crouch', ControlLeft: 'crouch', KeyF: 'light' }[e.code]; if (a) fire(a);
@@ -756,7 +801,7 @@ function partIcons() { const f = $('#parts'); f.textContent = ''; for (const k o
   document.addEventListener('visibilitychange', () => { if (document.hidden) { if (mode === 'play') pause(); else Sfx.suspend(); } else if (mode !== 'pause') Sfx.resume(); });
   addEventListener('blur', () => { for (const k in keys) keys[k] = false; }); addEventListener('resize', resize);
   // Android back button: true means the game dealt with it.
-  window.rotwardBack = () => { if (mode === 'play') { pause(); return true; } if (mode === 'pause') { resume(); return true; } if (mode === 'end' || !$('#how').hidden) { if (mode === 'end') menu(); else show('menu'); return true; } return false; };
+  window.rotwardBack = () => { if (mode === 'play') { pause(); return true; } if (mode === 'pause') { resume(); return true; } if (mode === 'bag') { shutBag(); return true; } if (mode === 'end' || !$('#how').hidden) { if (mode === 'end') menu(); else show('menu'); return true; } return false; };
 
   /* ================= loop ================= */
   let last = 0;

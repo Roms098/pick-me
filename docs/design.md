@@ -14,6 +14,8 @@ Names, art and sound here are original; nothing is taken from either game.
 - Beds, wardrobes, bushes, tents, dumpsters and wrecks hide you, unless something saw you get in. Hold your breath while one searches nearby.
 - Walker: slow. Runner: fast. Listener: blind, superb hearing. Butcher: telegraphed slam (red floor).
 - Pipe costs stamina; from behind on an unaware zombie it kills. Pistol is strong, scarce and very loud.
+- The bag holds 14 things, 24 with a hiking pack; bullets and worn things are free. What does not fit stays on the ground. Time stops while it is open.
+- Gear lies in houses and turns up in searches: hats, coats, shoes, a pack, a bat, a machete. The first of a kind goes on by itself and shows on the 3D character (`GEAR` in `game.js`, `dressed` in `world.js`).
 - Bottles lure. Bandages heal. Fridges and sinks are the best source of food and water. Layout changes every run.
 - Food lasts about five minutes and water about four. At zero you lose health; above half you slowly heal.
 - A plank boards a door for about ten seconds against one walker. Boards stop you too. Wandering zombies leave them alone; hunting ones pound through.

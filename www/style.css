@@ -26,6 +26,7 @@ button:focus-visible{outline:2px solid #fff;outline-offset:2px}
 #goal{padding:4px 10px;background:rgba(10,9,8,.55)}#log p{width:fit-content;padding:0 6px;background:rgba(10,9,8,.5)}
 #goal strong{display:block;font-weight:400}#goal em{display:block;font-style:normal;color:#b9c8d6}#goal span{color:var(--gold)}
 #bPause{pointer-events:auto;position:absolute;right:calc(10px + var(--r));top:calc(10px + var(--t));width:48px;padding:0;display:flex;gap:6px;justify-content:center;align-items:center}
+#bBag{pointer-events:auto;position:absolute;right:calc(10px + var(--r));top:calc(64px + var(--t));width:48px;padding:0}#bBag canvas{width:32px;height:32px;display:block;margin:auto;image-rendering:pixelated}
 #bPause i{width:5px;height:18px;background:var(--ink)}
 #banner{position:absolute;left:0;right:0;top:24%;text-align:center;font:64px/1 Jacquard,serif;color:#e6dcc0;text-shadow:3px 3px 0 #000;opacity:0;transition:opacity .6s}
 #tip{position:absolute;left:50%;bottom:calc(14px + var(--b));transform:translate(-50%,0);max-width:min(380px,44vw);text-align:center;padding:6px 14px;background:rgba(10,9,8,.85);border:2px solid var(--edge);opacity:0;transition:opacity .4s}
@@ -60,6 +61,12 @@ h1{font-weight:400}
 ul{text-align:left;padding-left:20px;margin-bottom:12px}li{margin-bottom:5px}
 #map{width:100%;max-height:48vh;object-fit:contain;image-rendering:pixelated;background:#cdbb92;border:2px solid var(--edge)}
 dl{display:grid;grid-template-columns:auto auto;gap:2px 24px;justify-content:center;margin:8px 0 14px;text-align:left}dt{color:#b3ab95}dd{color:var(--gold);text-align:right}
+#bag .panel{margin:auto 0 auto auto;width:min(430px,50%);min-width:330px}#bag h2{margin:0}
+.tiles{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin:8px 0}#stuff{min-height:84px;border-top:2px solid var(--edge);padding-top:8px}
+.tiles button{position:relative;min-width:0;min-height:80px;padding:16px 2px 4px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;font-size:14px;line-height:1}.tiles canvas{width:32px;height:32px;image-rendering:pixelated;margin-bottom:4px}
+.tiles b{position:absolute;top:3px;right:5px;font-weight:400;font-size:14px;color:#b3ab95}.tiles .on{border-color:var(--gold);background:#2d2415}.tiles .none{opacity:.55;cursor:default}#bagSay{min-height:22px}#bag .row{margin-top:6px}#bag button:disabled{opacity:.5}
+@media (max-width:700px){#bag .panel{margin:auto auto 0;width:100%}}
+@media (max-height:430px){#bag{padding-block:6px}#bag .panel{display:flex;flex-direction:column;max-height:100%;padding:6px 16px 8px}#bag h2{font-size:30px;line-height:1}#bagN{margin:0}.tiles{margin:4px 0}.tiles button{min-height:68px;padding-top:14px}.tiles canvas{width:28px;height:28px;margin-bottom:2px}#stuff{flex:0 1 auto;min-height:76px;overflow-y:auto;padding-top:6px;align-content:start;touch-action:pan-y}#bagSay{margin:0}#bag .row{margin-top:2px}#bag .row button{min-height:44px;padding:2px 16px}#bag .big{font-size:22px}}
 @media (max-height:430px){#bar{grid-template-columns:repeat(3,52px)}#bar button{width:52px;height:52px}#bar canvas{width:34px;height:34px}#log{top:124px;font-size:17px}.panel{padding:10px 20px}.lead{margin:2px 0 6px}h1{font-size:76px}h2{font-size:42px}.sub{margin:4px 0}#menu .row{margin-top:6px;gap:6px}#menu .row button{padding:4px 12px;min-height:44px}#menu h1{font-size:64px}}
 @media (max-width:700px){#menu{background:linear-gradient(transparent 20%,rgba(5,5,7,.85) 52%)}.panel.title{margin:auto auto 0}}
 @media (max-width:520px){#log{width:60vw}#goal{max-width:42vw;font-size:18px}#bars{width:150px}#banner{font-size:46px}#tip{bottom:230px;max-width:none;width:86vw}}

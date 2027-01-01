@@ -9,6 +9,7 @@ A pixelated 3D zombie survival game for the browser. Find food and water, board 
 | Move / run | drag the left side, push past the ring to run | WASD or arrows, Shift to run |
 | Act, crouch | on-screen buttons | E, C |
 | Eat, drink, board up a door | on-screen buttons | 4, 5, B |
+| Bag: use, wear, drop | bag button, top right | I |
 
 **Test**
 
@@ -16,6 +17,7 @@ A pixelated 3D zombie survival game for the browser. Find food and water, board 
 node --test test/*.test.js                         # maps, sight, paths
 node test/play.js [parts, e.g. townA,rules]        # bots escape from all five maps (needs Playwright)
 node test/survival.js                              # hunger, thirst, boarded doors, nights and dawn
+node test/bag.js [screenshot folder]                # carrying, wearing and what gear does
 node test/survivors.js                             # scavengers: joining, fighting, dying, being saved
 node test/touch.js [screenshot folder] [land|port] # touch input, both orientations
 ```
