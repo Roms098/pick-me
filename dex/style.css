@@ -137,6 +137,12 @@ table { width: 100%; border-collapse: collapse; } th { text-align: left; color: 
 
 .real { border-color: #3c3579; } .btn.ph { background: #ab9ff2; border-color: #ab9ff2; color: #1c1440; font-weight: 700; text-decoration: none; } .btn.ph:hover { background: #c2b8fa; } a.tag { text-decoration: none; }
 
+.live-on { white-space: nowrap; background: #ff5b6e !important; color: #1b0307 !important; } .btn.real-b { background: #ff5b6e; border-color: #ff5b6e; color: #1b0307; font-weight: 700; } .btn.real-b:hover { background: #ff7c8b; }
+.seg.mode { width: 100%; } .seg.mode button { flex: 1; text-align: center; justify-content: center; } .seg.mode.r .on { background: #3a1219; color: #ff8d9a; } .card.realp { border-color: #6d2630; }
+.warns { margin: 10px 0 0; padding: 10px 12px 10px 28px; border: 1px solid #5c4a16; border-radius: 10px; background: #1b1708; color: #f0cf72; display: grid; gap: 4px; }
+.tip { position: fixed; z-index: 60; left: 50%; translate: -50% 0; top: 70px; width: min(520px, calc(100vw - 24px)); display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 12px 14px; border: 1px solid #ff5b6e; border-radius: 14px; background: #170d12; box-shadow: 0 12px 40px #000a; }
+.agree { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; } .agree input { width: 20px; height: 20px; flex: none; accent-color: #ff5b6e; }
+
 /* chat */
 .chat { max-width: 860px; margin: 0 auto; display: flex; flex-direction: column; height: calc(100vh - var(--head) - 56px); } .msgs { flex: 1; overflow-y: auto; padding: 14px; display: flex; flex-direction: column; gap: 13px; scrollbar-width: thin; scrollbar-color: #263342 transparent; } .msg { display: flex; gap: 10px; } .msg .orb { width: 30px; height: 30px; } .msg p { overflow-wrap: anywhere; font-size: 13.5px; } .msg.me p { color: #b6fff4; } .say { display: flex; gap: 8px; padding: 12px; border-top: 1px solid var(--line); } .say .in { flex: 1; height: 44px; }
 

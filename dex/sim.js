@@ -428,9 +428,10 @@
     }
   }
   function info(ca, d) { const t = byCa.get(ca); if (t) Object.assign(t, d); }
+  let pins = []; const pin = l => { pins = l; }; // coins you really own stay listed
   function pruneLive() {
     const gone = new Set(), keep = { new: 50, final: 25, migrated: 50, old: 25 }, n = {};
-    for (const t of [...S.tokens].sort((a, b) => a.stage === 'new' ? b.born - a.born : b.v60 - a.v60)) { t.age = Math.max(0, (S.now - t.born) / 1000); n[t.stage] = (n[t.stage] || 0) + 1; if (!held(t.id) && S.now - t.added > 15000 && (n[t.stage] > keep[t.stage] || S.now - t.seen > 90000 || (t.stage === 'new' && t.age > 1800 && t.v5 < 50))) gone.add(t); }
+    for (const t of [...S.tokens].sort((a, b) => a.stage === 'new' ? b.born - a.born : b.v60 - a.v60)) { t.age = Math.max(0, (S.now - t.born) / 1000); n[t.stage] = (n[t.stage] || 0) + 1; if (!held(t.id) && !pins.includes(t.ca) && S.now - t.added > 15000 && (n[t.stage] > keep[t.stage] || S.now - t.seen > 90000 || (t.stage === 'new' && t.age > 1800 && t.v5 < 50))) gone.add(t); }
     if (gone.size) { S.tokens = S.tokens.filter(t => !gone.has(t)); gone.forEach(t => { byId.delete(t.id); byCa.delete(t.ca); }); }
     S.births = S.births.filter(b => S.now - b[1] < 60000);
   }
@@ -489,7 +490,7 @@
     for (const b of S.births) b[1] += ms; S.born += ms;
   }
 
-  const api = { feed, info, fresh, shown, unknown, find: ca => byCa.get(ca), plan, problems, playbook, answer, reason, exitsOf, GAS, VENUE_FEE, create, step, save, load, jump, buy, sell, close, stop, quote, value, posValue, check, rate, bond, isScam, scamWhy, tok, addFunds, usd, pct, age, auto, spent,
+  const api = { pin, feed, info, fresh, shown, unknown, find: ca => byCa.get(ca), plan, problems, playbook, answer, reason, exitsOf, GAS, VENUE_FEE, create, step, save, load, jump, buy, sell, close, stop, quote, value, posValue, check, rate, bond, isScam, scamWhy, tok, addFunds, usd, pct, age, auto, spent,
     on: f => { handler = f; }, get S() { return S; }, CHECKS, PRESETS, BASE, VENUES, SUPPLY, rnd, pick, short };
   if (typeof module !== 'undefined') module.exports = api; else root.Sim = api;
 })(this);

@@ -37,10 +37,11 @@ node tools/props.js
 # PYDEX (dex/)
 
 A separate practice trading terminal for Solana memecoins: Pulse, Discover, Trade, Agent, Portfolio and Chat, on desktop and phone.
-Trades are always play money. Prices are either simulated or live, each with its own practice account.
+Trades are play money unless you turn on real trading. Prices are either simulated or live, each with its own practice account.
 
 - **Live prices** read DexScreener, GeckoTerminal, Binance and a public Solana server. Dev, sniper, insider, bundler and burned-liquidity figures are mostly missing from free feeds, so they show "no data" and are never guessed. The agent buys only once holders, top 10, mint and freeze are known, and never on a price older than 20 seconds.
-- **Phantom is view only.** `phantom.js` asks for the public address and reads the SOL balance. It cannot sign or send. You can paste a public address instead.
+- **Phantom:** `phantom.js` reads the public address and SOL balance, and hands a prepared swap to Phantom to sign. Keys never reach the page. A pasted public address is look-only.
+- **Real swaps (`real.js`)** are off on every page load. Once on, each one is quoted by Jupiter (`/swap/v2/order`), read, rehearsed with `simulateTransaction`, shown for review, signed in Phantom and sent once (`/swap/v2/execute`). It stops if the transaction needs another signer, asks for control of coins, touches another coin, costs more or gives less than shown, or breaks your limits. A lost answer is looked up on the chain, never re-sent. The agent only suggests; nothing sells by itself.
 - **On a phone with Termux:**
   ```
   pkg install -y git python

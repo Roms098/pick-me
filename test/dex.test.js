@@ -55,3 +55,55 @@ test('nothing is bought or sold on an old live price, and live money adds up', (
   assert.ok(Sim.buy(t.id, 0.1).err); const n = Sim.S.w.pos.length; Sim.feed(Live.parsePairs([pair({ priceUsd: '0.0006', marketCap: 600000 })], 60, T0), T0 + 26000);
   assert.ok(Sim.posValue(Sim.S.w.pos[0]) > 0.17); assert.ok(!Sim.sell(t.id, 100).err); adds(); assert.equal(n, 1); assert.ok(Sim.S.w.pnl > 0);
 });
+
+/* ---------- real swaps: every way a bad trade could reach Phantom, or be counted wrongly ---------- */
+const Real = require('../dex/real.js'), OWN = new Uint8Array(32).fill(7), ME = Real.b58(OWN), ATA = Real.b58(new Uint8Array(32).fill(9)), TP = 'TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA', SOLM = 'So11111111111111111111111111111111111111112';
+const un58 = s => { let n = 0n; for (const c of s) n = n * 58n + BigInt('123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz'.indexOf(c)); const b = []; while (b.length < 32) { b.unshift(Number(n & 255n)); n >>= 8n; } return b; };
+const makeTx = (o = {}) => Uint8Array.from([o.sigs ?? 1, ...new Array(64 * (o.sigs ?? 1)).fill(o.sig || 0), 0x80, o.sigs ?? 1, 0, 1, 3, ...(o.owner || OWN), ...new Array(32).fill(9), ...un58(TP), ...new Array(32).fill(1), 1, 2, 1, 0, 1, o.op ?? 17, 0]);
+function rig(o = {}) {
+  const t = live(); t.mint = t.freeze = true; t.seen = Sim.S.now; const mem = { ...(o.mem || {}) }, calls = [], told = []; let clock = T0, bal = o.bal ?? 0n;
+  const ok = j => ({ ok: true, status: 200, json: async () => j }), out = 3e7, buyOut = '20000000000'; // 0.1 SOL at $60 buys 20,000 coins at $0.0003
+  Real.use({ now: () => clock, wait: async () => {}, sim: Sim, store: { getItem: k => mem[k] ?? null, setItem: (k, v) => { if (o.full) throw Error('full'); mem[k] = v; } }, P: { address: ME, watch: false, sol: o.sol ?? 2 }, tell: (...a) => told.push(a), changed() {}, sign: async b => { calls.push('sign'); if (o.no) throw Error('You said no in Phantom. Nothing was sent.'); const c = b.slice(); c.fill(5, 1, 65); return c; },
+    fetch: async (u, q) => {
+      if (u.includes('/order')) { calls.push('order'); const s = new URL(u).searchParams, buy = s.get('inputMint') === SOLM; return ok({ inputMint: s.get('inputMint'), outputMint: s.get('outputMint'), inAmount: s.get('amount'), outAmount: buy ? buyOut : '98000000', otherAmountThreshold: buy ? '19000000000' : '93000000', slippageBps: 500, feeBps: 10, priceImpact: -0.1, signatureFeeLamports: 5000, prioritizationFeeLamports: 1000, rentFeeLamports: 0, lastValidBlockHeight: '100', requestId: 'r1', transaction: Real.to64(makeTx(o.tx)), ...o.order }); }
+      if (u.includes('/execute')) { calls.push('execute'); if (o.drop) throw Error('network'); return ok(o.exec || { status: 'Success', code: 0, totalInputAmount: '100000000', totalOutputAmount: '19900000000' }); }
+      const m = JSON.parse(q.body); calls.push(m.method); const tb = a => [{ owner: ME, mint: CA, accountIndex: 1, uiTokenAmount: { amount: String(a), decimals: 6 } }];
+      if (m.method === 'simulateTransaction') return ok({ result: { value: { err: null, preBalances: [2e9], postBalances: [o.side === 'sell' ? 2e9 + 97e6 : 2e9 - 100006000], preTokenBalances: tb(o.side === 'sell' ? 19900000000 : 0), postTokenBalances: tb(o.side === 'sell' ? 0 : 20000000000), loadedAddresses: {}, ...o.simu } } });
+      if (m.method === 'getMultipleAccounts') return ok({ result: { value: [{ data: { parsed: { info: { owner: ME, tokenAmount: { amount: String(bal) } } } } }] } });
+      if (m.method === 'getSignatureStatuses') return ok({ result: { value: [o.status ?? null] } }); if (m.method === 'getBlockHeight') return ok({ result: o.height ?? 50 }); throw Error(m.method);
+    } });
+  Object.assign(Real.R, { plan: null, tip: null, hist: [] }); Real.load(); Real.R.on = true; Real.set('max', 0.2); Real.set('day', 0.25); return { t, calls, told, mem, o, tick: ms => { clock += ms; }, bal: v => { bal = v; } };
+}
+test('a real buy is rehearsed, signed once, sent once and counted with its fees', async () => {
+  const r = rig(), p = await Real.prepare('buy', r.t, 0.1); assert.equal(p.state, 'ready', p.err); assert.ok(!r.calls.includes('sign') && !r.calls.includes('execute')); near(p.net, 0.100006);
+  await Promise.all([Real.approve(), Real.approve()]); assert.equal(r.calls.filter(c => c === 'sign').length, 1); assert.equal(r.calls.filter(c => c === 'execute').length, 1);
+  const { list } = Real.holdings(); assert.equal(list[0].raw, 19900000000n); near(list[0].cost, 0.100006); near(Real.spent(), 0.1); assert.equal(JSON.parse(r.mem['pydex.real']).on, undefined);
+  assert.equal(Real.R.plan.state, 'done'); await Real.approve(); assert.equal(r.calls.filter(c => c === 'sign').length, 1);
+  assert.match((await Real.prepare('buy', r.t, 0.16)).err, /24 hours/); r.tick(25 * 36e5); assert.equal(Real.spent(), 0);
+  r.o.side = 'sell'; r.bal(19900000000n); r.o.exec = { status: 'Success', code: 0, totalInputAmount: '19900000000', totalOutputAmount: '98000000' }; const s = await Real.prepare('sell', r.t, 100); assert.equal(s.state, 'ready', s.err); await Real.approve(); assert.equal(Real.holdings().list.length, 0); near(Real.holdings().won, 0.097 - 0.100006);
+});
+test('unsafe or dishonest trades never reach Phantom', async () => {
+  const bad = { 'two signers': { tx: { sigs: 2 } }, 'another wallet': { tx: { owner: new Uint8Array(32).fill(8) } }, 'control of coins': { tx: { op: 4 } }, 'other amount': { order: { inAmount: '900000000' } }, 'other coin': { order: { outputMint: SOLM } }, 'looser slippage': { order: { slippageBps: 5000 } }, 'takes more SOL': { simu: { postBalances: [1e9] } }, 'hides SOL spent as unwrapping': { simu: { postBalances: [2e9 + 1e9], preTokenBalances: [{ owner: ME, mint: SOLM, accountIndex: 1, uiTokenAmount: { amount: '5000000000', decimals: 9 } }] } }, 'gives too few': { simu: { postTokenBalances: [] } }, 'would fail': { simu: { err: { InstructionError: [] } } }, 'no rehearsal': { simu: { preBalances: null } }, 'terrible price': { order: { outAmount: '9000000000', otherAmountThreshold: '8900000000' } },
+    'takes another coin': { simu: { preTokenBalances: [{ owner: ME, mint: 'X', accountIndex: 2, uiTokenAmount: { amount: '5', decimals: 0 } }] } }, 'no transaction': { order: { transaction: '', errorCode: 1 } }, 'broken': { order: { transaction: 'AQID' } } };
+  for (const k in bad) { const r = rig(bad[k]), p = await Real.prepare('buy', r.t, 0.1); assert.equal(p.state, 'bad', k); assert.ok(p.err, k); await Real.approve(); assert.ok(!r.calls.includes('sign'), k); }
+});
+test('limits, missing facts and old prices stop a real buy before any request', async () => {
+  const tries = [[{}, 0.21, /per trade/], [{ sol: 0.05 }, 0.1, /Not enough/], [{}, 0, /amount/], [{}, NaN, /./]];
+  for (const [o, a, re] of tries) { const r = rig(o), p = await Real.prepare('buy', r.t, a); assert.equal(p.state, 'bad'); assert.match(p.err, re); assert.ok(!r.calls.length); }
+  for (const f of [t => { t.freeze = false; }, t => { t.mint = null; }, t => { t.seen = 0; }, () => { Real.R.on = false; }]) { const r = rig(); f(r.t); assert.equal((await Real.prepare('buy', r.t, 0.1)).state, 'bad'); assert.ok(!r.calls.length); }
+  const r = rig(); await Real.prepare('buy', r.t, 0.1); r.tick(31000); await Real.approve(); assert.ok(!r.calls.includes('sign')); assert.equal(Real.R.plan.state, 'ready');
+});
+test('saying no, or a browser that cannot save, sends nothing', async () => {
+  let r = rig({ no: true }); await Real.prepare('buy', r.t, 0.1); await Real.approve(); assert.ok(!r.calls.includes('execute')); assert.equal(Real.R.hist.length, 0); assert.match(Real.R.plan.err, /said no/);
+  r = rig({ full: true }); await Real.prepare('buy', r.t, 0.1); await Real.approve(); assert.ok(!r.calls.includes('sign'));
+});
+test('a lost answer is checked on the chain, never sent twice, and blocks the next trade', async () => {
+  const go = async o => { const r = rig({ drop: true, ...o }); await Real.prepare('buy', r.t, 0.1); await Real.approve(); await new Promise(f => setTimeout(f, 20)); return r; };
+  let r = await go({}); assert.equal(Real.waiting().status, 'sent'); near(Real.spent(), 0.1); assert.match((await Real.prepare('buy', r.t, 0.01)).err, /Wait/); assert.equal(r.calls.filter(c => c === 'execute').length, 1);
+  r.o.status = { err: null, confirmationStatus: 'confirmed' }; await Real.settle(); assert.equal(Real.R.hist[0].status, 'ok');
+  await go({ status: { err: {} } }); assert.equal(Real.R.hist[0].status, 'failed'); assert.equal(Real.spent(), 0); assert.equal(Real.holdings().list.length, 0);
+  await go({ height: 200 }); assert.match(Real.R.hist[0].note, /expired/);
+});
+test('the agent can only suggest, within your limits', () => {
+  const r = rig(); Real.suggest('buy', r.t, 'x'); assert.equal(Real.R.tip.amt, 0.2); assert.ok(!r.calls.length); Real.off(); assert.equal(Real.R.tip, null); Real.suggest('buy', r.t, 'x'); assert.equal(Real.R.tip, null);
+});

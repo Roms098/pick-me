@@ -1,4 +1,4 @@
-/* Phantom, view only. Asks for the public address and reads its SOL balance. Nothing here can sign or send. */
+/* Phantom. Asks for the public address and reads its SOL balance. sign() hands one prepared swap to Phantom, where the user says yes or no. Keys never reach this page. */
 (function (root) {
   'use strict';
   const RPC = ['https://solana-rpc.publicnode.com', 'https://api.mainnet-beta.solana.com'], P = { address: '', watch: false, sol: null, at: 0, err: '', busy: false };
@@ -26,5 +26,14 @@
     }
     if (who === P.address) { P.err = 'Connected, but the balance could not be read right now.'; changed(); }
   }
-  root.Phantom = { P, connect, watch, disconnect, balance, get here() { return !!provider(); }, link: () => `https://phantom.app/ul/browse/${encodeURIComponent(location.href)}?ref=${encodeURIComponent(location.origin)}`, on: f => { changed = f; } };
+  /* Wallet Standard: how Phantom offers signing to a page that uses no library */
+  let std = null; const desk = Object.freeze({ register: (...l) => { for (const w of l) if (w?.name === 'Phantom' && w.features?.['solana:signTransaction']) std = w; return () => {}; } });
+  root.addEventListener('wallet-standard:register-wallet', e => { try { e.detail(desk); } catch { /* another wallet's problem */ } }); root.dispatchEvent(new CustomEvent('wallet-standard:app-ready', { detail: desk }));
+  async function sign(bytes, owner) {
+    if (P.watch || !std) throw Error('This Phantom cannot sign here. Update Phantom, then open PYDEX in its browser. Nothing was sent.'); const find = () => std.accounts.find(a => a.address === owner);
+    try { if (!find()) await std.features['standard:connect']?.connect(); const account = find(); if (!account) throw Error('wrong'); const [r] = await std.features['solana:signTransaction'].signTransaction({ account, transaction: bytes, chain: 'solana:mainnet' }); return r.signedTransaction; }
+    catch (e) { throw Error(e?.message === 'wrong' ? 'Phantom is on another account. Switch back, or reconnect. Nothing was sent.' : e?.code === -32002 ? 'Phantom already has a request open. Answer it first. Nothing was sent.' : e?.code === 4001 || /reject|denied|declin|cancel/i.test(e?.message) ? 'You said no in Phantom. Nothing was sent.' : 'Phantom did not sign. Nothing was sent.'); }
+  }
+  P.refresh = () => balance();
+  root.Phantom = { sign, get signs() { return !!std && !P.watch; }, P, connect, watch, disconnect, balance, get here() { return !!provider(); }, link: () => `https://phantom.app/ul/browse/${encodeURIComponent(location.href)}?ref=${encodeURIComponent(location.origin)}`, on: f => { changed = f; } };
 })(window);

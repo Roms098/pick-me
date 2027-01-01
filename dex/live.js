@@ -44,7 +44,7 @@
   const soft = (p, f, no) => { const g = gen; p.then(j => { if (on && g === gen) f(j); }).catch(() => { if (on && g === gen && no) no(); }); };
   const add = ms => { for (const m of ms) if (!want.has(m)) want.set(m, Date.now()); };
   function prices() { // tokens you hold or look at in every request, the others in turn
-    const S = Sim.S; if (!S || !S.live || H.DexScreener.q.length > 1) return; const first = new Set([...S.w.pos.map(p => p.tid), ...S.orders.map(o => o.tid), ...S.alerts.map(a => a.tid), ...(S.view ? [S.view] : [])].map(id => Sim.tok(id)?.ca).filter(Boolean)), must = [...first].slice(0, 20);
+    const S = Sim.S; if (!S || !S.live || H.DexScreener.q.length > 1) return; Sim.pin(api.pins()); const first = new Set([...S.w.pos.map(p => p.tid), ...S.orders.map(o => o.tid), ...S.alerts.map(a => a.tid), ...(S.view ? [S.view] : [])].map(id => Sim.tok(id)?.ca).filter(Boolean)); for (const c of api.pins()) first.add(c); const must = [...first].slice(0, 20);
     for (const [m, at] of want) if (!Sim.find(m) && Date.now() - at > 60000) want.delete(m);
     for (const t of S.tokens) if (!want.has(t.ca)) want.set(t.ca, Date.now());
     const rest = [...want.keys()].filter(m => !must.includes(m)), n = 30 - must.length, list = [...must, ...Array.from({ length: Math.min(n, rest.length) }, (_, i) => rest[(turn + i) % rest.length])]; turn = rest.length ? (turn + n) % rest.length : 0;
@@ -72,6 +72,6 @@
     timers.push(setInterval(() => { for (const k in H) pump(k); }, 120)); every(sol, 10000); every(finds, 45000); every(trends, 120000); every(lists, 15000); every(prices, 1000); every(powers, 3000); every(facts, 4000);
   }
   function stop() { on = false; gen++; timers.forEach(clearInterval); timers = []; for (const k in H) H[k].q = []; }
-  const api = { start, stop, search, candles, trades, parsePairs, parseInfo, parseMints, parseCandles, parseTrades, mintsOf, H, use: f => { get = f; }, get on() { return on; } };
+  const api = { pins: () => [], start, stop, search, candles, trades, parsePairs, parseInfo, parseMints, parseCandles, parseTrades, mintsOf, H, use: f => { get = f; }, get on() { return on; } };
   if (typeof module !== 'undefined') module.exports = api; else root.Live = api;
 })(typeof window === 'undefined' ? globalThis : window);
