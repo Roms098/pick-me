@@ -3,7 +3,7 @@ const { chromium } = require('playwright'), path = require('path');
 (async () => {
   const b = await chromium.launch(), p = await b.newPage({ viewport: { width: 500, height: 300 } }), errs = [];
   p.on('pageerror', e => errs.push(e.stack)); await p.goto('file://' + path.resolve(__dirname, '../www/index.html')); await p.waitForFunction(() => window.Rotward && Rotward.G);
-  const r = await p.evaluate(() => {
+  const r = await p.evaluate(() => { Rotward.solo = true;
     const R = Rotward, L = Logic, o = {}, step = n => { for (let i = 0; i < n && R.mode === 'play'; i++) R.update(1 / 40); }; R.flat = true;
     const fresh = k => { R.setLevel(k || 'town'); R.newGame(5); const G = R.G; G.zs.length = 0; G.surv.length = 0; G.camp.length = 0; return G; };
     let G = fresh(); step(40 * 60); o.needsFall = G.p.fed < 90 && G.p.wet < G.p.fed && G.p.fed > 60;

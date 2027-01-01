@@ -1,6 +1,6 @@
 # Rotward
 
-A pixelated 3D zombie survival game for the browser. Find food and water, board up before dark, and last as many nights as you can, or repair the red truck and leave. Five maps: Town, Woods, Farm, Snow and City, each laid out afresh every run. No build step, no network. If 3D is not available it falls back to 2D.
+A pixelated 3D zombie survival game for the browser. Find food and water, board up before dark, and last as many nights as you can, or repair the red truck and drive out. One joined land holds six places (Town, Woods, Farm, Snow, City and Lake), laid out afresh every run. Wounds, fever, sleep, skills, crafting, weapons that wear out, a truck to drive, and a game that saves itself. No build step, no network. If 3D is not available it falls back to 2D.
 
 **Play:** open `www/index.html`.
 
@@ -9,13 +9,16 @@ A pixelated 3D zombie survival game for the browser. Find food and water, board 
 | Move / run | drag the left side, push past the ring to run | WASD or arrows, Shift to run |
 | Act, crouch | on-screen buttons | E, C |
 | Eat, drink, board up a door | on-screen buttons | 4, 5, B |
-| Bag: use, wear, drop | bag button, top right | I |
+| Bag, making things, skills | bag button, top right | I |
+| Throw a fire bottle | in the bag | 6 |
+| Drive | the left stick | WASD or arrows |
 
 **Test**
 
 ```
 node --test test/*.test.js                         # maps, sight, paths
-node test/play.js [parts, e.g. townA,rules]        # bots escape from all five maps (needs Playwright)
+node test/play.js [parts, e.g. townA,rules]        # bots cross the land and drive out from all six places (needs Playwright)
+node test/world.js                                 # wounds, fever, sleep, skills, making, fire, the truck, saving
 node test/survival.js                              # hunger, thirst, boarded doors, nights and dawn
 node test/bag.js [screenshot folder]                # carrying, wearing and what gear does
 node test/survivors.js                             # scavengers: joining, fighting, dying, being saved

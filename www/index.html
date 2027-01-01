@@ -19,6 +19,7 @@
       <div class="bar st"><i></i><b></b></div>
       <div class="two"><div class="bar fd"><i></i><b></b></div><div class="bar wt"><i></i><b></b></div></div>
       <div class="parts" id="parts"></div>
+      <div id="moods" aria-live="polite"></div>
     </div>
     <div id="log" aria-live="polite"></div>
     <div id="goal"><em></em><strong></strong><span></span></div>
@@ -43,7 +44,7 @@
       <div class="row diffs" id="levels"></div>
       <div class="row diffs" id="diffs"></div>
       <p class="sub" id="best"></p>
-      <button class="big" id="bPlay">Survive</button>
+      <div class="row go"><button class="big" id="bCont" hidden></button><button class="big" id="bPlay">Survive</button></div>
       <div class="row"><button id="bHow">How to survive</button><button id="bMute">Sound: on</button></div>
     </div>
   </section>
@@ -59,15 +60,16 @@
       <h2>Paused</h2>
       <canvas id="map"></canvas>
       <p class="sub" id="mapKey"></p>
-      <div class="row"><button class="big" id="bResume">Resume</button><button id="bMute2">Sound: on</button><button id="bQuit">Give up</button></div>
+      <div class="row"><button class="big" id="bResume">Resume</button><button id="bMute2">Sound: on</button><button id="bQuit">Save and quit</button></div>
     </div>
   </section>
   <section id="bag" class="screen" hidden>
     <div class="panel">
-      <h2>Bag</h2>
+      <div class="tabs"><button id="tabBag">Bag</button><button id="tabMake">Make</button><button id="tabYou">You</button></div>
       <p class="sub" id="bagN"></p>
       <div class="tiles" id="worn" aria-label="Wearing"></div>
       <div class="tiles" id="stuff" aria-label="Carrying"></div>
+      <div id="sheet" hidden></div>
       <p class="sub" id="bagSay" aria-live="polite"></p>
       <div class="row"><button id="bagGo"></button><button id="bagDrop">Drop</button><button class="big" id="bagShut">Close</button></div>
     </div>

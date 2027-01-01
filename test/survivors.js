@@ -3,7 +3,7 @@ const { chromium } = require('playwright'), path = require('path');
 (async () => {
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), p = await b.newPage({ viewport: { width: 500, height: 300 } }), errs = [];
   p.on('pageerror', e => errs.push(e.stack)); await p.goto('file://' + path.resolve(__dirname, '../www/index.html')); await p.waitForFunction(() => window.Rotward && Rotward.G);
-  const r = await p.evaluate(() => {
+  const r = await p.evaluate(() => { Rotward.solo = true;
     const R = Rotward, o = {}, step = n => { for (let i = 0; i < n && R.mode === 'play'; i++) R.update(1 / 40); }, fresh = () => { R.setLevel('town'); R.newGame(5); R.G.zs.length = 0; R.G.p.inv = 9999; return R.G; };
     let G = fresh(); o.three = G.surv.length === 3; const from = G.surv.map(s => [s.x, s.y]); step(1600); o.theyRoam = G.surv.filter((s, i) => Math.hypot(s.x - from[i][0], s.y - from[i][1]) > 30).length >= 2;
     G = fresh(); { const G = R.G, m = G.m; R.yaw = 0; G.p.x = m.start.cx * 24 + 12; G.p.y = (m.H - 5) * 24; const at = [[0, 0], [60, 0], [-60, 0], [0, -120], [0, -200]].map(d => [G.p.x + d[0], G.p.y + d[1]]); R.keys.KeyW = R.keys.ShiftLeft = true; let t = 0, k = 0; while (G.p.st > 1 && t < 40 * 30) { [G.p.x, G.p.y] = at[k]; R.update(1 / 40); if (!G.p.moving && k < 4) k++; t++; } R.keys.KeyW = R.keys.ShiftLeft = false; o.runSeconds = t / 40; let u = 0; while (G.p.st < 99 && u < 1200) { R.update(1 / 40); u++; } o.restSeconds = u / 40; }

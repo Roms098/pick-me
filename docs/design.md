@@ -5,9 +5,11 @@ Zombie hide-and-survive game for browser and Android (Google Play).
 **Why:** the owner likes Gorehide (dark top-down pixel RPG) and the Unfallen trailer (outdoor zombie survival, long shadows, warm light), and wants a game in that spirit.
 Names, art and sound here are original; nothing is taken from either game.
 
-**The game:** stay alive. Food and water run down; search houses for more. A day lasts four and a half minutes. Each night brings a horde and then hunters, more of them every time, so go indoors and board the door. Dawn restocks about half of what you searched. To win outright, find a battery, fuel, keys and a wheel, fix the red truck and survive 30 seconds while it warms up. Longest stay and fastest escape are saved per map and difficulty.
+**The game:** stay alive. Food and water run down; search houses for more. A day lasts four and a half minutes. Each night brings a horde and then hunters, more of them every time, so go indoors and board the door. Dawn restocks about half of what you searched. To win outright, find a battery, fuel, keys and a wheel, fix the red truck, survive 30 seconds while it warms up, and drive off either end of the main road. Longest stay and fastest escape are saved per starting place and difficulty.
 
-**Maps** (`MAPS` in `logic.js`): one generator, five sets of numbers. Town: two streets, four houses. Woods: cabins, dense trees, a pond. Farm: open fields of tall grass, a pond. Snow: always snowing, so steps are loud. City: ten buildings and the most dead.
+**The land** (`generateWorld` in `logic.js`): six places side by side on one 262 by 137 grid, joined by a main road and link roads. You choose where to start. The four truck parts lie in four different places, one of them yours. The truck always fits all the way to both exits.
+
+**Places** (`MAPS`): one generator, six sets of numbers. `Rotward.solo` still plays a single place; the menu backdrop and the rule tests use it. Town: two streets, four houses. Woods: cabins, dense trees, a pond. Farm: open fields of tall grass, a pond. Snow: always snowing, so steps are loud. City: ten buildings and the most dead. Lake: three ponds and cabins, little food.
 
 **Rules**
 - Zombies hunt by sight and sound. Running is loud, crouching is silent, the torch makes you easier to see.
@@ -20,14 +22,25 @@ Names, art and sound here are original; nothing is taken from either game.
 - Food lasts about five minutes and water about four. At zero you lose health; above half you slowly heal.
 - A plank boards a door for about ten seconds against one walker. Boards stop you too. Wandering zombies leave them alone; hunting ones pound through.
 
+**Deeper survival**
+- Blows can open a wound that bleeds until bandaged. Bites can start a fever that kills at 100% unless pills bring it down. Leather halves both chances or better.
+- You tire over about six minutes. Sleep in a bed; time runs ten times faster and anything close wakes you.
+- Fighting, sneaking, building and running each improve with use, to level 5.
+- Cloth, nails, scrap, petrol and planks make bandages, a spear, a spiked bat and fire bottles. Weapons wear out and break; scrap mends them.
+- Taps run dry after the third night. Ponds and bottles remain.
+- The truck burns petrol, takes damage, makes noise, runs the dead over and carries anyone following you.
+- Only the dead near you are simulated. Each place keeps a count, so clearing one thins it until later nights refill it.
+- One life is saved at a time, as the seed plus what changed. Death and escape clear it.
+
 **Approach chosen:** real-time canvas 2D with no runtime dependencies, wrapped in a small offline Android WebView app.
 Turn-based (closer to Gorehide) was rejected because being hunted in real time suits hiding better.
 First-person 3D was rejected once the owner's recording showed the top-down style.
 
-**Non-goals for v1:** accounts, ads, purchases, network, multiplayer, RPG levelling.
+**Non-goals for v1:** accounts, ads, purchases, network, multiplayer.
 
 ## The 3D view
 
+- Ground is painted in squares of 16 by 16 tiles near the camera, a few milliseconds per frame, and dropped when far away.
 - `www/js/world.js` only draws. Rules, paths, sight and sound stay on the 2D grid in `logic.js` and `game.js`, so bots can test them without a screen.
 - One grid tile is one 3D unit. The picture is rendered small and enlarged. The camera is turned 0.6 rad, and movement input is turned to match.
 - A house's roof and upper walls vanish when you are inside but still cast shadows. Trees and walls dissolve where they would cover you.

@@ -68,6 +68,15 @@
     bottle: icon(g => { box(g, '#4f7d55', 6, 1, 3, 5); box(g, '#3f6848', 4, 6, 7, 9); box(g, '#7fb083', 5, 7, 1, 6); box(g, '#cdbf8f', 5, 9, 5, 3); box(g, '#8a5a34', 6, 1, 3, 1); }),
     bandage: icon(g => { box(g, '#cfcab2', 2, 4, 12, 9); box(g, '#eeead4', 2, 4, 12, 2); box(g, '#9a957f', 11, 6, 3, 7); box(g, '#b8262b', 7, 5, 2, 7); box(g, '#b8262b', 5, 7, 6, 3); }),
     ammo: icon(g => { for (let i = 0; i < 3; i++) { box(g, '#c58a3a', 2 + i * 4, 6, 3, 8); box(g, '#8d9294', 2 + i * 4, 3, 3, 3); box(g, '#e4b56a', 2 + i * 4, 6, 1, 8); } }),
+    rag: icon(g => { box(g, '#cfc8b4', 2, 4, 11, 9); box(g, '#efe9d8', 2, 4, 11, 2); box(g, '#a8a08a', 4, 8, 9, 1); box(g, '#a8a08a', 3, 11, 8, 1); box(g, '#b8b09a', 12, 6, 2, 8); }),
+    nails: icon(g => { for (const [x, y] of [[3, 3], [7, 2], [11, 4]]) { box(g, '#dfe6e8', x - 1, y, 4, 2); box(g, '#9aa4a8', x, y + 2, 2, 8); box(g, '#62696d', x, y + 10, 1, 2); } }),
+    scrap: icon(g => { box(g, '#7d878b', 2, 6, 10, 7); box(g, '#a9b2b6', 2, 6, 10, 2); box(g, '#8a5a3a', 5, 9, 4, 3); box(g, '#62696d', 9, 2, 4, 6); box(g, '#c3ccd0', 9, 2, 4, 1); box(g, '#3c4044', 4, 8, 1, 1); box(g, '#3c4044', 10, 11, 1, 1); }),
+    pills: icon(g => { box(g, '#c9602c', 4, 4, 8, 11); box(g, '#e6834a', 4, 4, 2, 11); box(g, '#efe9d8', 3, 1, 10, 4); box(g, '#efe9d8', 5, 7, 6, 5); box(g, '#b4333a', 7, 8, 2, 3); box(g, '#b4333a', 6, 9, 4, 1); }),
+    gas: icon(g => { box(g, '#b3262b', 2, 4, 11, 11); box(g, '#d8484a', 2, 4, 11, 2); box(g, '#7c161a', 4, 8, 7, 1); box(g, '#7c161a', 7, 7, 1, 6); box(g, '#7c161a', 4, 1, 6, 1); box(g, '#7c161a', 4, 1, 1, 3); box(g, '#7c161a', 9, 1, 1, 3); box(g, '#d8b45e', 11, 1, 3, 4); }),
+    molo: icon(g => { box(g, '#4d8a5a', 5, 8, 6, 7); box(g, '#7fb083', 6, 9, 1, 5); box(g, '#4d8a5a', 7, 5, 2, 3); box(g, '#efe9d8', 7, 4, 3, 2); box(g, '#ff8a2c', 8, 1, 3, 3); box(g, '#ffe08a', 9, 2, 1, 2); }),
+    spear: icon(g => { for (let i = 0; i < 12; i++) box(g, '#a8824a', 1 + i, 13 - i, 2, 2); box(g, '#c3ccd0', 11, 2, 3, 3); box(g, '#eef2f2', 13, 1, 2, 2); box(g, '#cfc8b4', 9, 4, 3, 2); }),
+    spike: icon(g => { for (let i = 0; i < 11; i++) box(g, i < 3 ? '#3a2a1e' : '#a8824a', 2 + i, 12 - i, i < 6 ? 2 : 3, i < 6 ? 2 : 3); for (const [x, y] of [[7, 5], [10, 2], [11, 8], [14, 5], [12, 1]]) box(g, '#dfe6e8', x, y, 2, 1); }),
+    fists: icon(g => { box(g, '#d8a07a', 4, 5, 9, 7); for (let i = 0; i < 4; i++) { box(g, '#e8b890', 4 + i * 2, 3, 2, 4); box(g, '#a8704e', 5 + i * 2, 4, 1, 3); } box(g, '#c08a64', 2, 7, 4, 3); box(g, '#e27a2c', 5, 12, 7, 3); }),
     bag: icon(g => { box(g, '#66753a', 3, 4, 10, 11); box(g, '#7f9048', 3, 4, 10, 4); box(g, '#4a5629', 5, 1, 6, 3); box(g, '#66753a', 6, 2, 4, 2); box(g, '#4a5629', 5, 9, 6, 5); box(g, '#d8b45e', 7, 8, 2, 2); }),
     bat: icon(g => { for (let i = 0; i < 11; i++) box(g, i < 3 ? '#3a2a1e' : i < 6 ? '#a8824a' : '#c99b58', 2 + i, 12 - i, i < 6 ? 2 : 3, i < 6 ? 2 : 3); }),
     machete: icon(g => { for (let i = 0; i < 11; i++) { box(g, i < 3 ? '#3a2418' : '#a9b2b6', 2 + i, 12 - i, 3, 3); if (i > 2) box(g, '#dfe6e8', 2 + i, 12 - i, 1, 2); } }),
@@ -91,13 +100,16 @@
 
   /* ---------- the town ---------- */
   const SIDING = [['#8a4434', '#5e2c24'], ['#a9a795', '#77766a'], ['#5d7684', '#3f5360'], ['#8a8254', '#5f5a38']], ROOFS = ['#5a2b26', '#3c4452', '#4a3a30', '#2f4340'];
-  function paintTown(m, flat, sky) {
-    const [c, g] = cv(m.W * T, m.H * T), I = (x, y) => y * m.W + x, rr = Logic.rng(m.seed + 5), q = (a, b) => a + Math.floor(rr() * (b - a + 1)), { GRASS, ROAD, WALK, DIRT, INDOOR } = Logic.GROUND;
-    const vn = (x, y, s) => { const h = (a, b) => { const k = Math.sin(a * 127.1 + b * 311.7 + s * 17.3 + m.seed) * 43758.5; return k - Math.floor(k); }, X = Math.floor(x), Y = Math.floor(y), u = x - X, v = y - Y, e = u * u * (3 - 2 * u), f = v * v * (3 - 2 * v); return (h(X, Y) * (1 - e) + h(X + 1, Y) * e) * (1 - f) + (h(X, Y + 1) * (1 - e) + h(X + 1, Y + 1) * e) * f; };
+  const CH = 16, hash = (a, b, s) => { const k = Math.sin(a * 127.1 + b * 311.7 + s) * 43758.5; return k - Math.floor(k); };
+  /* Paints one square of ground, a row of tiles per step. Each tile has its own dice, so squares painted apart still meet
+     without a seam, and a square thrown away comes back the same. */
+  function* paintTown(g, m, flat, snowAt, tx, ty) {
+    const x0 = Math.max(0, tx - 2), y0 = Math.max(0, ty - 2), x1 = Math.min(m.W, tx + CH + 2), y1 = Math.min(m.H, ty + CH + 2), I = (x, y) => y * m.W + x; let rr = Logic.rng(m.seed + 5); const dice = (x, y, k) => { rr = Logic.rng(m.seed + 5 + I(x, y) * 8 + k); }, q = (a, b) => a + Math.floor(rr() * (b - a + 1)), { GRASS, ROAD, WALK, DIRT, INDOOR } = Logic.GROUND;
+    const vn = (x, y, s) => { const k = s * 17.3 + m.seed % 9973, X = Math.floor(x), Y = Math.floor(y), u = x - X, v = y - Y, e = u * u * (3 - 2 * u), f = v * v * (3 - 2 * v); return (hash(X, Y, k) * (1 - e) + hash(X + 1, Y, k) * e) * (1 - f) + (hash(X, Y + 1, k) * (1 - e) + hash(X + 1, Y + 1, k) * e) * f; };
     const GR = ['#3b4a26', '#46572b', '#536331', '#617038', '#77733a', '#8a7236'], LEAF = ['#8a5a24', '#a8742c', '#6e4420', '#b98a3a'];
     const at = (x, y) => m.gt[I(x, y)];
-    for (let y = 0; y < m.H; y++) for (let x = 0; x < m.W; x++) {
-      const X = x * T, Y = y * T, t = at(x, y), k = m.g[I(x, y)];
+    for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
+      if (x === x0) yield; dice(x, y, 0); const X = x * T, Y = y * T, t = at(x, y), k = m.g[I(x, y)];
       if (t === GRASS || k === 0 && t !== INDOOR) { for (let j = 0; j < 12; j++) for (let i = 0; i < 12; i++) { const px = X + i * 2, py = Y + j * 2, v = vn(px / 60, py / 60, 1) * 3.2 + vn(px / 17, py / 17, 2) * 2 + rr() * 0.9; box(g, GR[Math.max(0, Math.min(5, Math.floor(v)))], px, py, 2, 2); } for (let i = 0; i < 6; i++) box(g, GR[q(1, 4)], X + q(0, 22), Y + q(0, 20), 1, q(2, 4)); }
       else if (t === DIRT) for (let j = 0; j < 12; j++) for (let i = 0; i < 12; i++) { const px = X + i * 2, py = Y + j * 2; box(g, ['#4e3c2a', '#5b4630', '#675037', '#735a3e'][Math.min(3, Math.floor(vn(px / 20, py / 20, 3) * 3.4 + rr() * 0.7))], px, py, 2, 2); }
       else if (t === ROAD) { for (let j = 0; j < 12; j++) for (let i = 0; i < 12; i++) { const px = X + i * 2, py = Y + j * 2; box(g, ['#35363c', '#3b3c42', '#424349', '#494a4f'][Math.min(3, Math.floor(vn(px / 40, py / 40, 4) * 3 + rr() * 1))], px, py, 2, 2); } }
@@ -106,8 +118,8 @@
     }
     // Road markings, cracks, leaves, and grass creeping over the edges.
     const isR = (x, y) => x >= 0 && y >= 0 && x < m.W && y < m.H && at(x, y) === ROAD;
-    for (let y = 2; y < m.H - 2; y++) for (let x = 2; x < m.W - 2; x++) {
-      const X = x * T, Y = y * T, t = at(x, y);
+    for (let y = Math.max(2, y0); y < Math.min(m.H - 2, y1); y++) for (let x = Math.max(2, x0); x < Math.min(m.W - 2, x1); x++) {
+      dice(x, y, 1); const X = x * T, Y = y * T, t = at(x, y);
       if (t === ROAD) {
         const vert = !isR(x - 3, y) || !isR(x + 3, y), hor = !isR(x, y - 3) || !isR(x, y + 3);
         if (vert && !hor && isR(x - 2, y) && isR(x + 2, y) && !isR(x - 3, y)) { if (rr() < 0.9) { box(g, '#b2913f', X + 9, Y, 2, q(14, 24)); box(g, '#b2913f', X + 13, Y, 2, q(14, 24)); } }
@@ -117,52 +129,67 @@
       if (t !== GRASS && t !== INDOOR) for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (at(x + a, y + b) === GRASS) for (let i = 0; i < 12; i++) { const d = q(0, 7), o = q(0, 22); box(g, GR[q(0, 4)], a > 0 ? X + 23 - d : a < 0 ? X + d : X + o, b > 0 ? Y + 23 - d : b < 0 ? Y + d : Y + o, 2, 2); }
       if (t !== INDOOR && vn(x / 4, y / 4, 8) > 0.55) for (let i = 0; i < 13; i++) box(g, LEAF[q(0, 3)], X + q(0, 22), Y + q(0, 22), q(1, 2), q(1, 2));
     }
-    if (flat) { wear(g, m, sky, vn, rr, q); for (let i = 0; i < 46; i++) { const x = q(3, m.W - 4), y = q(3, m.H - 4); if (m.g[I(x, y)] === 1) splat(g, x * T + 12, y * T + 12, 0.5 + rr(), 0.7, m); } return c; }
+    const old = () => { dice(tx, ty, 2); for (let i = 0; i < 2; i++) { const x = tx + q(3, CH - 4), y = ty + q(3, CH - 4); if (x < m.W && y < m.H && rr() < 0.6 && m.g[I(x, y)] === 1) splat(g, x * T + 12, y * T + 12, 0.5 + rr(), 0.7, m); } };
+    if (flat) { yield* wear(g, m, snowAt, vn, () => rr(), q, dice, x0, y0, x1, y1); old(); return; }
     // House walls. Windows are see-through, so they also let you look in and out.
     for (const h of m.houses) {
-      const P = SIDING[h.style];
+      if (h.x > x1 || h.y > y1 || h.x + h.w < x0 || h.y + h.h < y0) continue; const P = SIDING[h.style];
       for (let y = h.y; y < h.y + h.h; y++) for (let x = h.x; x < h.x + h.w; x++) {
-        if (m.g[I(x, y)] !== 0) continue; const X = x * T, Y = y * T, below = m.g[I(x, y + 1)] !== 0, front = y === h.y + h.h - 1;
+        if (m.g[I(x, y)] !== 0) continue; dice(x, y, 3); const X = x * T, Y = y * T, below = m.g[I(x, y + 1)] !== 0, front = y === h.y + h.h - 1;
         box(g, '#2c2724', X, Y, T, T); box(g, '#3f3832', X + 2, Y + 2, T - 4, T - 4);
         if (front) { box(g, P[1], X, Y, T, T); if (h.style === 0) for (let j = 0; j < 6; j++) for (let i = -1; i < 4; i++) box(g, shade(P[0], 0.82 + rr() * 0.34), X + Math.max(0, i * 8 + (j % 2) * 4), Y + j * 4, 7 - Math.max(0, -(i * 8 + (j % 2) * 4)), 3); else for (let j = 0; j < 5; j++) box(g, shade(P[0], 0.92 + rr() * 0.14), X, Y + j * 5, T, 4); box(g, '#2a2622', X, Y + 22, T, 2); if (x === h.x) box(g, shade(P[0], 1.25), X, Y, 2, 22); if (x === h.x + h.w - 1) box(g, P[1], X + 21, Y, 3, 22); if (m.win[I(x, y)]) { box(g, '#d8d2bc', X + 3, Y + 2, 18, 16); box(g, '#16202c', X + 5, Y + 4, 14, 12); box(g, '#41586c', X + 6, Y + 5, 4, 5); box(g, '#d8d2bc', X + 11, Y + 4, 2, 12); if (rr() < 0.4) { box(g, '#6a4a30', X + 2, Y + 6, 20, 3); box(g, '#5a3e28', X + 2, Y + 12, 20, 3); } } else if (rr() < 0.25) for (let i = 0; i < 9; i++) box(g, GR[q(1, 3)], X + q(0, 21), Y + q(8, 20), 2, 2); }
         else if (below) { const wp = ['#8a8164', '#6d7f7a', '#84685a', '#75785e'][h.style]; box(g, wp, X, Y + 4, T, 18); for (let i = 3; i < T; i += 6) box(g, shade(wp, 0.86), X + i, Y + 4, 2, 13); box(g, '#4a3626', X, Y + 17, T, 5); box(g, '#191613', X, Y + 22, T, 2); if (rr() < 0.18) { box(g, '#3a2a1c', X + 6, Y + 6, 11, 8); box(g, '#a39a78', X + 7, Y + 7, 9, 6); } }
         else if (m.win[I(x, y)]) box(g, '#57738a', X + 8, Y + 2, 8, 20);
       }
     }
-    for (let i = 0; i < 46; i++) { const x = q(3, m.W - 4), y = q(3, m.H - 4); if (m.g[I(x, y)] === 1) splat(g, x * T + 12, y * T + 12, 0.5 + rr(), 0.7, m); }
+    old();
     // The treeline around the edge of the map.
-    for (let y = 0; y < m.H; y++) for (let x = 0; x < m.W; x++) if (m.g[I(x, y)] === 0 && at(x, y) !== INDOOR && (x < 2 || x > m.W - 3 || y < 2 ? rr() < 0.55 : rr() < 0.5)) { const s = props.tree[q(0, 2)]; g.drawImage(s, x * T + 12 - s.width / 2 + q(-6, 6), y * T + 20 - s.height + q(-4, 8)); }
-    return c;
+    for (let y = y0; y < Math.min(m.H, y1 + 3); y++) for (let x = x0; x < x1; x++) if (m.g[I(x, y)] === 0 && at(x, y) !== INDOOR && (dice(x, y, 4), 1) && (x < 2 || x > m.W - 3 || y < 2 ? rr() < 0.55 : rr() < 0.5)) { const s = props.tree[q(0, 2)]; g.drawImage(s, x * T + 12 - s.width / 2 + q(-6, 6), y * T + 20 - s.height + q(-4, 8)); }
   }
   // Years of neglect for the 3D town: earth and weeds break through the road, slabs go missing, zebra crossings fade, snow settles.
-  function wear(g, m, sky, vn, rr, q) {
-    const { GRASS, ROAD, WALK, DIRT, INDOOR } = Logic.GROUND, at = (x, y) => m.gt[y * m.W + x], isR = (x, y) => at(x, y) === ROAD, snow = sky === 'snow';
-    for (let y = 2; y < m.H - 2; y++) for (let x = 2; x < m.W - 2; x++) { // crossings where a pavement meets the junction
-      if (!isR(x, y)) continue; const hor = !isR(x, y - 5 < 0 ? 0 : y - 5) && !isR(x, Math.min(m.H - 1, y + 5)), ver = !isR(Math.max(0, x - 5), y) && !isR(Math.min(m.W - 1, x + 5), y); let near = 0; if (hor && !ver) for (const d of [-2, 2]) if (at(x + d * 1, y - 5) === WALK || false) near++;
+  function* wear(g, m, snowAt, vn, rr, q, dice, x0, y0, x1, y1) {
+    const { GRASS, ROAD, WALK, DIRT, INDOOR } = Logic.GROUND, at = (x, y) => m.gt[y * m.W + x], isR = (x, y) => at(x, y) === ROAD;
+    for (let y = Math.max(2, y0); y < Math.min(m.H - 2, y1); y++) for (let x = Math.max(2, x0); x < Math.min(m.W - 2, x1); x++) { // crossings where a pavement meets the junction
+      if (!isR(x, y)) continue; dice(x, y, 5); const hor = !isR(x, y - 5 < 0 ? 0 : y - 5) && !isR(x, Math.min(m.H - 1, y + 5)), ver = !isR(Math.max(0, x - 5), y) && !isR(Math.min(m.W - 1, x + 5), y); let near = 0; if (hor && !ver) for (const d of [-2, 2]) if (at(x + d * 1, y - 5) === WALK || false) near++;
       const J = (a, b) => isR(a, b) && isR(a, Math.max(0, b - 6)) && isR(a, Math.min(m.H - 1, b + 6)) && isR(Math.max(0, a - 6), b) && isR(Math.min(m.W - 1, a + 6), b);
       if (!J(x, y) && (J(x + 2, y) || J(x - 2, y))) for (let i = 0; i < 2; i++) if (rr() < 0.9) box(g, '#a9a695', x * T + 1, y * T + i * 12 + 2, 23, 6); if (!J(x, y) && (J(x, y + 2) || J(x, y - 2))) for (let i = 0; i < 2; i++) if (rr() < 0.9) box(g, '#a9a695', x * T + i * 12 + 2, y * T + 1, 6, 23);
     }
     const EARTH = ['#5b4128', '#6a4b2c', '#7a5a33', '#8a6a3a'], WEED = ['#4f5f2c', '#63702f', '#7c7f38'];
-    for (let y = 4; y < m.H * T - 4; y += 2) for (let x = 4; x < m.W * T - 4; x += 2) {
-      const t = at(Math.floor(x / T), Math.floor(y / T)); if (t === INDOOR || m.g[Math.floor(y / T) * m.W + Math.floor(x / T)] === 0) continue;
+    for (let b = y0; b < y1; b++) for (let a = x0; a < x1; a++) { if (a === x0) yield; const t = at(a, b); if (t === INDOOR || m.g[b * m.W + a] === 0) continue; let snow = snowAt(a, b); const mixed = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]].some(k => snowAt(a + k[0], b + k[1]) !== snow); dice(a, b, 6);
+    for (let y = b * T; y < b * T + T; y += 2) for (let x = a * T; x < a * T + T; x += 2) { if (mixed) snow = snowAt(x / T, y / T);
       const a = vn(x / 46, y / 46, 21) * 0.55 + vn(x / 17, y / 17, 22) * 0.3 + vn(x / 6, y / 6, 23) * 0.15, lim = t === ROAD ? 0.6 : t === WALK ? 0.58 : 0.66;
       if (snow) { const s = vn(x / 40, y / 40, 31) * 0.6 + vn(x / 9, y / 9, 32) * 0.4; if (s > (t === ROAD ? 0.3 : 0.24)) box(g, ['#dfe5f2', '#e8edf7', '#f1f4fa'][Math.min(2, Math.floor(s * 3.4 + rr() * 0.5) % 3)], x, y, 2, 2); else if (s > (t === ROAD ? 0.26 : 0.2)) box(g, '#b9bfcc', x, y, 2, 2); continue; }
       if (a > lim) { const d = a - lim, w = vn(x / 13, y / 13, 24); box(g, d < 0.012 ? '#3a2c1e' : w > 0.56 && d > 0.03 ? WEED[q(0, 2)] : EARTH[Math.min(3, Math.floor(w * 3.4 + rr() * 0.8))], x, y, 2, 2); }
       else if (t === DIRT && rr() < 0.05) box(g, '#8c6c42', x, y, 2, 1);
-    }
+    } }
   }
   // Long evening shadows, drawn solid once and faded in and out with the sun.
-  function paintShadows(m) {
-    const [c, g] = cv(m.W * T, m.H * T), I = (x, y) => y * m.W + x; g.fillStyle = '#0a0d24';
+  function paintShadows(m, tx, ty) {
+    const [c, g] = cv(CH * T, CH * T), near = (x, y, w, h) => x < tx + CH && y < ty + CH && x + w + 5 > tx && y + h + 4 > ty, I = (x, y) => y * m.W + x; g.fillStyle = '#0a0d24'; g.translate(-tx * T, -ty * T);
     const ext = (x, y, w, h, n) => { for (let i = 0; i <= n; i++) g.fillRect(Math.round(x + i), Math.round(y + i * 0.5), w, h); };
-    for (const h of m.houses) ext(h.x * T, h.y * T + 6, h.w * T, h.h * T - 8, 54);
+    for (const h of m.houses) if (near(h.x, h.y, h.w, h.h)) ext(h.x * T, h.y * T + 6, h.w * T, h.h * T - 8, 54);
     for (const o of m.props) {
-      if (m.gt[I(o.x, o.y)] === 4) continue; const X = o.x * T + o.w * 12, Y = (o.y + o.h) * T - 4;
+      if (m.gt[I(o.x, o.y)] === 4 || !near(o.x - 1, o.y - 1, o.w + 2, o.h + 1)) continue; const X = o.x * T + o.w * 12, Y = (o.y + o.h) * T - 4;
       if (o.type === 'tree') { ext(X - 3, Y - 4, 6, 4, 40); for (let i = 0; i < 40; i++) { const a = i * 2.4, r = Math.sqrt(i / 40); g.beginPath(); g.ellipse(Math.round(X + 62 + Math.cos(a) * 32 * r), Math.round(Y + 29 + Math.sin(a) * 17 * r), 8, 5, 0.4, 0, 7); g.fill(); } }
       else if (o.type === 'lamp') ext(X - 2, Y - 3, 3, 2, 70); else if (o.type !== 'fire') ext(o.x * T + 2, Y - 12, o.w * T - 4, 10, o.type === 'tent' ? 34 : 18);
     }
     for (const h of m.houses) g.clearRect(h.x * T, h.y * T, h.w * T, h.h * T);
     return c;
+  }
+  /* The ground, kept as squares around the player. Anything can draw on it in map pixels (blood, footprints); only squares
+     that exist take the paint. */
+  class Ground {
+    constructor(m, flat, snowAt) { this.m = m; this.flat = flat; this.snowAt = snowAt; this.map = new Map(); this.todo = []; this.fillStyle = '#000'; this.globalAlpha = 1; this.keep = []; }
+    at(tx, ty, now) { const k = tx + ty * 4096; let c = this.map.get(k); if (!c) { const [e, g] = cv(CH * T, CH * T); g.fillStyle = this.snowAt(tx, ty) ? '#dfe5f0' : '#56652f'; g.fillRect(0, 0, CH * T, CH * T); g.translate(-tx * T, -ty * T); c = { k, tx, ty, c: e, g, job: paintTown(g, this.m, this.flat, this.snowAt, tx, ty), ready: false, dirty: true, used: false }; this.map.set(k, c); this.todo.push(c); } if (now && !c.ready) { while (!c.job.next().done); this.done(c); } return c; }
+    done(c) { c.ready = true; c.job = null; c.dirty = true; this.todo.splice(this.todo.indexOf(c), 1); if (!this.flat) c.shade = paintShadows(this.m, c.tx, c.ty); }
+    // Ask for the squares round a point, nearest first; `first` paints the closest ones at once.
+    near(x, y, r, first) { const X = x / T, Y = y / T, a = []; for (let ty = Math.max(0, Math.floor((Y - r) / CH) * CH); ty < Math.min(this.m.H, Y + r); ty += CH) for (let tx = Math.max(0, Math.floor((X - r) / CH) * CH); tx < Math.min(this.m.W, X + r); tx += CH) { const d = Math.hypot(Math.max(tx - X, 0, X - tx - CH), Math.max(ty - Y, 0, Y - ty - CH)); if (d < r) a.push([d, tx, ty]); } for (const [d, tx, ty] of a) this.at(tx, ty, d < (first || 0)); this.todo.sort((p, q) => Math.hypot(p.tx + 8 - X, p.ty + 8 - Y) - Math.hypot(q.tx + 8 - X, q.ty + 8 - Y));
+      if (this.map.size > 48) for (const c of this.map.values()) { const d = Math.hypot(c.tx + 8 - X, c.ty + 8 - Y); if (d > r + 26 && (!c.used || this.map.size > 90 && d > r + 60)) { this.map.delete(c.k); const i = this.todo.indexOf(c); if (i >= 0) this.todo.splice(i, 1); if (c.free) c.free(); if (this.map.size <= 48) break; } } }
+    work(ms) { const t = performance.now(); while (this.todo.length) { const c = this.todo[0]; if (c.job.next().done) this.done(c); if (performance.now() - t > ms) break; } }
+    each(x, y, w, h, fn) { const S = CH * T; for (let ty = Math.floor(y / S) * CH; ty * T < y + h; ty += CH) for (let tx = Math.floor(x / S) * CH; tx * T < x + w; tx += CH) { const c = this.map.get(tx + ty * 4096); if (c && c.ready) { fn(c.g); c.dirty = c.used = true; } } }
+    fillRect(x, y, w, h) { this.each(x, y, w, h, g => { g.globalAlpha = this.globalAlpha; g.fillStyle = this.fillStyle; g.fillRect(x, y, w, h); g.globalAlpha = 1; }); }
+    save() { this.keep.push(this.globalAlpha); } restore() { this.globalAlpha = this.keep.pop(); }
+    blit(g, cx, cy, w, h, shade) { for (const c of this.map.values()) { const x = c.tx * T - cx, y = c.ty * T - cy; if (x < w && y < h && x > -CH * T && y > -CH * T && (c.ready || (this.at(c.tx, c.ty, 1), 1))) g.drawImage(shade ? c.shade : c.c, x, y); } }
   }
   function paintRoof(h) {
     const w = h.w * T + 16, H = (h.h - 1) * T + 24, [c, g] = cv(w, H), base = ROOFS[h.style], rr = Logic.rng(h.id * 77 + 3), mid = Math.round(H * 0.42);
@@ -181,5 +208,5 @@
     for (let k = 0; k < 5 * size; k++) { const a = Math.random() * 6.28, l = (8 + Math.random() * 20) * size; for (let t = 5; t < l; t += 2) { const px = Math.round(x + Math.cos(a) * t), py = Math.round(y + Math.sin(a) * t * 0.75); if (on(px, py)) box(g, '#8e1018', px, py, t > l * 0.7 ? 2 : 1, 1); } }
     g.restore();
   }
-  window.Art = { cv, box, rigs, ready, frame, props, icons, paintTown, paintShadows, paintRoof, splat, UP };
+  window.Art = { cv, box, rigs, ready, frame, props, icons, Ground, CH, paintRoof, splat, UP };
 })();

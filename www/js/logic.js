@@ -46,6 +46,15 @@
       for (let j = 0; j < o.h; j++) a.push(I(o.x - 1, o.y + j), I(o.x + o.w, o.y + j));
       return a;
     };
+    // True when the open tiles round a footprint still meet each other right there, so nothing can have been cut off. False means "look properly".
+    const needs = q => q.hide || q.search || q.type === 'mycar' || q.drink, free = c => g[c] !== WALL && !map.block[c];
+    function joined(x, y, w, h) {
+      const ring = []; for (let i = -1; i <= w; i++) ring.push(I(x + i, y - 1)); for (let j = 0; j < h; j++) ring.push(I(x + w, y + j)); for (let i = w; i >= -1; i--) ring.push(I(x + i, y + h)); for (let j = h - 1; j >= 0; j--) ring.push(I(x - 1, y + j));
+      const n = ring.length; let runs = 0, any = false; const corner = new Set([0, w + 1, w + h + 2, 2 * w + h + 3]);
+      for (let i = 0; i < n; i++) if (free(ring[i]) && !free(ring[(i + n - 1) % n])) { let side = false; for (let k = i; k < i + n && free(ring[k % n]); k++) if (!corner.has(k % n)) side = true; if (side) runs++; }
+      for (let i = 0; i < n; i++) if (free(ring[i]) && !corner.has(i)) any = true;
+      return any && runs < 2;
+    }
     function place(type, x, y, room) {
       const p = PROPS[type];
       for (let j = 0; j < p.h; j++) for (let i = 0; i < p.w; i++) {
@@ -58,10 +67,11 @@
       if (p.solid && clear) { map.block[cells[0]] = 1; open--; if (p.opaque) map.opq[cells[0]] = 1; }
       else if (p.solid) {
         cells.forEach(c => { map.block[c] = 1; });
-        const f = flood(map, start.cx, start.cy); let n = 0;
+        if (joined(x, y, p.w, p.h)) { if (!map.props.every(q => q.x > x + p.w || q.y > y + p.h || q.x + q.w < x || q.y + q.h < y || !needs(q) || beside(q).some(free))) { cells.forEach(c => { map.block[c] = 0; }); return null; } }
+        else { const f = flood(map, start.cx, start.cy); let n = 0;
         for (let i = 0; i < f.length; i++) if (f[i] >= 0) n++;
         const usable = q => beside(q).some(c => f[c] >= 0);
-        if (n !== open - cells.length || !usable({ x, y, w: p.w, h: p.h }) || !map.props.every(q => !(q.hide || q.search || q.type === 'mycar' || q.drink) || usable(q))) { cells.forEach(c => { map.block[c] = 0; }); return null; }
+        if (n !== open - cells.length || !usable({ x, y, w: p.w, h: p.h }) || !map.props.every(q => !needs(q) || usable(q))) { cells.forEach(c => { map.block[c] = 0; }); return null; } }
         open -= cells.length;
         if (p.opaque) cells.forEach(c => { map.opq[c] = 1; });
       }
@@ -80,17 +90,18 @@
     return { place, scatter, isFloor, taken };
   }
 
-  /* Five places, one grid and one set of rules. V and Y are where the roads may run; split cuts wide blocks in two. */
+  /* Six places, one grid and one set of rules. V and Y are where the roads may run; split cuts wide blocks in two. */
   const MAPS = {
     town: { W: 74, H: 56, V: [[20, 22], [48, 50]], Y: [[25, 27]], green: 62, wrecks: 8, style: n => n % 4, bins: 0.7 },
     woods: { W: 80, H: 60, V: [[37, 39]], Y: [[27, 29]], split: 1, track: 1, pond: 1, max: 5, green: 190, wrecks: 3, style: n => 1 + n % 3, bins: 0.2, wild: 0.35 },
     city: { W: 92, H: 70, V: [[18, 18], [41, 41], [64, 64]], Y: [[18, 19], [42, 43]], green: 44, wrecks: 17, style: n => n % 3 ? 0 : 3, bins: 1 },
     farm: { W: 84, H: 58, V: [[40, 42]], Y: [[26, 28]], split: 1, track: 1, pond: 1, max: 4, green: 46, wrecks: 3, style: n => [3, 1, 3, 2][n % 4], bins: 0, wild: 0.6 },
     pass: { W: 72, H: 64, V: [[22, 24], [46, 48]], Y: [[29, 31]], green: 100, wrecks: 9, style: n => [2, 1, 0][n % 3], bins: 0.5, sky: 'snow' },
+    lake: { W: 86, H: 58, V: [[40, 42]], Y: [[27, 29]], split: 1, pond: 3, max: 5, green: 90, wrecks: 5, style: n => 1 + n % 3, bins: 0.3, wild: 0.2 },
   };
   const GRASS = 0, ROAD = 1, WALK = 2, DIRT = 3, INDOOR = 4;
-  function buildTown(seed, kind) {
-    const C = MAPS[kind] || MAPS.town;
+  function buildTown(seed, kind, size) {
+    const C = Object.assign({}, MAPS[kind] || MAPS.town, size);
     const R = rng(seed), ri = (a, b) => a + Math.floor(R() * (b - a + 1)), W = C.W, H = C.H, I = (x, y) => y * W + x;
     const g = new Uint8Array(W * H).fill(FLOOR), gt = new Uint8Array(W * H), win = new Uint8Array(W * H), tall = new Uint8Array(W * H), rooms = [], doors = [], houses = [];
     for (let x = 0; x < W; x++) for (const y of [0, 1, H - 2, H - 1]) g[I(x, y)] = WALL;
@@ -122,13 +133,13 @@
       for (let j = y + h; j < b.y + b.h + 2; j++) if (gt[I(front === cut ? cut + 1 : front, j)] === GRASS) gt[I(front === cut ? cut + 1 : front, j)] = DIRT;
       for (const [rx, rw] of [[x + 1, cut - x - 1], [cut + 1, x + w - 2 - cut]]) { const r = { x: rx, y: y + 1, w: rw, h: h - 2, id: rooms.length, house: ho.id, type: 'house' }; r.cx = r.x + (r.w >> 1); r.cy = r.y + (r.h >> 1); rooms.push(r); }
     }
-    const map = { kind: kind || 'town', roads: HY, W, H, g, gt, win, tall, rooms, doors, houses, blocks, camp, props: [], block: new Uint8Array(W * H), opq: new Uint8Array(W * H), doorAt: new Int16Array(W * H).fill(-1), seed, lamps: [], items: [] };
+    const map = { kind: kind || 'town', roads: HY.map(y => ({ y, x0: 4, x1: W - 5 })), ponds: [], W, H, g, gt, win, tall, rooms, doors, houses, blocks, camp, props: [], block: new Uint8Array(W * H), opq: new Uint8Array(W * H), doorAt: new Int16Array(W * H).fill(-1), seed, lamps: [], items: [] };
     doors.forEach((d, i) => { map.doorAt[I(d.x, d.y)] = i; });
     const start = { cx: V[0] + 2, cy: H - 5, x: V[0], y: H - 6, w: 5, h: 3, id: -2, type: 'start' }; map.start = start;
     const d0 = flood(map, start.cx, start.cy); if (rooms.some(r => d0[I(r.cx, r.cy)] < 0)) return null;
     const { place, scatter, isFloor, taken } = placer(map, start, ri); for (let j = -6; j < 3; j++) for (let i = -2; i < 3; i++) taken[I(start.cx + i, start.cy + j)] = 1; // a clear stretch of road to start on
     map.truck = place('mycar', V[V.length - 1] + 1, ri(6, 12), null); if (!map.truck) return null;
-    if (C.pond) { const b = wild[0] || yard; for (let k = 0; k < 40 && !map.pond; k++) map.pond = place('pond', ri(b.x, b.x + b.w - 7), ri(b.y + 1, b.y + b.h - 5), null); if (!map.pond) return null; }
+    for (let n = 0; n < (C.pond || 0); n++) { const b = wild[n] || yard; let o = null; for (let k = 0; k < 40 && !o; k++) o = place('pond', ri(b.x, b.x + b.w - 7), ri(b.y + 1, b.y + b.h - 5), null); if (o) map.ponds.push(o); } map.pond = map.ponds[0]; if (C.pond && !map.pond) return null;
     const KIT = [['homebed', 'wardrobe', 'table', 'homebed', 'shelf'], ['fridge', 'sink', 'table', 'sofa', 'cabinet', 'wardrobe']];
     for (const r of rooms) for (const t of KIT[r.id % 2]) scatter(t, r, 40);
     const fx = camp.x + (camp.w >> 1), fy = camp.y + (camp.h >> 1); for (let j = -4; j < 5; j++) for (let i = -5; i < 6; i++) if (Math.hypot(i * 0.8, j) < 4.2 + R()) gt[I(fx + i, fy + j)] = DIRT;
@@ -152,7 +163,52 @@
     for (let k = 0; k < 5; k++) drop(blocks[ri(0, blocks.length - 1)], 'bottle');
     return map;
   }
-  function generateTown(seed, kind) { for (let i = 0; ; i++) { const m = buildTown((seed + i * 7919) >>> 0, kind); if (m) return m; } }
+  function generateTown(seed, kind, size) { for (let i = 0; ; i++) { const m = buildTown((seed + i * 7919) >>> 0, kind, size); if (m) return m; } }
+
+  /* One land: all six places side by side, three above the main road and three below, with a road between each.
+     You start in `home`. Its truck is the one that runs; the four parts lie in four different places. */
+  const LAND = [['woods', 'city', 'pass'], ['town', 'farm', 'lake']], DEEP = [70, 58], GAP = 9;
+  function generateWorld(seed, home) { for (let i = 0; ; i++) { const w = joinWorld((seed + i * 104729) >>> 0, home); if (clearWay(w)) { w.seed = seed; return w; } } }
+  // The truck is three tiles long and needs some air around it: both ends of the main road must be open to it.
+  function roomy(w) { const b = new Uint8Array(w.block.length), t = w.truck, mine = (x, y) => x >= t.x && x < t.x + t.w && y >= t.y && y < t.y + t.h; for (let y = 1; y < w.H - 1; y++) for (let x = 1; x < w.W - 1; x++) for (let j = -1; j < 2; j++) for (let i = -1; i < 2; i++) { const c = (y + j) * w.W + x + i; if ((w.block[c] && !mine(x + i, y + j)) || w.g[c] === WALL) b[y * w.W + x] = 1; } return Object.assign({}, w, { block: b }); }
+  // Takes away the few wrecks that stand in its way. False if something else does.
+  function clearWay(w) {
+    const junk = w.props.filter(o => o.type === 'wreck'), fill = (o, v) => { for (let j = 0; j < o.h; j++) for (let i = 0; i < o.w; i++) w.block[(o.y + j) * w.W + o.x + i] = v; }, gone = new Set(); let m = roomy(w); const sx = w.truck.x + 1, sy = w.truck.y + 1, d = flood(m, sx, sy);
+    if (w.exits.every(e => d[e.y * w.W + e.x] >= 0)) return true;
+    for (const o of junk) fill(o, 0); m = roomy(w); for (const e of w.exits) { const p = findPath(m, sx, sy, e.x, e.y); if (!p) return false; for (const [x, y] of p) for (const o of junk) if (x >= o.x - 1 && x <= o.x + o.w && y >= o.y - 1 && y <= o.y + o.h) gone.add(o); }
+    for (const o of junk) if (!gone.has(o)) fill(o, 1); w.props = w.props.filter(o => !gone.has(o)); w.props.forEach((o, i) => { o.id = i; }); return true;
+  }
+  function joinWorld(seed, home) {
+    const R = rng(seed + 77), ri = (a, b) => a + Math.floor(R() * (b - a + 1)), rows = LAND.map((ks, r) => ks.map((k, i) => generateTown(seed + (r * 3 + i) * 1013, k, { H: DEEP[r] })));
+    const W = Math.max(...rows.map(q => q.reduce((n, m) => n + m.W + GAP, -GAP))), H = DEEP[0] + GAP + DEEP[1], N = W * H, I = (x, y) => y * W + x, HW = DEEP[0];
+    const w = { kind: home, world: 1, W, H, seed, g: new Uint8Array(N).fill(FLOOR), gt: new Uint8Array(N), win: new Uint8Array(N), tall: new Uint8Array(N), block: new Uint8Array(N), opq: new Uint8Array(N), doorAt: new Int16Array(N).fill(-1), rooms: [], doors: [], houses: [], blocks: [], props: [], lamps: [], items: [], ponds: [], fires: [], zones: [], roads: [{ y: HW + 2, x0: 4, x1: W - 5 }], exits: [{ x: 3, y: HW + 4 }, { x: W - 4, y: HW + 4 }] };
+    const names = ['battery', 'fuel', 'keys', 'wheel'], others = LAND.flat().filter(k => k !== home), part = { [home]: names.splice(ri(0, 3), 1)[0] }; for (const n of names) part[others.splice(ri(0, others.length - 1), 1)[0]] = n;
+    rows.forEach((row, r) => { let ox = 0; const oy = r ? HW + GAP : 0; for (const m of row) {
+      const clampTo = (v, n) => Math.max(2, Math.min(n - 3, v)), dn = w.doors.length, rn = w.rooms.length, hn = w.houses.length, pn = w.props.length, mv = o => { o.x += ox; o.y += oy; return o; };
+      for (let y = 0; y < m.H; y++) for (let x = 0; x < m.W; x++) { const a = y * m.W + x, b = I(x + ox, y + oy), edge = x < 2 || y < 2 || x > m.W - 3 || y > m.H - 3; w.gt[b] = edge ? m.gt[clampTo(y, m.H) * m.W + clampTo(x, m.W)] : m.gt[a]; if (edge) continue; for (const k of ['g', 'win', 'tall', 'block', 'opq']) w[k][b] = m[k][a]; if (m.doorAt[a] >= 0) w.doorAt[b] = m.doorAt[a] + dn; }
+      for (const d of m.doors) w.doors.push(mv(d)); for (const b of m.blocks) w.blocks.push(mv(b)); for (const l of m.lamps) w.lamps.push(mv(l));
+      for (const q of m.rooms) { mv(q); q.cx += ox; q.cy += oy; q.id += rn; q.house += hn; w.rooms.push(q); } for (const h of m.houses) { mv(h); mv(h.doorAt); h.id += hn; w.houses.push(h); }
+      for (const o of m.props) { mv(o); o.id += pn; if (o.room >= 0) o.room += rn; w.props.push(o); }
+      for (const o of m.items) if (o.type !== 'part' || o.part === part[m.kind]) { o.x += ox * T; o.y += oy * T; w.items.push(o); }
+      for (const q of m.roads) w.roads.push({ y: q.y + oy, x0: ox + 4, x1: ox + m.W - 5 }); w.ponds.push(...m.ponds); w.fires.push(m.fire); w.zones.push({ kind: m.kind, x: ox, y: oy, w: m.W, h: m.H });
+      if (m.kind === home) { w.truck = m.truck; w.fire = m.fire; w.start = Object.assign(mv(m.start), { cx: m.start.cx + ox, cy: m.start.cy + oy }); w.pond = m.pond; } else { m.truck.type = 'wreck'; m.truck.hide = 'car'; }
+      if (ox + m.W < W) for (let y = oy; y < oy + m.H; y++) for (let k = 0; k < GAP; k++) w.gt[I(ox + m.W + k, y)] = k > 1 && k < 7 ? ROAD : WALK;
+      ox += m.W + GAP; } });
+    for (let x = 0; x < W; x++) for (let k = 0; k < GAP; k++) w.gt[I(x, HW + k)] = k > 1 && k < 7 ? ROAD : WALK;
+    // Side roads run on over the pavement to meet the road they join.
+    const road = (x, y) => x >= 0 && x < W && (w.gt[I(x, y)] === ROAD || w.gt[I(x, y)] === DIRT);
+    for (let x = 0; x < W; x++) { if (road(x, HW - 1)) w.gt[I(x, HW)] = w.gt[I(x, HW + 1)] = w.gt[I(x, HW - 1)]; if (road(x, HW + GAP)) w.gt[I(x, HW + 7)] = w.gt[I(x, HW + 8)] = w.gt[I(x, HW + GAP)]; }
+    w.zones.forEach(z => { const a = z.x + z.w; if (a < W) for (let y = z.y; y < z.y + z.h; y++) { if (road(a - 1, y)) w.gt[I(a, y)] = w.gt[I(a + 1, y)] = w.gt[I(a - 1, y)]; if (road(a + GAP, y)) w.gt[I(a + 7, y)] = w.gt[I(a + 8, y)] = w.gt[I(a + GAP, y)]; } });
+    for (let x = 0; x < W; x++) for (const y of [0, 1, H - 2, H - 1]) w.g[I(x, y)] = WALL; for (let y = 0; y < H; y++) for (const x of [0, 1, W - 2, W - 1]) w.g[I(x, y)] = WALL;
+    const put = (type, x, y) => { const p = PROPS[type]; for (let j = 0; j < p.h; j++) for (let i = 0; i < p.w; i++) if (w.block[I(x + i, y + j)]) return null; for (let j = 0; j < p.h; j++) for (let i = 0; i < p.w; i++) w.block[I(x + i, y + j)] = 1; const o = { type, x, y, w: p.w, h: p.h, hide: p.hide || null, search: 0, drink: 0, room: -1, id: w.props.length }; w.props.push(o); return o; };
+    for (let x = 12; x < W - 10; x += 14) { const o = put('lamp', x, HW + (x % 4 ? 0 : 8)); if (o) w.lamps.push({ x: o.x, y: o.y, post: 1, ph: R() * 9 }); if (R() < 0.55) put('wreck', x + ri(2, 8), HW + (R() < 0.5 ? 2 : 5)); }
+    // Petrol and scrap by the wrecks, and one box of pills in every place.
+    const spot = (x, y) => x > 2 && y > 2 && x < W - 3 && y < H - 3 && w.g[I(x, y)] === FLOOR && !w.block[I(x, y)];
+    for (const o of w.props) if (o.type === 'wreck' && R() < 0.5) { const x = o.x + ri(0, 2), y = o.y + 2; if (spot(x, y)) w.items.push({ type: R() < 0.5 ? 'gas' : 'scrap', x: x * T + 12, y: y * T + 12 }); }
+    for (const z of w.zones) { const r = w.rooms.filter(q => q.x >= z.x && q.x < z.x + z.w && q.y >= z.y && q.y < z.y + z.h); for (let k = 0; k < 90; k++) { const q = r[ri(0, r.length - 1)], x = ri(q.x, q.x + q.w - 1), y = ri(q.y, q.y + q.h - 1); if (spot(x, y)) { w.items.push({ type: 'pills', x: x * T + 12, y: y * T + 12 }); break; } } }
+    return w;
+  }
+  const zoneAt = (m, x, y) => { if (!m.zones) return m.kind; const top = y < DEEP[0] + GAP / 2; for (const z of m.zones) if (top === (z.y === 0) && x < z.x + z.w + GAP / 2) return z.kind; return m.zones[m.zones.length - 1].kind; };
 
   const walk = (m, x, y) => x >= 0 && y >= 0 && x < m.W && y < m.H && m.g[y * m.W + x] !== WALL && !m.block[y * m.W + x];
   function flood(m, sx, sy) {
@@ -228,6 +284,6 @@
     return (1 - o.dist / range) * 3 + 0.5;
   }
 
-  const api = { T, WALL, FLOOR, DOOR, PROPS, MAPS, rng, generateTown, GROUND: { GRASS, ROAD, WALK, DIRT, INDOOR }, flood, findPath, walk, opaque, los, ray, noticeRate };
+  const api = { T, WALL, FLOOR, DOOR, PROPS, MAPS, rng, generateTown, generateWorld, roomy, zoneAt, GROUND: { GRASS, ROAD, WALK, DIRT, INDOOR }, flood, findPath, walk, opaque, los, ray, noticeRate };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Logic = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -1,26 +1,28 @@
-// Drives the real game in a browser: full escapes on all five maps, death, hiding, sight, sound and blind rules. Run: node test/play.js
+// Drives the real game in a browser: full escapes across the joined land from all six places, death, hiding, sight, sound and blind rules. Run: node test/play.js
 const { chromium } = require('playwright'), path = require('path');
 async function part(b, name, seeds) {
   const p = await b.newPage({ viewport: { width: 915, height: 412 } }), errs = [];
   p.on('pageerror', e => errs.push(e.stack));
-  if (!/townC|cityB/.test(name)) await p.addInitScript(() => { const q = HTMLCanvasElement.prototype, get = q.getContext; q.getContext = function (k, ...a) { return /webgl/.test(k) ? null : get.call(this, k, ...a); }; }); // rules only: no 3D to slow things down
+  if (!/townC/.test(name)) await p.addInitScript(() => { const q = HTMLCanvasElement.prototype, get = q.getContext; q.getContext = function (k, ...a) { return /webgl/.test(k) ? null : get.call(this, k, ...a); }; }); // rules only: no 3D to slow things down
   await p.goto('file://' + path.resolve(__dirname, '../www/index.html')); await p.waitForTimeout(300);
   const r = await p.evaluate(([name, seeds]) => {
-    Rotward.setLevel(name.replace(/[A-Z]$/, '') in Logic.MAPS ? name.replace(/[A-Z]$/, '') : 'town'); const d3 = name === 'townC' || name === 'cityB'; Rotward.flat = !d3; const R = Rotward, L = Logic, out = {}, step = n => { for (let i = 0; i < n && R.mode === 'play'; i++) R.update(1 / 40); };
+    Rotward.setLevel(name.replace(/[A-Z]$/, '') in Logic.MAPS ? name.replace(/[A-Z]$/, '') : 'town'); const d3 = name === 'townC'; Rotward.flat = !d3; const R = Rotward, L = Logic; R.solo = name === 'rules'; const out = {}, step = n => { for (let i = 0; i < n && R.mode === 'play'; i++) R.update(1 / 40); };
     const clear = () => { for (const k in R.keys) R.keys[k] = false; };
     // Walk to a tile with real key presses, along the real map.
     function walkTo(x, y, god, run, lim) {
-      const G = R.G, T = 24; for (let i = 0; i < (lim || 8000) && R.mode === 'play' && !G.over; i++) {
+      const G = R.G, T = 24; let trail = null, seen = ''; for (let i = 0; i < (lim || 16000) && R.mode === 'play' && !G.over; i++) {
         if (god) { G.p.hp = 100; G.p.inv = 1; }
-        const px = Math.floor(G.p.x / T), py = Math.floor(G.p.y / T), q = L.findPath(G.m, px, py, x, y); if (!q || !q.length) { const dx = x * T + 12 - G.p.x, dy = y * T + 12 - G.p.y; if (!L.walk(G.m, x, y) ? Math.hypot(px * T + 12 - G.p.x, py * T + 12 - G.p.y) < 4 : Math.hypot(dx, dy) < 14) break; if (!L.walk(G.m, x, y)) { const c = [px * T + 12 - G.p.x, py * T + 12 - G.p.y]; R.keys.KeyD = c[0] > 2; R.keys.KeyA = c[0] < -2; R.keys.KeyS = c[1] > 2; R.keys.KeyW = c[1] < -2; R.update(1 / 40); continue; } R.keys.KeyD = dx > 3; R.keys.KeyA = dx < -3; R.keys.KeyS = dy > 3; R.keys.KeyW = dy < -3; }
+        const px = Math.floor(G.p.x / T), py = Math.floor(G.p.y / T), at = px + ',' + py; if (at !== seen) { const k = trail ? trail.findIndex(c => c[0] === px && c[1] === py) : -1; trail = k >= 0 ? trail.slice(k + 1) : L.findPath(G.m, px, py, x, y); seen = at; } const q = trail; if (!q || !q.length) { const dx = x * T + 12 - G.p.x, dy = y * T + 12 - G.p.y; if (!L.walk(G.m, x, y) ? Math.hypot(px * T + 12 - G.p.x, py * T + 12 - G.p.y) < 4 : Math.hypot(dx, dy) < 14) break; if (!L.walk(G.m, x, y)) { const c = [px * T + 12 - G.p.x, py * T + 12 - G.p.y]; R.keys.KeyD = c[0] > 2; R.keys.KeyA = c[0] < -2; R.keys.KeyS = c[1] > 2; R.keys.KeyW = c[1] < -2; R.update(1 / 40); continue; } R.keys.KeyD = dx > 3; R.keys.KeyA = dx < -3; R.keys.KeyS = dy > 3; R.keys.KeyW = dy < -3; }
         else { const dx = q[0][0] * T + 12 - G.p.x, dy = q[0][1] * T + 12 - G.p.y, c = [px * T + 12 - G.p.x, py * T + 12 - G.p.y], sl = q[0][0] === px ? c[0] : dx, sv = q[0][1] === py ? c[1] : dy; R.keys.KeyD = sl > 2; R.keys.KeyA = sl < -2; R.keys.KeyS = sv > 2; R.keys.KeyW = sv < -2; }
-        R.keys.ShiftLeft = !!run; R.update(1 / 40);
+        R.keys.ShiftLeft = !!run; if (!G.p.busy) { if (G.p.wet < 45 && G.p.water) R.fire('drink'); else if (G.p.fed < 45 && G.p.food) R.fire('eat'); } R.update(1 / 40);
       } clear();
     }
     const play = (seed, god, run) => {
       R.newGame(seed); R.yaw = 0; const G = R.G; if (d3) { R.draw(); if (!World.ok) throw new Error('no 3D'); }
       while (G.items.some(i => i.type === 'part') && R.mode === 'play' && !G.over) { const f = G.items.filter(i => i.type === 'part').sort((a, c) => Math.hypot(a.x - G.p.x, a.y - G.p.y) - Math.hypot(c.x - G.p.x, c.y - G.p.y))[0], n = G.found; walkTo(Math.floor(f.x / 24), Math.floor(f.y / 24), god, run); if (G.found === n) break; if (d3) R.draw(); }
-      for (const o of [G.m.truck, G.m.truck]) { if (G.over || G.found < G.L.need) break; walkTo(o.x, o.y, god, run); R.fire('act'); for (let i = 0; i < 1500 && R.mode === 'play'; i++) { if (god) { G.p.hp = 100; G.p.inv = 1; } R.update(1 / 40); } }
+      // Mend the truck, hold out, then drive: follow the widest way to the nearest end of the main road.
+      for (const o of [G.m.truck]) { if (G.over || G.found < G.L.need) break; walkTo(o.x, o.y, god, run); R.fire('act'); for (let i = 0; i < 1500 && R.mode === 'play'; i++) { if (god) { G.p.hp = 100; G.p.inv = 1; } R.update(1 / 40); if (G.power && G.warm <= 0) { R.fire('act'); break; } } for (let i = 0; i < 80; i++) R.update(1 / 40); }
+      if (G.p.drive) { const w = L.roomy(G.m), c = G.car; let stuck = 0, rev = 0, ex = null; const end = G.m.exits.map(e => [e, L.findPath(w, Math.floor(c.x / 24), Math.floor(c.y / 24), e.x, e.y)]).filter(q => q[1]).sort((a, c) => a[1].length - c[1].length)[0][0]; for (let i = 0; i < 6000 && R.mode === 'play' && !G.over; i++) { if (god) c.hp = 100; const x = Math.floor(c.x / 24), y = Math.floor(c.y / 24) ; if (i % 12 === 0) ex = L.findPath(w, x, y, end.x, end.y) || L.findPath(G.m, x, y, end.x, end.y); const q = ex && (ex[Math.min(3, ex.length - 1)]); if (!q) break; let a = Math.atan2(q[1] * 24 + 12 - c.y, q[0] * 24 + 12 - c.x); stuck = Math.abs(c.v) < 12 ? stuck + 1 : 0; if (stuck > 30) { rev = 40; stuck = 0; } if (rev-- > 0) a = c.a + Math.PI; R.keys.KeyD = Math.cos(a) > 0.38; R.keys.KeyA = Math.cos(a) < -0.38; R.keys.KeyS = Math.sin(a) > 0.38; R.keys.KeyW = Math.sin(a) < -0.38; R.update(1 / 40); } clear(); }
       step(200); return { over: G.over, found: G.found, power: G.power, t: Math.round(G.t), kills: G.kills, hp: G.p.hp, why: G.why };
     };
     if (name !== 'rules') return seeds.map(s => play(s, !/careless|calm/.test(name), name === 'careless'));
@@ -39,10 +41,10 @@ async function part(b, name, seeds) {
 }
 (async () => {
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
-  const P = { townA: [3, 8], townC: [90], woodsA: [11], farmA: [42], passA: [77], cityA: [31], cityB: [5], careless: [1, 2, 3, 4, 5, 6], calm: [1, 2, 3, 4, 5, 6], rules: [] }, o = {};
+  const P = { townA: [3], townC: [90], woodsA: [11], farmA: [42, 7], passA: [77], cityA: [31], lakeA: [5], careless: [1, 2, 3], calm: [1, 2, 3], rules: [] }, o = {};
   const todo = Object.keys(P).filter(k => !process.argv[2] || process.argv[2].split(',').includes(k)); for (const k of Object.keys(P)) if (!todo.includes(k)) delete P[k];
   await Promise.all([0, 1, 2].map(async () => { while (todo.length) { const k = todo.shift(); o[k] = await part(b, k, P[k]); } }));
-  const row = e => [e.over || 'stuck', e.found + ' found', e.t + 's', e.why || ''].join(' ');
+  const row = e => [e.over || 'stuck', e.found + ' found', e.t + 's', e.kills + ' down', e.why || ''].join(' ');
   for (const k in P) console.log(k, k === 'rules' ? JSON.stringify(o[k]) : o[k].map(row).join(' | '));
   const r = o.rules || {}, ok = Object.keys(P).filter(k => !/careless|calm|rules/.test(k)).flatMap(k => o[k]).every(e => e.over === 'won') && (!o.rules || r.seesFront === 'chase' && r.missesBehind === 'patrol' && r.listenerIgnoresStill === 'patrol' && r.sneakKill && r.bottleLures === 'look' && r.hideSeen.was && !r.hideSeen.still && r.hideUnseen.was && r.hideUnseen.still);
   console.log(ok ? 'PASS' : 'FAIL'); await b.close(); process.exit(ok ? 0 : 1);

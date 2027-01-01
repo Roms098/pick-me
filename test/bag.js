@@ -4,7 +4,7 @@ const { chromium } = require('playwright'), path = require('path'), dir = proces
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), errs = [], o = {};
   for (const [n, w, h] of [['land', 915, 412], ['port', 393, 852]]) {
     const p = await b.newPage({ viewport: { width: w, height: h } }); p.on('pageerror', e => errs.push(e.stack)); await p.goto('file://' + path.resolve(__dirname, '../www/index.html')); await p.waitForFunction(() => window.Rotward && Rotward.G);
-    const fresh = () => p.evaluate(() => { const R = Rotward; R.sky = 'clear'; R.setLevel('town'); R.newGame(5); const G = R.G; G.zs.length = G.surv.length = G.camp.length = 0; G.items.length = 0; G.found = 4; G.p.inv = 9999; }), tap = s => p.click(s), G = f => p.evaluate(f);
+    const fresh = () => p.evaluate(() => { const R = Rotward; R.solo = true; R.sky = 'clear'; R.setLevel('town'); R.newGame(5); const G = R.G; G.zs.length = G.surv.length = G.camp.length = 0; G.items.length = 0; G.found = 4; G.p.inv = 9999; }), tap = s => p.click(s), G = f => p.evaluate(f);
     await fresh();
     // Walk over gear: the first of a kind goes on, the second goes in the bag.
     Object.assign(o, await G(() => { const R = Rotward, G = R.G, p = G.p, o = {}, lay = (type, part) => { G.items.push({ type, part, x: p.x, y: p.y }); R.update(1 / 40); }; lay('gear', 'leather'); lay('gear', 'helmet'); lay('gear', 'camo'); lay('gear', 'machete'); lay('gear', 'soft'); o.putsOn = p.wear.body === 'leather' && p.wear.head === 'helmet' && p.wear.hand === 'machete' && p.wear.feet === 'soft'; o.keepsSpare = p.gear.join() === 'camo,axe';
