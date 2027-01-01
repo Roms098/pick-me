@@ -36,8 +36,8 @@ node tools/props.js
 
 # PYDEX (dex/)
 
-A separate practice trading terminal for Solana memecoins: Pulse, Discover, Trade, Agent, Portfolio and Chat, on desktop and phone.
-Trades are play money unless you turn on real trading. Prices are either simulated or live, each with its own practice account.
+A separate practice trading terminal for Solana memecoins: Pulse, Discover, Trade, Agent and Portfolio, on desktop and phone.
+Trades are play money unless you turn on real trading. Every coin, price, chart, trade and holder figure comes from DexScreener, GeckoTerminal, Binance or Solana. Where they publish nothing, PYDEX says so.
 
 - **Live prices** read DexScreener, GeckoTerminal, Binance and a public Solana server. Dev, sniper, insider, bundler and burned-liquidity figures are mostly missing from free feeds, so they show "no data" and are never guessed. The agent buys only once holders, top 10, mint and freeze are known, and never on a price older than 20 seconds.
 - **Phantom:** `phantom.js` reads the public address and SOL balance, and hands a prepared swap to Phantom to sign. Keys never reach the page. A pasted public address is look-only.
@@ -53,7 +53,7 @@ Trades are play money unless you turn on real trading. Prices are either simulat
 - **Start with Termux:** `bash dex/autostart.sh` adds one line to `~/.bashrc`; `bash dex/autostart.sh off` removes it.
 - **Trading while the page is closed:** `server.js` keeps the practice agent running at live prices. An open page takes the account over and hands it back when closed or hidden, so only one side trades. The account is saved in `~/.pydex/live.json`. The server listens on this device only, holds no keys and cannot make real swaps.
 
-- Run: `node dex/server.js`, or any static server (then it trades only while the page is open). Opened as a plain file it starts in the simulated market.
+- Run: `node dex/server.js`, or any static server (then it trades only while the page is open). Opened as a plain file or inside a blocked preview it falls back to a made-up market, labelled SIMULATED, which also has the scripted Chat and copy trading. A served page never does.
 - `live.js` is the live price feed. `sim.js` is the market, agent and practice account (no page code). `globe.js` draws the canvases. `app.js` is the page.
 - Test: `node --test test/dex.test.js`
 - One-file build for sharing: `node tools/dex-bundle.js out.html`
