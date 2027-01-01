@@ -107,3 +107,32 @@ test('a lost answer is checked on the chain, never sent twice, and blocks the ne
 test('the agent can only suggest, within your limits', () => {
   const r = rig(); Real.suggest('buy', r.t, 'x'); assert.equal(Real.R.tip.amt, 0.2); assert.ok(!r.calls.length); Real.off(); assert.equal(Real.R.tip, null); Real.suggest('buy', r.t, 'x'); assert.equal(Real.R.tip, null);
 });
+
+test('order flow: sold and bought per price, only from real trades', () => {
+  const Flow = require('../dex/flow.js'), T = 1.8e12, tr = (s, buy, usd, mc) => ({ at: T + s * 1000, buy, usd, mc });
+  const F = Flow.build([tr(1, true, 100, 1000), tr(2, false, 20, 990), tr(5, true, 60, 1010), tr(130, false, 50, 1005)], 60, 3, 10), [a, b, c] = F.bars;
+  assert.equal(F.bars.length, 3); assert.equal(a.buy, 160); assert.equal(a.sell, 20); assert.equal(a.delta, 140); assert.equal(a.o, 1000); assert.equal(a.c, 1010);
+  assert.equal(b.n, 0); assert.deepEqual(b.levels, []); assert.equal(c.delta, -50);
+  assert.equal(a.levels.reduce((s, l) => s + l.buy + l.sell, 0), 180); assert.ok(a.levels.find(l => l.i === a.poc).buy === 100);
+  assert.deepEqual(Flow.build([], 60), { bars: [], step: 0 }); assert.equal(Flow.big([tr(1, true, 9, 9)]).min, null);
+  const big = Flow.big([...Array.from({ length: 20 }, (_, i) => tr(i, true, 10, 1000)), tr(30, false, 900, 1000)]); assert.ok(big.l.some(t => t.usd === 900)); assert.equal(Flow.sum([tr(1, true, 75, 1), tr(2, false, 25, 1)], T).share, .75);
+});
+
+test('trades are collected once and survive a short reply', () => {
+  const t = { pool: 'tapetest' }, x = (id, ago) => ({ id, at: Date.now() - ago, buy: true, usd: 1, mc: 1 });
+  Live.keepTape(t.pool, [x('a', 3000), x('b', 2000)]); Live.keepTape(t.pool, [x('b', 2000), x('c', 1000), x('old', 9e7)]); assert.deepEqual(Live.tape(t).map(v => v.id), ['c', 'b', 'a']);
+});
+
+test('RugCheck: pools are not holders, danger flags stop the agent', () => {
+  const j = { token: { supply: 1000, mintAuthority: null, freezeAuthority: null }, creator: 'CR', creatorBalance: 60, totalHolders: 12, score_normalised: 40, knownAccounts: { PO: { name: 'Pump Fun AMM', type: 'AMM' }, CR: { name: 'Creator', type: 'CREATOR' } }, topHolders: [{ address: 'x', owner: 'PO', pct: 50 }, { address: 'y', owner: 'CR', pct: 6 }, { address: 'z', owner: 'ZZ', pct: 5 }], markets: [{ pubkey: 'P1', lp: { lpLockedPct: 0 } }, { pubkey: 'P2', lp: { lpLockedPct: 100 } }], risks: [{ name: 'Large Amount of LP Unlocked', level: 'danger' }, { name: 'Copycat token', level: 'warn' }], creatorTokens: [1, 2, 3] };
+  const d = Live.parseReport(j, 'P1', false); assert.equal(d.top10, 11); assert.equal(d.dev, 6); assert.equal(d.lp, 0); assert.equal(d.mint, true); assert.equal(d.rc.made, 3); assert.deepEqual(d.rc.danger, ['Large Amount of LP Unlocked']); assert.equal(d.who[1].tag, 'Creator');
+  assert.deepEqual(Live.parseReport(j, 'P1', true).rc.danger, []); assert.equal(Live.parseReport(j, 'P2', false).lp, 100); assert.equal(Live.parseReport({}, 'P1'), null); assert.equal(Live.parseReport(null), null);
+  assert.ok(Live.parseReport({ ...j, token_extensions: { permanentDelegate: {} }, transferFee: { pct: 5 } }, 'P2', false).rc.danger.length >= 2);
+  assert.ok(Sim.isScam({ rc: d.rc, dev: 0, top10: 5, bundle: null })); assert.ok(!Sim.isScam({ rc: { danger: [], warn: [] }, dev: 1, top10: 5, bundle: null }));
+});
+
+test('PumpPortal: a new coin starts with its real price and the creator share', () => {
+  const m = 'BQXfB1HzyxAvsFUA5kur3yBJ8yM8RrKaVuVDFLQZwitn', d = { mint: m, txType: 'create', pool: 'pump', initialBuy: 107300000, solAmount: 3, bondingCurveKey: 'K', vTokensInBondingCurve: 1e9, vSolInBondingCurve: 32, marketCapSol: 32, name: 'N', symbol: 'S' }, n = Live.parseNew(d, 100, 5);
+  assert.equal(n.it.mc, 3200); assert.ok(Math.abs(n.dev - 10.73) < .01); assert.equal(n.it.v5, 300); assert.equal(n.it.stage, 'new');
+  for (const bad of [{}, null, { ...d, mint: '<b>' }, { ...d, pool: 'other' }, { ...d, vTokensInBondingCurve: 0 }, { ...d, txType: 'buy' }]) assert.equal(Live.parseNew(bad, 100), null);
+});

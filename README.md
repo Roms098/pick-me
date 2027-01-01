@@ -37,7 +37,7 @@ node tools/props.js
 # PYDEX (dex/)
 
 A separate practice trading terminal for Solana memecoins: Pulse, Discover, Trade, Agent and Portfolio, on desktop and phone.
-Trades are play money unless you turn on real trading. Every coin, price, chart, trade and holder figure comes from DexScreener, GeckoTerminal, Binance or Solana. Where they publish nothing, PYDEX says so.
+Trades are play money unless you turn on real trading. Every coin, price, chart, trade and holder figure comes from DexScreener, GeckoTerminal, RugCheck, PumpPortal, Binance or Solana. Where they publish nothing, PYDEX says so.
 
 - **Live prices** read DexScreener, GeckoTerminal, Binance and a public Solana server. Dev, sniper, insider, bundler and burned-liquidity figures are mostly missing from free feeds, so they show "no data" and are never guessed. The agent buys only once holders, top 10, mint and freeze are known, and never on a price older than 20 seconds.
 - **Phantom:** `phantom.js` reads the public address and SOL balance, and hands a prepared swap to Phantom to sign. Keys never reach the page. A pasted public address is look-only.
@@ -52,6 +52,7 @@ Trades are play money unless you turn on real trading. Every coin, price, chart,
   Then open `http://127.0.0.1:8791` in Chrome, or in Phantom's own browser to connect the wallet.
 - **Start with Termux:** `bash dex/autostart.sh` adds one line to `~/.bashrc`; `bash dex/autostart.sh off` removes it.
 - **Phantom's browser:** it does not load `127.0.0.1`, so *Open in Phantom app* asks Cloudflare for a temporary https address (`pkg install cloudflared`). Only the page files are served there; the account API refuses it. The address changes each time, and the browser data of the old one, such as the list of real coins bought and the 24-hour spending count, does not carry over.
+- **From the ptesting project:** order flow (`flow.js`: dollars sold and bought at each price, from finished trades), RugCheck safety reports (holders, creator, locked liquidity, danger flags that stop the agent) and PumpPortal's feed of new Pump.fun coins.
 - **Trading while the page is closed:** `server.js` keeps the practice agent running at live prices. An open page takes the account over and hands it back when closed or hidden, so only one side trades. The account is saved in `~/.pydex/live.json`. The server listens on this device only, holds no keys and cannot make real swaps.
 
 - Run: `node dex/server.js`, or any static server (then it trades only while the page is open). Opened as a plain file or inside a blocked preview it falls back to a made-up market, labelled SIMULATED, which also has the scripted Chat and copy trading. A served page never does.

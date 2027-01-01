@@ -78,7 +78,7 @@
     ['Overheated', (t, c) => t.c5 * 100 <= c.maxCh5, t => pct(t.c5 * 100)],
     ['Trend 1h', t => t.c60 > -0.5, t => pct(t.c60 * 100)],
     ['Volume / liquidity', t => t.v5 > t.liq * 0.15, t => (t.v5 / t.liq).toFixed(1) + 'x'],
-    ['LP burned', t => t.lp >= 90 || t.stage === 'new' || t.stage === 'final', t => t.lp + '%'],
+    ['LP locked', t => t.lp >= 90 || t.stage === 'new' || t.stage === 'final', t => t.lp + '%'],
     ['Mint authority', t => t.mint, t => t.mint ? 'revoked' : 'active'],
     ['Freeze authority', t => t.freeze, t => t.freeze ? 'revoked' : 'active'],
     ['Socials', (t, c) => !c.social || t.soc.length > 0, t => t.soc.length ? t.soc.join(' ') : 'none'],
@@ -134,6 +134,7 @@
   }
   function scamWhy(t) {
     const w = [];
+    if (t.rc) w.push(...t.rc.danger); // RugCheck's own danger flags
     if (t.dev > 7) w.push('Dev holds ' + t.dev.toFixed(1) + '%');
     if (t.top10 > 40) w.push('Top-10 own ' + t.top10.toFixed(0) + '%');
     if (t.bundle > 20) w.push('Bundled ' + t.bundle.toFixed(0) + '%');
@@ -430,8 +431,8 @@
   function info(ca, d) { const t = byCa.get(ca); if (t) Object.assign(t, d); }
   let pins = []; const pin = l => { pins = l; }; // coins you really own stay listed
   function pruneLive() {
-    const gone = new Set(), keep = { new: 50, final: 25, migrated: 50, old: 25 }, n = {};
-    for (const t of [...S.tokens].sort((a, b) => a.stage === 'new' ? b.born - a.born : b.v60 - a.v60)) { t.age = Math.max(0, (S.now - t.born) / 1000); n[t.stage] = (n[t.stage] || 0) + 1; if (!held(t.id) && !pins.includes(t.ca) && S.now - t.added > 15000 && (n[t.stage] > keep[t.stage] || S.now - t.seen > 90000 || (t.stage === 'new' && t.age > 1800 && t.v5 < 50))) gone.add(t); }
+    const gone = new Set(), keep = { new: 90, final: 25, migrated: 50, old: 25 }, n = {}, fresh45 = new Set(S.tokens.filter(t => t.stage === 'new').sort((a, b) => b.born - a.born).slice(0, 45)); // the newest coins, plus the busiest of the rest
+    for (const t of [...S.tokens].sort((a, b) => fresh45.has(b) - fresh45.has(a) || b.v60 - a.v60)) { t.age = Math.max(0, (S.now - t.born) / 1000); n[t.stage] = (n[t.stage] || 0) + 1; if (!held(t.id) && !pins.includes(t.ca) && S.now - t.added > 15000 && (n[t.stage] > keep[t.stage] || S.now - t.seen > 90000 || (t.stage === 'new' && t.age > 1800 && t.v5 < 50))) gone.add(t); }
     if (gone.size) { S.tokens = S.tokens.filter(t => !gone.has(t)); gone.forEach(t => { byId.delete(t.id); byCa.delete(t.ca); }); }
     S.births = S.births.filter(b => S.now - b[1] < 60000);
   }
