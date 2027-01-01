@@ -33,3 +33,13 @@ node tools/props.js
 ```
 
 **Credits:** the 3D view uses [three.js](https://threejs.org) (MIT, `www/js/three-LICENSE.txt`), bundled in `www/js/three.js`. Its models and textures are made in code in `www/js/world.js`. Sprites are drawn with [Codixel](https://github.com/mankidev/codixel) (MIT, `tools/vendor/`). Fonts are Jacquard 12 and Jersey 10 (SIL Open Font License, `www/fonts/OFL.txt`).
+
+# PYDEX (dex/)
+
+A separate practice trading terminal for simulated memecoins: Pulse, Discover, Trade, Agent, Portfolio and Chat, on desktop and phone.
+Play money only. There is no wallet, no key entry and no network access, and results say nothing about real trading.
+
+- Run: open `dex/index.html`, or serve the folder with any static server.
+- `sim.js` is the market, agent and practice account (no page code). `globe.js` draws the canvases. `app.js` is the page.
+- Test: `node --test test/dex.test.js`
+- One-file build for sharing: `node tools/dex-bundle.js out.html`
