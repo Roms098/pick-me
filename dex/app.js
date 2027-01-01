@@ -38,7 +38,7 @@
   let S, page = 'pulse', modal = null, lastModal = null, quiet = false, q = '', hi = 0, back = null;
   const mq = matchMedia('(max-width: 820px)'), calm = matchMedia('(prefers-reduced-motion: reduce)');
   const store = { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* private mode or full: the session still works */ } }, del: k => { try { localStorage.removeItem(k); } catch { /* same */ } } };
-  const keep = () => { store.set('pydex.ui', JSON.stringify({ ...U, watch: '' })); store.set(key(), Sim.save()); };
+  const keep = () => { store.set('pydex.ui', JSON.stringify({ ...U, watch: '' })); if (!(LIVE() && link.on && !link.mine)) store.set(key(), Sim.save()); };
 
   /* ---------- patching the page ---------- */
   function morph(a, b) {
@@ -69,7 +69,7 @@
   const chatN = () => U.cun ? `<span class="count" aria-label="${U.cun} unread">${U.cun > 9 ? '9+' : U.cun}</span>` : '';
   function header() {
     const ch = (S.sol / S.sol0 - 1) * 100;
-    return `<header class="head"><button class="logo" ${act('go', { v: 'pulse' })} aria-label="PYDEX home">${MARK}<div><b>PYDEX</b><i class="nod">TERMINAL</i><span class="paper onlym ${Q.on ? 'live-on' : ''}">${Q.on ? 'REAL ON' : 'PAPER'}</span></div></button><span class="paper nod ${Q.on ? 'live-on' : ''}" title="${Q.on ? 'Real trading is on. Each trade needs your approval in Phantom.' : 'Play money only'}">${Q.on ? 'REAL ON' : 'PAPER'}</span>${LIVE() ? `<span class="tag ${feedOk() ? 'g' : 'y'} nod"><span class="dot ${feedOk() ? '' : 'amber'}"></span>Live prices</span>` : ''}
+    return `<header class="head"><button class="logo" ${act('go', { v: 'pulse' })} aria-label="PYDEX home">${MARK}<div><b>PYDEX</b><i class="nod">TERMINAL</i><span class="paper onlym ${Q.on ? 'live-on' : LIVE() ? '' : 'sim'}">${Q.on ? 'REAL ON' : LIVE() ? 'LIVE PRICES' : 'SIMULATED'}</span></div></button><span class="paper nod ${Q.on ? 'live-on' : ''}" title="${Q.on ? 'Real trading is on. Each trade needs your approval in Phantom.' : 'Play money only'}">${Q.on ? 'REAL ON' : 'PAPER'}</span>${LIVE() ? `<span class="tag ${feedOk() ? 'g' : 'y'} nod"><span class="dot ${feedOk() ? '' : 'amber'}"></span>Live prices</span>` : ''}
     <nav class="nav nod" aria-label="Main">${PAGES.map(([v, l]) => `<button ${act('go', { v })} class="${page === v ? 'on' : ''}" ${page === v ? 'aria-current="page"' : ''}>${l}${v === 'agent' ? `<span class="dot ${modeDot()}"></span>` : v === 'chat' ? chatN() : ''}</button>`).join('')}</nav><span class="grow"></span>
     <button class="pill find nod" ${act('search')} aria-label="Search token or CA">${ic('search')}<span>Search token or CA</span><kbd>/</kbd></button><button class="ibtn onlym" ${act('search')} aria-label="Search">${ic('search')}</button>
     <button class="pill chain nod" ${act('pop', { v: 'chain' })}>${SOLG}<span>Solana</span>${ic('down')}</button><span class="solp nod mono sm"><span class="mut">SOL</span> $${S.sol.toFixed(2)} <span class="${cl(ch)}">${pct(ch)}</span></span><span class="pill solp onlym mono">${SOLG}$${S.sol.toFixed(2)}</span>
@@ -146,7 +146,7 @@
     <div class="row">${seg(['Market', 'Limit', ...(buy ? [['Adv', 'Adv.']] : [])], U.type, 'otype')}<span class="end mono soft sm">${ic('wallet')} ${buy ? sol(S.w.cash, 2) + ' SOL' : sol(v) + ' SOL held'}</span></div>
     ${U.type === 'Limit' ? `<label><span>${buy ? 'Buy' : 'Sell'} when market cap reaches, now ${usd(t.mc)}</span>${inp('lim', U.lim, { cls: 'big', pre: '$', ph: String(Math.round(t.mc * (buy ? .9 : 1.25))), label: 'Target market cap' })}</label>` : ''}
     ${buy ? `<label><span>Amount</span>${inp('amt', U.amt, { cls: 'big', unit: 'SOL', ph: '0.0', label: 'Amount in SOL' })}</label><div class="four">${[.1, .5, 1, 2].map(x => `<button ${act('amt', { v: x })}>${x}</button>`).join('')}</div>` : `<label><span>Sell how much</span>${inp('pc', U.pc, { cls: 'big', unit: '%', label: 'Percent to sell' })}</label><div class="four">${[25, 50, 75, 100].map(x => `<button ${act('pc', { v: x })}>${x}%</button>`).join('')}</div>`}
-    ${U.type === 'Adv' && buy ? `<div class="g2"><label><span>Take profit</span>${inp('tp', U.tp, { unit: '%', ph: 'off', label: 'Take profit percent' })}</label><label><span>Stop loss</span>${inp('sl', U.sl, { unit: '%', ph: 'off', label: 'Stop loss percent' })}</label></div><p class="note">Sells your whole manual position when either level is hit. Checked twice a second while the page is open.</p>` : ''}
+    ${U.type === 'Adv' && buy ? `<div class="g2"><label><span>Take profit</span>${inp('tp', U.tp, { unit: '%', ph: 'off', label: 'Take profit percent' })}</label><label><span>Stop loss</span>${inp('sl', U.sl, { unit: '%', ph: 'off', label: 'Stop loss percent' })}</label></div><p class="note">Sells your whole manual position when either level is hit. Checked twice a second ${link.on && LIVE() ? 'here, and in Termux when this page is closed' : 'while the page is open'}.</p>` : ''}
     <div class="row">${presets()}<span class="mono mut sm grow cut">${P.slip}% · ${P.gas} · MEV ${P.mev ? 'on' : 'off'}</span><button class="ibtn" ${act('modal', { v: 'preset' })} aria-label="Edit presets">${ic('gear')}</button></div>
     <button class="btn w ${buy ? 'pri' : 'sell'}" ${act('order')} ${bad ? 'disabled' : ''}>${bad && a ? bad : bad && !buy ? bad : U.type === 'Limit' ? `Place limit ${U.side.toLowerCase()}` : `${U.side} $${esc(t.sym)}`}</button>
     <div><button class="row soft sm" style="width:100%;min-height:32px" ${act('rev')} aria-expanded="${U.rev}">Review order details <span class="end">${ic(U.rev ? 'up' : 'down')}</span></button>${U.rev ? orderInfo(t).map(([k, v]) => `<div class="kv"><span>${k}</span><b>${v}</b></div>`).join('') : ''}</div></section>`;
@@ -237,7 +237,7 @@
     const E = S.eng, n = E.tokens * Sim.CHECKS.length, now = rates[rates.length - 1] || 0, head = E.ms > 0 ? n / E.ms * 1000 : 0, mx = Math.max(...rates, 1), mn = Math.min(...rates, mx) * .6;
     return `<section class="card engine cb"><div class="row wrap"><b class="teal">${ic('pulse')} Engine</b><span class="tag">${U.set.speed} Hz${U.set.speed === 2 ? ' turbo' : ''}</span><span class="tag">${E.tokens} tokens × ${Sim.CHECKS.length} checks</span><button class="tag bl end" ${act('modal', { v: 'conn' })}>${ic('bolt')}${per()} µs</button><span class="mut sm">up ${age((S.now - S.born) / 1000)}</span></div>
     <div class="row" style="gap:20px;margin:10px 0"><div><div class="n up">${big(now)}</div><span class="mut sm">checks / second</span></div><div><div class="m blue" style="font-size:20px;font-weight:650">${big(head)}</div><span class="mut sm">possible / s on this device</span></div><svg class="grow" style="height:46px" viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true"><path d="M0 40${rates.map((r, i) => `L${(i / Math.max(1, rates.length - 1) * 100).toFixed(1)} ${(36 - (r - mn) / (mx - mn || 1) * 28).toFixed(1)}`).join('')}L100 40z" fill="#27e8cf22"/><path d="M${rates.map((r, i) => `${(i / Math.max(1, rates.length - 1) * 100).toFixed(1)} ${(36 - (r - mn) / (mx - mn || 1) * 28).toFixed(1)}`).join('L') || '0 0'}" fill="none" stroke="var(--teal)" stroke-width="1.500" vector-effect="non-scaling-stroke"/></svg></div>
-    <div class="six">${[['Full market pass', E.ms.toFixed(2) + ' ms'], ['Per token', per() + ' µs'], ['Passing rules now', E.pass], ['Scam-flagged now', `<span class="down">${E.scam}</span>`], ['Checks total', big(E.total)], ['Peak', big(peak) + '/s']].map(([k, v]) => `<div class="tile"><span title="${k}">${k}</span><b>${v}</b></div>`).join('')}</div><p class="note" style="margin-top:9px">Measured live with <b class="teal">performance.now()</b>. The engine runs in your browser on ${LIVE() ? 'live' : 'simulated'} tokens.</p></section>`;
+    <div class="six">${[['Full market pass', E.ms.toFixed(2) + ' ms'], ['Per token', per() + ' µs'], ['Passing rules now', E.pass], ['Scam-flagged now', `<span class="down">${E.scam}</span>`], ['Checks total', big(E.total)], ['Peak', big(peak) + '/s']].map(([k, v]) => `<div class="tile"><span title="${k}">${k}</span><b>${v}</b></div>`).join('')}</div><p class="note" style="margin-top:9px">Measured live with <b class="teal">performance.now()</b>. The engine runs ${link.on && LIVE() ? 'in this page, and in Termux when it is closed,' : 'in your browser'} on ${LIVE() ? 'live' : 'simulated'} tokens.</p></section>`;
   }
   function status() {
     const c = S.w.cfg, n = Sim.auto(S.w), cd = Math.ceil(c.cooldown - (S.now - S.w.last) / 1000);
@@ -276,7 +276,7 @@
     const ctl = `<button class="btn ${run ? '' : 'pri'}" ${act('run')}>${ic(run ? 'pause' : 'play')}${run ? 'Pause' : 'Start'}</button><button class="btn red" ${act(S.mode === 'stop' ? 'nop' : 'modal', { v: 'stop' })} ${S.mode === 'stop' && !hurt ? 'disabled' : ''} aria-label="Stop the agent and sell">${ic('stop')}</button>`;
     return `<div class="card abar ${U.at === 'Live' ? '' : 'nod'}"><span class="bot">${ic('bot')}</span><div><h1 style="font-size:16px">Agent</h1><span class="mut sm">${label()} · Solana</span></div><span class="tag run ${modeDot()} onlym end">${{ run: 'Running', pause: 'Paused', stop: 'Stopped' }[S.mode]}</span><div class="tile"><span>PnL</span><b class="${cl(A.pnl)}">${sg(A.pnl)} <small class="mut">SOL</small></b></div><div class="tile"><span>Win rate</span><b>${A.n ? Math.round(A.w / A.n * 100) : 0}% <small class="mut">${A.w}/${A.n}</small></b></div><div class="tile"><span>Open</span><b>${op}/${c.slots}${S.w.pos.length > op ? ` <small class="mut">+${S.w.pos.length - op} other</small>` : ''}</b></div><div class="tile"><span>Day loss</span><b>${S.dayLoss.toFixed(1)}% <small class="mut">of ${c.dayLoss}%</small></b><div class="bar" style="margin-top:4px"><i style="width:${Math.min(100, S.dayLoss / c.dayLoss * 100)}%;background:var(--red)"></i></div></div><span class="row nod"><span class="pill run ${modeDot()}"><span class="dot ${modeDot()}"></span>${{ run: 'Running', pause: 'Paused', stop: 'Stopped' }[S.mode]}</span>${ctl}</span></div>
     <div class="tabs atabs">${['Live', 'Report', 'Strategy', 'Log'].map(x => `<button ${act('at', { v: x })} class="${on(x)}">${x}</button>`).join('')}</div>
-    <div class="agrid"><div class="${on('Strategy')}">${copyCard()}${strategy()}</div><div class="mid ${on('Live')}">${engine()}${visionCard()}<section class="card"><div class="ch">${ic('wallet')}<h2>Positions</h2><span class="mono mut sm end">${sol(Sim.spent(S.w))} / ${c.budget} SOL</span></div>${S.w.pos.filter(p => p.src !== 'manual').map(posRow).join('') || empty('No open positions', run ? 'The agent buys when a token passes every rule.' : 'Start the agent to look for entries.')}</section>${candidates()}<div class="nod">${logCard()}</div></div><div class="right ${on('Report')}">${report()}</div><div class="onlym ${on('Log')}">${logCard()}</div></div>
+    ${linkTag() ? `<div class="row" style="margin:0 0 10px">${linkTag()}</div>` : ''}<div class="agrid"><div class="${on('Strategy')}">${copyCard()}${strategy()}</div><div class="mid ${on('Live')}">${engine()}${visionCard()}<section class="card"><div class="ch">${ic('wallet')}<h2>Positions</h2><span class="mono mut sm end">${sol(Sim.spent(S.w))} / ${c.budget} SOL</span></div>${S.w.pos.filter(p => p.src !== 'manual').map(posRow).join('') || empty('No open positions', run ? 'The agent buys when a token passes every rule.' : 'Start the agent to look for entries.')}</section>${candidates()}<div class="nod">${logCard()}</div></div><div class="right ${on('Report')}">${report()}</div><div class="onlym ${on('Log')}">${logCard()}</div></div>
     <div class="startbar"><span class="grow cut mut">${label()} · ${c.size} SOL</span>${ctl}</div>`;
   }
 
@@ -296,9 +296,25 @@
   }
   function open(live) { // each market keeps its own practice account
     U.live = live; Live.stop(); quiet = true;
-    try { const j = store.get(key()); if (!j) throw 0; Sim.load(j); } catch { Sim.create(live ? { live: true, cash: 1 } : { cash: 1, copies: true }); }
+    try { const j = live && link.state || store.get(key()); link.state = null; if (!j) throw 0; Sim.load(j); } catch { Sim.create(live ? { live: true, cash: 1 } : { cash: 1, copies: true }); }
     quiet = false; S = Sim.S; clean(); if (live) Live.start(Sim);
   }
+  /* ---------- Termux: dex/server.js keeps this account trading while no page is open ---------- */
+  const link = { on: false, mine: false, lease: 0, state: null, since: 0, lost: false, other: false, busy: false }; let linkAt = 0;
+  async function call(what, body, small) { const ab = new AbortController(), to = setTimeout(() => ab.abort(), 4000); try { const r = await fetch('api/' + what, { method: 'POST', headers: { 'x-pydex': '1', 'content-type': 'application/json' }, body: JSON.stringify(body), signal: ab.signal, keepalive: !!small }); if (!r.ok) throw Error(r.status); return await r.json(); } finally { clearTimeout(to); } }
+  async function take(push) { // false when no server is there
+    link.busy = true; try { const mine = push ? Sim.save() : store.get('pydex.live'), r = await call('take', { push, state: mine }); Object.assign(link, { on: true, mine: true, other: false, lost: false, lease: r.lease, since: r.since, state: push ? null : r.state }); linkAt = performance.now(); return true; } catch { if (link.on) link.lost = true; return false; } finally { link.busy = false; }
+  }
+  async function resume() { if (!link.on || link.mine || link.busy || !LIVE() || document.hidden) return; if (!await take()) return; if (!LIVE() || document.hidden) return give(); open(true); away(); render(); }
+  function away() { const l = link.since ? S.hist.filter(h => h.at >= link.since) : []; if (l.length) { const g = l.reduce((a, h) => a + (h.pnl || 0), 0); note('Termux kept trading', `${l.length} trade${l.length > 1 ? 's' : ''} while the page was closed, ${sg(g)} SOL`, g < 0); } link.since = 0; }
+  function give(quick) { if (!link.on || !link.mine || Real.busy) return; link.mine = false; const body = { lease: link.lease }; if (S.live) { Live.stop(); if (!quick) body.state = Sim.save(); } call('give', body, quick).catch(() => {}); }
+  async function pulse2() { // every 3 s: tell Termux this page is still trading
+    if (!link.on || !link.mine || link.busy || !LIVE()) return; const lost = link.lost, full = lost || performance.now() - linkAt > 5500; if (full) linkAt = performance.now();
+    try { const r = await call('beat', { lease: link.lease, ...(full ? { state: Sim.save() } : {}) }); if (!link.mine) return; if (!r.gone) { link.lost = false; return; } if (lost) { await take(true); return; } link.mine = false; Live.stop(); link.other = r.by === 'page'; if (!link.other) resume(); else render(); }
+    catch { if (link.mine && !link.lost) { link.lost = true; note('Termux stopped answering', 'This page keeps trading, but only while it is open', true); } }
+  }
+  let soonT = 0; const soon = () => { if (link.mine && LIVE()) { clearTimeout(soonT); soonT = setTimeout(() => { linkAt = -1e9; pulse2(); }, 250); } }; // after a trade or a tap, so closing the page right away loses nothing
+  const linkTag = () => !LIVE() ? '' : link.on && !link.lost ? '<span class="tag g">Termux keeps trading when you close this</span>' : `<span class="tag y">${link.lost ? 'Termux is not answering' : 'Trades only while this page is open'}</span>`;
   const key = () => U.live ? 'pydex.live' : 'pydex.sim';
   function clean() { rates.length = 0; peak = 0; prevT = 0; over = null; shade.clear(); Draw.reset(); for (const k in held) delete held[k]; }
 
@@ -328,7 +344,7 @@
   function say(who, txt, me) { U.chat.push({ at: Date.now(), who, txt, me }); if (U.chat.length > 120) U.chat.shift(); if (page !== 'chat' && !me) U.cun++; }
   let nextSay = 0;
   function gossip() {
-    if (LIVE()) { if (Date.now() >= nextSay) { nextSay = Date.now() + 40000 + Math.random() * 60000; say(FOLK[Math.floor(Math.random() * FOLK.length)][0], ['gm', 'reminder: this is practice money, slow down', 'check who holds it before you buy', 'a stop loss only works while the page is open', `SOL at ${S.sol.toFixed(2)}`, 'no data is not the same as safe'][Math.floor(Math.random() * 6)]); } return; } // scripted characters never talk up a real coin
+    if (LIVE()) { if (Date.now() >= nextSay) { nextSay = Date.now() + 40000 + Math.random() * 60000; say(FOLK[Math.floor(Math.random() * FOLK.length)][0], ['gm', 'reminder: this is practice money, slow down', 'check who holds it before you buy', link.on ? 'a stop loss only works while Termux is running' : 'a stop loss only works while the page is open', `SOL at ${S.sol.toFixed(2)}`, 'no data is not the same as safe'][Math.floor(Math.random() * 6)]); } return; } // scripted characters never talk up a real coin
     if (Date.now() < nextSay) return; nextSay = Date.now() + 9000 + Math.random() * 18000; const P = a => a[Math.floor(Math.random() * a.length)], who = P(FOLK)[0], live = S.tokens.filter(t => !t.rugged && t.stage !== 'old');
     const f = P(live.filter(t => t.stage === 'final')), r = S.sh.list[0], up = [...live].sort((a, b) => b.c5 - a.c5)[0], g = S.hist.find(h => h.type === 'Sell'), m = P(live.filter(t => t.stage === 'migrated')), w = P(S.traders);
     say(who, P([f && `$${f.sym} is ${Sim.bond(f)}% through the curve, ${big(f.holders)} holders`, r && `shield flagged $${r.sym} and it went down ${r.drop}%. ${r.why[0].toLowerCase()}, that was the tell`, up && `$${up.sym} ${pct(up.c5 * 100)} in 5 minutes. not chasing that`, g && `anyone else get out of $${g.sym}? mine closed ${pct(ret({ ...g, pnl: g.pnl || 0 }))}`, m && `$${m.sym} liquidity only ${usd(m.liq)}, size down`, w.hold && `${w.name} is in $${w.hold.sym} right now`, 'gm', 'day loss limit saved me again', 'what stop are people using on new pairs? 25% gets hit a lot', `SOL at ${S.sol.toFixed(2)}`, 'reminder: this is practice money, slow down'].filter(Boolean)));
@@ -381,7 +397,7 @@
   const VIEW = { pulse, discover, trade, agent, portfolio, chat }; let hover = null, eh = null, lastPage = '';
   function render() {
     const m = $('#msgs'), stick = !m || m.scrollHeight - m.scrollTop - m.clientHeight < 60;
-    paint($('#app'), header() + `<main class="${page}" data-k="${page}${page === 'trade' && S.tokens.length ? cur().id : ''}">${LIVE() && !S.tokens.some(t => t.seen) && page !== 'portfolio' ? waiting() : VIEW[page]()}</main>` + bottom()); layer();
+    paint($('#app'), header() + `<main class="${page}" data-k="${page}${link.other ? 'x' : ''}${page === 'trade' && S.tokens.length ? cur().id : ''}">${link.other && LIVE() ? `<section class="card" style="max-width:520px;margin:10vh auto 0"><div class="empty"><b style="font-size:16px">PYDEX is open in another window</b>That one is trading now. Only one can trade at a time.<div style="margin-top:16px"><button class="btn pri" ${act('here')}>Use this one</button></div></div></section>` : LIVE() && !S.tokens.some(t => t.seen) && page !== 'portfolio' ? waiting() : VIEW[page]()}</main>` + bottom()); layer();
     if (page === 'chat' && (stick || lastPage !== 'chat')) { const n = $('#msgs'); n.scrollTop = n.scrollHeight; } lastPage = page;
     if (page === 'trade') drawChart(); if (page === 'portfolio') drawEq();
   }
@@ -399,7 +415,7 @@
   function note(b, t, bad, soft) { U.notes.unshift({ at: Date.now(), b, t, bad: !!bad }); U.notes.length = Math.min(U.notes.length, 40); U.unread++; if (!(soft && mq.matches)) toast(b, t, bad); }
   let audio; function beep(f) { if (!U.set.sound || quiet) return; try { audio = audio || new AudioContext(); const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime; o.frequency.value = f; g.gain.setValueAtTime(.05, t); g.gain.exponentialRampToValueAtTime(.0001, t + .18); o.connect(g).connect(audio.destination); o.start(t); o.stop(t + .2); } catch { /* no audio device */ } }
   Sim.on((type, d) => {
-    if (quiet) return;
+    if (type === 'trade') soon(); if (quiet) return;
     if (type === 'trade') { const h = d.h, buy = h.type === 'Buy'; if (buy && h.src === 'agent' && LIVE()) { const t = tok(h.tid); if (t) Real.suggest('buy', t, h.why.split('.')[0]); } Draw.beat(); beep(buy ? 660 : h.pnl >= 0 ? 880 : 300); if (h.src === 'manual') { if (/Limit|hit/.test(h.why)) note(`${h.why}: $${h.sym}`, buy ? `${sol(h.sol)} SOL spent` : `${sg(h.pnl)} SOL`, !buy && h.pnl < 0); return; } note(buy ? `${h.src === 'copy' ? 'Copied: bought' : 'Agent bought'} $${h.sym}` : `${h.src === 'copy' ? 'Copy' : 'Agent'} sold $${h.sym}`, buy ? (h.src === 'copy' ? h.why : h.why.split('.')[0]) : `${h.why}, ${sg(h.pnl)} SOL`, !buy && h.pnl < 0); }
     if (type === 'shield') note(`Shield: skipped $${d.sym}`, `It later dumped ${d.drop}%`, false, true);
     if (type === 'note') note(d.b, d.t, d.bad);
@@ -412,7 +428,7 @@
   const done = (r, b, t) => { if (r.err) toast(r.err, '', true); else { U.manual++; toast(b, t); } };
   const setP = (k, n) => { S.preset = k; S.w.cfg = { ...n, st: { ...n.st } }; };
   const ACT = {
-    go: d => go(d.v), nop() {}, market: d => { const l = d.v === 'true'; if (l === LIVE()) return; keep(); modal = null; Real.off(); realTab = false; open(l); U.cand = null; toast(l ? 'Live prices on' : 'Simulated market on', l ? 'Real coins, still play money' : 'Made-up coins, play money'); },
+    go: d => go(d.v), nop() {}, here() { link.other = false; resume(); }, market: d => { const l = d.v === 'true'; if (l === LIVE() || link.busy) return; keep(); modal = null; Real.off(); realTab = false; if (!l) give(); open(l); if (l && link.on) { link.mine = false; link.other = false; Live.stop(); resume(); } U.cand = null; toast(l ? 'Live prices on' : 'Simulated market on', l ? 'Real coins, still play money' : 'Made-up coins, play money'); },
     money: d => { realTab = d.v === 'true'; }, ramt: d => { U.ramt = d.v; }, realAsk() { agree = false; modal = { v: 'realAsk' }; }, realOff() { Real.off(); toast('Real trading is off'); }, realSug() { Real.set('sug', !Q.sug); },
     realOn() { if (!agree || !LIVE() || !W.address || W.watch) return; if (!Phantom.signs) return toast('This Phantom cannot sign here', "Open PYDEX in Phantom's own browser and update Phantom", true); Q.on = true; realFor = W.address; agree = false; modal = null; realTab = true; Real.sync(); Phantom.balance(); toast('Real trading is on', 'Each trade still needs your approval in Phantom'); },
     realGo() { const t = cur(), buy = U.side === 'Buy'; modal = { v: 'real' }; Real.prepare(buy ? 'buy' : 'sell', t, buy ? +U.ramt : +U.pc); }, realSell: d => { const t = Sim.find(d.v); if (!t) return toast('No fresh price for this coin', 'Try again in a few seconds', true); modal = { v: 'real' }; Real.prepare('sell', t, 100); },
@@ -446,7 +462,7 @@
     if (e.target.matches?.('[data-veil]')) { modal = null; render(); return; }
     if (e.target.id === 'globe') { Draw.tap(e.target, e); return; }
     const a = e.target.closest('[data-act]'); if (!a || a.disabled) return; const d = press && press.a === a ? press.d : { ...a.dataset }; press = null; // act on what was showing when the finger went down
-    ACT[d.act](d); render();
+    ACT[d.act](d); render(); soon();
   });
   let seek = 0; const num = v => { const n = parseFloat(String(v).replace(',', '.')); return Number.isFinite(n) ? n : null; };
   function input(e) {
@@ -456,7 +472,7 @@
     else if (a === 'copy') { if (n > 0) S.copies[b].amt = Math.min(1000, n); } else if (a === 'pre') { if (n >= 0) U.presets[U.p][b] = Math.min(b === 'slip' ? 100 : 1, n); } else if (a === 'pc') { if (n > 0) U.pc = Math.min(100, n); }
     else if (a === 'cfg') { if (n === null) return; const L = LIM[b] || [0, 1e12], x = Math.max(L[0], Math.min(L[1], L[2] ? Math.round(n) : n)); if (S.w.cfg[b] !== x) { S.w.cfg[b] = x; U.tuned = true; S.preset = 'Custom'; } }
     else U[a] = n === null ? '' : v.replace(',', '.').replace(/[^\d.]/g, '');
-    if (end) setTimeout(render, 0); else render();
+    if (end) { setTimeout(render, 0); soon(); } else render();
   }
   addEventListener('input', input); addEventListener('change', input);
   addEventListener('focusout', () => setTimeout(() => S && render(), 0));
@@ -478,8 +494,11 @@
 
   /* ---------- time ---------- */
   let last = performance.now(), saved = 0, prevT = 0, prevAt = 0;
+  const IDLE = 10;
   function tick() {
-    setTimeout(tick, 1000 / U.set.speed); const now = performance.now(); let gap = (now - last) / 1000; last = now; if (document.hidden && !S.live) { last -= gap * 1000; return; }
+    setTimeout(tick, 1000 / U.set.speed); const now = performance.now(); let gap = (now - last) / 1000; last = now; if (S.live && link.on && link.mine && gap > IDLE) { link.mine = false; Live.stop(); } // this page was asleep, so Termux has the account
+    if (S.live && link.on && !link.mine) { if (!document.hidden) { if (!link.other) resume(); render(); } return; }
+    if (document.hidden && !S.live) { last -= gap * 1000; return; }
     if (S.live) Sim.step({ now: Date.now(), sec: gap });
     else if (gap > 5) { const n = Math.min(300, Math.floor(gap)), n0 = S.hist.length; quiet = true; if (gap > n) Sim.jump((gap - n) * 1000); for (let i = 0; i < n; i++) Sim.step(1); quiet = false; prevT = 0; if (S.hist.length > n0) note('While you were away', `${S.hist.length - n0} trades in the last ${age(n)} of market time`); }
     else for (let d = gap; d > .01; d -= .5) Sim.step(Math.min(.5, d));
@@ -487,15 +506,15 @@
     if (page === 'agent') Draw.pickOrbit(Sim); gossip(); award(); render();
     if (now - saved > 15000) { saved = now; keep(); }
   }
-  function fresh() { store.del(key()); open(U.live); say('sundog', 'gm, new account? try the Early preset on small size first'); say('quietbid', 'and remember none of this is real money'); U.cun = Math.max(U.cun, 12); }
+  function fresh() { store.del(key()); link.state = null; open(U.live); say('sundog', 'gm, new account? try the Early preset on small size first'); say('quietbid', 'and remember none of this is real money'); U.cun = Math.max(U.cun, 12); }
   function boot() {
     try { const u = JSON.parse(store.get('pydex.ui') || 'null'); if (u) for (const k in U) if (u[k] !== undefined) U[k] = u[k] && typeof u[k] === 'object' && !Array.isArray(u[k]) && !['ach'].includes(k) ? { ...U[k], ...u[k] } : u[k]; } catch { /* unreadable: use defaults */ }
     for (const k of ['tuned', 'limited']) U[k] = !!U[k]; U.full = false;
     Live.pins = Real.pins; Real.start({ store: { getItem: store.get, setItem: (k, v) => localStorage.setItem(k, v) }, P: W, sign: Phantom.sign, sim: Sim, changed: () => S && render(), tell(b, t, bad) { note(b, t, bad); navigator.vibrate?.(120); } });
-    if (U.live === null) U.live = web; if (!U.chat.length) fresh(); else open(U.live);
+    if (U.live === null) U.live = web; if (!U.chat.length && !link.state) fresh(); else open(U.live); if (link.mine) { if (!LIVE()) give(true); else away(); }
     if (U.wa) setTimeout(() => Phantom.watch(U.wa), 400); else if (U.ph && top) setTimeout(() => Phantom.connect(true), 400); // only reconnects if you approved this site before
     const today = new Date().toDateString(); if (U.days.last !== today) { const y = new Date(Date.now() - 864e5).toDateString(); U.days = { last: today, n: U.days.last === y ? U.days.n + 1 : 1, best: 0 | U.days.best }; U.days.best = Math.max(U.days.best, U.days.n); }
-    const p = location.hash.slice(1); page = VIEW[p] ? p : 'pulse'; award(true); if (page === 'chat') U.cun = 0; nextSay = Date.now() + 5000; body.dataset.page = page; $('#app').innerHTML = ''; last = performance.now(); render(); tick(); requestAnimationFrame(frame); addEventListener('pagehide', keep); document.addEventListener('visibilitychange', () => { if (document.hidden) keep(); });
+    const p = location.hash.slice(1); page = VIEW[p] ? p : 'pulse'; award(true); if (page === 'chat') U.cun = 0; nextSay = Date.now() + 5000; body.dataset.page = page; $('#app').innerHTML = ''; last = performance.now(); render(); tick(); requestAnimationFrame(frame); addEventListener('pagehide', () => { keep(); if (LIVE()) give(true); }); document.addEventListener('visibilitychange', () => { if (document.hidden) { keep(); if (LIVE()) give(); } else { link.other = false; resume(); } }); addEventListener('pageshow', e => { if (e.persisted) resume(); }); setInterval(pulse2, 3000);
   }
-  requestAnimationFrame(() => setTimeout(boot, 30));
+  requestAnimationFrame(() => setTimeout(async () => { if (web) await take(); boot(); }, 30));
 })();

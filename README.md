@@ -44,14 +44,15 @@ Trades are play money unless you turn on real trading. Prices are either simulat
 - **Real swaps (`real.js`)** are off on every page load. Once on, each one is quoted by Jupiter (`/swap/v2/order`), read, rehearsed with `simulateTransaction`, shown for review, signed in Phantom and sent once (`/swap/v2/execute`). It stops if the transaction needs another signer, asks for control of coins, touches another coin, costs more or gives less than shown, or breaks your limits. A lost answer is looked up on the chain, never re-sent. The agent only suggests; nothing sells by itself.
 - **On a phone with Termux:**
   ```
-  pkg install -y git python
+  pkg install -y git nodejs
   git clone --depth 1 --filter=blob:none --sparse -b claude/blissful-lamport-xo9w5a https://github.com/Roms098/pick-me pydex
   cd pydex && git sparse-checkout set dex
-  python -m http.server 8791 --bind 127.0.0.1 -d dex
+  node dex/server.js
   ```
   Then open `http://127.0.0.1:8791` in Chrome, or in Phantom's own browser to connect the wallet.
+- **Trading while the page is closed:** `server.js` keeps the practice agent running at live prices. An open page takes the account over and hands it back when closed or hidden, so only one side trades. The account is saved in `~/.pydex/live.json`. The server listens on this device only, holds no keys and cannot make real swaps.
 
-- Run: serve the folder with any static server. Opened as a plain file it starts in the simulated market.
+- Run: `node dex/server.js`, or any static server (then it trades only while the page is open). Opened as a plain file it starts in the simulated market.
 - `live.js` is the live price feed. `sim.js` is the market, agent and practice account (no page code). `globe.js` draws the canvases. `app.js` is the page.
 - Test: `node --test test/dex.test.js`
 - One-file build for sharing: `node tools/dex-bundle.js out.html`
