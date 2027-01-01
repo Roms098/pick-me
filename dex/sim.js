@@ -101,6 +101,7 @@
   const AL = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz123456789';
   const str = n => { let s = ''; while (n--) s += pick(AL); return s; };
   const short = () => str(4) + '…' + str(4);
+  const fake = () => 'SIM0' + str(40); // full length, but 0 is not allowed in a Solana address, so no wallet can send to it
 
   let S, byId = new Map(), byCa = new Map(), handler = () => {};
   const emit = (type, d) => handler(type, d);
@@ -113,7 +114,7 @@
     const n = free.length ? pick(free) : (() => { const b = pick(NAMES); return { ...b, sym: b.sym + Math.floor(R(2, 99)) }; })();
     const bad = stage !== 'old' && rnd() < 0.34;
     const t = {
-      id: S.nextId++, sym: n.sym, name: n.name, pic: n.pic, bg: n.bg, ca: str(4) + '…' + str(4), stage,
+      id: S.nextId++, sym: n.sym, name: n.name, pic: n.pic, bg: n.bg, ca: fake(), stage,
       venue: stage === 'migrated' || stage === 'old' ? pick(['PumpSwap', 'PumpSwap', 'PumpSwap', 'PumpSwap', 'Raydium', 'Meteora', 'Orca']) : pick(['Pump.fun', 'Pump.fun', 'Pump.fun', 'Pump.fun', 'LetsBonk', 'Moonshot', 'Believe']),
       born: S.now - ageSec * 1000, mc: 0, lq: stage === 'old' ? R(250, 400) : stage === 'migrated' ? R(28, 92) : R(40, 104), liq: 0, act: R(0.5, 1.7), sig: stage === 'old' ? R(0.0012, 0.003) : R(0.005, 0.0095),
       holders: stage === 'new' ? R(1, 12) : stage === 'final' ? R(150, 600) : stage === 'old' ? R(9000, 120000) : R(280, 2300),
@@ -337,7 +338,7 @@
       const n = Math.round(R(45, 130)), wr = tag === 'Sniper' ? R(0.52, 0.66) : R(0.42, 0.6), pnl = [120, 77, 63, 59, 56, 51, 46, 31, 22, 9, -6, -14][i] * R(0.95, 1.05);
       const bal = (tag === 'Whale' ? 600 : 40) + Math.abs(pnl) * (pnl > 0 ? 1 : 0.5); let v = 0;
       const curve = Array.from({ length: 40 }, (_, k) => { v = pnl * k / 39 + G() * Math.abs(pnl) * 0.07; return v; }); curve[39] = pnl;
-      return { id: i, name, tag, addr: short(), hue: Math.floor(R(0, 360)), bal, pnl, n, w: Math.round(n * wr), hold: null, next: S.now + R(0, 90) * 1000, hist: [], curve };
+      return { id: i, name, tag, addr: fake(), hue: Math.floor(R(0, 360)), bal, pnl, n, w: Math.round(n * wr), hold: null, next: S.now + R(0, 90) * 1000, hist: [], curve };
     });
   }
   const TASTE = { Whale: t => t.stage === 'migrated' && t.liq > 11000, Sniper: t => t.stage === 'new' && t.age < 90 && t.age > 6, Degen: t => t.stage !== 'new', Swing: t => t.stage === 'migrated' && t.age > 300 };
@@ -440,7 +441,7 @@
     S = { v: 1, live: !!o.live, now: at - warm * 1000, nextId: 1, tokens: [], births: [], sol: 60.7, sol0: 60.6, acc: 0, mode: 'run', copyOnly: false, shieldCopies: true, copies: {}, orders: [], alerts: [], favs: [], view: null,
       preset: 'Custom', w: newBook({ ...BASE }, o.cash ?? 1), start: o.cash ?? 1, hist: [], log: [], eq: [], eqAt: 0, beat: 0, race: {}, sh: { skipped: 0, caught: 0, saved: 0, list: [] },
       ask: null, eng: { ms: 0, scanned: 0, up: 50, total: 0, scan: 0, pass: 0, near: 0, rej: 0, scam: 0, good: 0, why: [], tokens: 0 }, day: '', dayStart: o.cash ?? 1, dayLoss: 0, manual: 0, quiet: true, born: 0, addr: '' };
-    S.addr = short(); S.born = S.now; S.traders = makeTraders();
+    S.addr = fake(); S.born = S.now; S.traders = makeTraders();
     for (const k in PRESETS) S.race[k] = newBook({ ...PRESETS[k] }, 1000);
     if (S.live) { S.quiet = false; return S; }
     for (let i = 0; i < 30; i++) spawn('new', R(0, 60));
@@ -466,6 +467,7 @@
   function load(json, now = Date.now()) {
     const d = JSON.parse(json); if (d.v !== 1) throw new Error('old save');
     S = d; byId = new Map(); byCa = new Map();
+    if (S.addr.includes('…')) S.addr = fake(); for (const t of S.tokens) if (t.ca.includes('…')) t.ca = fake(); for (const t of S.traders) if (t.addr.includes('…')) t.addr = fake(); // accounts saved with short addresses
     if (S.live) { S.now = now; for (const t of S.tokens) { t.seen = 0; byId.set(t.id, t); byCa.set(t.ca, t); } return S; } // real time passed, so nothing is shifted
     const shift = Math.max(0, now - S.now);
     for (const t of S.tokens) {
