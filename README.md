@@ -50,6 +50,7 @@ Trades are play money unless you turn on real trading. Prices are either simulat
   node dex/server.js
   ```
   Then open `http://127.0.0.1:8791` in Chrome, or in Phantom's own browser to connect the wallet.
+- **Start with Termux:** `bash dex/autostart.sh` adds one line to `~/.bashrc`; `bash dex/autostart.sh off` removes it.
 - **Trading while the page is closed:** `server.js` keeps the practice agent running at live prices. An open page takes the account over and hands it back when closed or hidden, so only one side trades. The account is saved in `~/.pydex/live.json`. The server listens on this device only, holds no keys and cannot make real swaps.
 
 - Run: `node dex/server.js`, or any static server (then it trades only while the page is open). Opened as a plain file it starts in the simulated market.
