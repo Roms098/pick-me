@@ -40,6 +40,7 @@
     dumpster: { w: 2, h: 1, solid: 1, hide: 'locker' },
     lamp:     { w: 1, h: 1, solid: 1 },
     fire:     { w: 1, h: 1, solid: 1 },
+    grave:    { w: 1, h: 1, solid: 1, out: 1 },
     tent:     { w: 2, h: 2, solid: 1, hide: 'bush' },
   };
   const SETS = {
@@ -197,14 +198,16 @@
     const xs = [[3, V[0] - 3], [V[0] + 7, V[1] - 3], [V[1] + 7, W - 4]], ys = [[4, hy - 3], [hy + 7, H - 4]], blocks = [];
     for (const [x0, x1] of xs) for (const [y0, y1] of ys) blocks.push({ x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1 });
     const camp = blocks.splice(ri(0, blocks.length - 1), 1)[0];
+    const yard = blocks[ri(0, blocks.length - 1)]; yard.grave = 1;
     for (const b of blocks) {
+      if (b.grave) continue;
       const w = Math.min(ri(11, 14), b.w - 3), h = ri(8, 10), x = b.x + ri(1, b.w - w - 1), y = b.y + ri(1, Math.max(1, b.h - h - 4)), ho = { x, y, w, h, id: houses.length, style: (houses.length + seed) % 4 };
       houses.push(ho);
       for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) { const edge = i === x || j === y || i === x + w - 1 || j === y + h - 1; g[I(i, j)] = edge ? WALL : FLOOR; gt[I(i, j)] = INDOOR; }
       const cut = x + ri(4, w - 5); for (let j = y + 1; j < y + h - 1; j++) g[I(cut, j)] = WALL;
       const door = (dx, dy) => { g[I(dx, dy)] = DOOR; doors.push({ x: dx, y: dy, open: 0, vert: dx === x || dx === x + w - 1 || dx === cut, hold: 0 }); };
       door(cut, y + ri(2, h - 3));
-      const front = ri(x + 1, x + w - 2) === cut ? cut + 1 : ri(x + 2, x + w - 3); door(front === cut ? cut + 1 : front, y + h - 1);
+      const front = ri(x + 1, x + w - 2) === cut ? cut + 1 : ri(x + 2, x + w - 3); door(front === cut ? cut + 1 : front, y + h - 1); ho.doorAt = { x: front === cut ? cut + 1 : front, y: y + h - 1 };
       if (R() < 0.5) door(x, y + ri(2, h - 3)); else door(x + w - 1, y + ri(2, h - 3));
       for (let i = x + 2; i < x + w - 2; i += 3) if (i !== cut && g[I(i, y + h - 1)] === WALL && g[I(i, y + h - 2)] === FLOOR) win[I(i, y + h - 1)] = 1;
       for (const sx of [x, x + w - 1]) { const j = y + (h >> 1); if (g[I(sx, j)] === WALL) win[I(sx, j)] = 1; }
@@ -221,6 +224,8 @@
     for (const r of rooms) for (const t of KIT[r.id % 2]) scatter(t, r, 40);
     const fx = camp.x + (camp.w >> 1), fy = camp.y + (camp.h >> 1); for (let j = -4; j < 5; j++) for (let i = -5; i < 6; i++) if (Math.hypot(i * 0.8, j) < 4.2 + R()) gt[I(fx + i, fy + j)] = DIRT;
     map.fire = place('fire', fx, fy, null); place('tent', fx - 4, fy - 3, null); place('tent', fx + 3, fy - 2, null); place('tent', fx + 2, fy + 2, null);
+    for (let y = yard.y + 2; y < yard.y + yard.h - 2; y += 3) for (let x = yard.x + 2; x < yard.x + yard.w - 1; x += 2) if (R() < 0.85) place('grave', x, y, null);
+    const lit = houses[ri(0, houses.length - 1)]; lit.lit = 1;
     for (const v of V) for (const y of [8, 18, 38, 48]) { const o = place('lamp', v + (y % 4 ? 6 : -2), y, null); if (o) map.lamps.push({ x: o.x, y: o.y, post: 1, ph: R() * 9 }); }
     for (const x of [10, 36, 64]) { const o = place('lamp', x, hy - 2, null); if (o) map.lamps.push({ x: o.x, y: o.y, post: 1, ph: R() * 9 }); }
     for (let k = 0, n = 0; k < 200 && n < 8; k++) { const onV = R() < 0.5, v = V[ri(0, 1)], o = onV ? place('wreck', v + ri(0, 2), ri(4, H - 7), null) : place('wreck', ri(4, W - 8), hy + ri(0, 3), null); if (o) n++; }

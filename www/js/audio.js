@@ -47,6 +47,8 @@
     slam: () => { tone(1.2, 0.002, 0.5, 'sine', 95, 28); noise(1, 0.002, 0.4, 'lowpass', 900, 60); },
     cricket: () => { for (let i = 0; i < 4; i++) setTimeout(() => ac && tone(0.022, 0.004, 0.03, 'sine', 4300, 4250, 0.5), i * 55); },
     engine: v => { tone(0.3 * v, 0.05, 0.3, 'sawtooth', 52, 46); noise(0.22 * v, 0.03, 0.25, 'lowpass', 260, 120); },
+    rain: () => noise(0.05, 0.25, 0.5, 'highpass', 2600, 2000),
+    thunder: () => { noise(0.5, 0.05, 2.4, 'lowpass', 190, 45); noise(0.25, 0.4, 1.6, 'lowpass', 90, 40); },
     shutter: () => noise(0.35, 0.05, 0.3, 'bandpass', 500, 300, 0, 4),
     heart: v => { tone(0.75 * v, 0.01, 0.13, 'sine', 62, 38); setTimeout(() => ac && tone(0.5 * v, 0.01, 0.13, 'sine', 54, 34), 150); },
   };

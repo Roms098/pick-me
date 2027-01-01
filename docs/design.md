@@ -22,3 +22,15 @@ Turn-based (closer to Gorehide) was rejected because being hunted in real time s
 First-person 3D was rejected once the owner's recording showed the top-down style.
 
 **Non-goals for v1:** accounts, ads, purchases, network, multiplayer, RPG levelling.
+
+## The Town in 3D
+
+- `www/js/world.js` only draws. Rules, paths, sight and sound stay on the 2D grid in `logic.js` and `game.js`, so bots can test them without a screen.
+- One grid tile is one 3D unit. The picture is rendered small and enlarged. The camera is turned 0.6 rad, and movement input is turned to match.
+- A house's roof and upper walls vanish when you are inside but still cast shadows. Trees and walls dissolve where they would cover you.
+- People share one 13-joint skeleton, posed in code and blended between poses.
+- Detail drops by itself when frames take longer than 30 ms: smaller shadows, then no torch shadows, then fewer pixels.
+- Weather comes from the seed: clear, rain (hides footsteps) or snow (crunches).
+- Scavengers: three people search houses. They fight one zombie, flee from more, follow if asked, and rise again if killed. Anyone near the truck when you leave is saved.
+- After sunset a horde walks the main road once.
+- Stamina: about 12 seconds of running, about 4 seconds of rest to refill. Touch needs a push well past the ring, so walking never drains it.

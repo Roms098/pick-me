@@ -2,7 +2,7 @@
   'use strict';
   const { T, los, ray, findPath, walk, noticeRate } = Logic, A = Art, $ = s => document.querySelector(s);
   const view = $('#view'), ctx = view.getContext('2d'), calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
-  let VW = 480, VH = 270;
+  let VW = 480, VH = 270, yaw = 0, W3 = false; const WD = window.World, gl3 = $('#world');
   const [dark, dg] = A.cv(480, 270), TAU = Math.PI * 2;
   const clamp = (v, a, b) => v < a ? a : v > b ? b : v, hyp = Math.hypot, rand = (a, b) => a + Math.random() * (b - a), pickOf = a => a[Math.floor(Math.random() * a.length)];
   const angd = (a, b) => { let d = (a - b) % TAU; if (d > Math.PI) d -= TAU; if (d < -Math.PI) d += TAU; return d; };
@@ -21,9 +21,9 @@
   };
   const LV = {
     ward: { name: 'The Ward', need: 5, icons: ['fuse', 'fuse', 'fuse', 'fuse', 'fuse'], open: ['The ward', 'Lights out', 'Visiting hours'], wake: 'You wake to the smell of rot. The ward is dark.', find: 'Find the fuses', got: 'Fuse', all: 'All fuses found', next: 'Now the generator.', fix: 'Fit the fuses in the generator', out: 'Escape by the ambulance bay', fixBtn: 'Restore power', won: 'Cold air. Real air. Keep walking.', lead: 'The power is out. The patients are not.' },
-    town: { name: 'The Town', need: 4, icons: ['battery', 'fuel', 'keys', 'wheel'], open: ['Hollow Creek', 'Last light', 'Nobody home'], wake: 'A red car, still in one piece. It needs parts. Dusk is close.', find: 'Search houses for car parts', got: 'Part', all: 'All parts found', next: 'Now get to the red car.', fix: 'Fit the parts to the red car', out: 'Get in the car', fixBtn: 'Fix the car', won: 'The town shrinks in the mirror. You do not look back.', lead: 'Four parts. One car. Be gone before dark.' },
+    town: { name: 'The Town', need: 4, icons: ['battery', 'fuel', 'keys', 'wheel'], open: ['Hollow Creek', 'Last light', 'Nobody home'], wake: 'A red truck, still in one piece. It needs parts. Dusk is close.', find: 'Search houses for truck parts', got: 'Part', all: 'All parts found', next: 'Now get to the red truck.', fix: 'Fit the parts to the red truck', out: 'Get in the truck', fixBtn: 'Fix the truck', won: 'The town shrinks in the mirror. You do not look back.', lead: 'Four parts. One truck. Be gone before dark.' },
   };
-  let level = store.get('level', 'town'); if (!LV[level]) level = 'town';
+  let use3d = true, forceSky = '', level = store.get('level', 'town'); if (!LV[level]) level = 'town';
   let G = null, mode = 'menu', diff = store.get('diff', 'quiet'), muted = store.get('muted', false), touch = matchMedia('(pointer:coarse)').matches;
   if (!DIFF[diff]) diff = 'quiet';
   const keys = {}, mouse = { x: 0, y: 0, on: false }, stick = { id: null, x: 0, y: 0, dx: 0, dy: 0 };
@@ -31,19 +31,63 @@
   /* ================= setup ================= */
   function newGame(seed) {
     const D = DIFF[diff], town = level === 'town', sd = seed === undefined ? (Math.random() * 1e9) | 0 : seed, m = town ? Logic.generateTown(sd) : Logic.generate(sd);
-    const floor = town ? A.paintTown(m) : A.paintMap(m);
+    W3 = town && use3d && !!WD && WD.init(gl3); yaw = W3 ? WD.YAW : 0; gl3.style.display = W3 ? 'block' : 'none';
+    const sky = forceSky || ['clear', 'rain', 'clear', 'snow'][sd % 4], floor = town ? A.paintTown(m, W3, sky) : A.paintMap(m);
     G = {
-      L: LV[level], day: town ? 1 : 0, warm: 0, wave: 0, shade: town ? A.paintShadows(m) : null, roofs: town ? m.houses.map(h => ({ h, c: A.paintRoof(h), a: 1 })) : [], m, D, floor, fg: floor.getContext('2d'), t: 0, zs: [], fx: [], nums: [], shots: [], rings: [], falls: [], have: [], items: m.items.slice(), found: 0, power: false, shake: 0, flash: 0, kills: 0, hides: 0, over: false, banner: 0, seen: new Uint8Array(m.W * m.H), siren: 0, goalT: 0, danger: 0,
+      L: LV[level], sky, bolt: 0, horde: 0, camp: town ? campers(m) : [], day: town ? 1 : 0, warm: 0, wave: 0, shade: town && !W3 ? A.paintShadows(m) : null, roofs: town && !W3 ? m.houses.map(h => ({ h, c: A.paintRoof(h), a: 1 })) : [], m, D, floor, fg: floor.getContext('2d'), t: 0, zs: [], fx: [], nums: [], shots: [], rings: [], falls: [], surv: [], turning: [], saved: 0, have: [], items: m.items.slice(), found: 0, power: false, shake: 0, flash: 0, kills: 0, hides: 0, over: false, banner: 0, seen: new Uint8Array(m.W * m.H), siren: 0, goalT: 0, danger: 0,
       p: { x: m.start.cx * T + 12, y: m.start.cy * T + 12, hp: 100, st: 100, a: Math.PI / 2, dir: 0, step: 0, crouch: false, light: true, hide: null, back: null, inv: 0, cd: 0, swing: 0, swa: 0, ammo: D.ammo, bottle: 2, bandage: 1, busy: null, held: false, stepS: 0, breathT: 0, still: 0, tired: false, loud: 0, moving: false },
     };
     G.fogC = A.cv(m.W, m.H); G.fogI = G.fogC[1].createImageData(m.W, m.H);
     for (let i = 0; i < m.W * m.H; i++) G.fogI.data[i * 4 + 3] = 255;
-    G.cam = { x: G.p.x, y: G.p.y };
+    G.cam = { x: G.p.x, y: G.p.y }; resize(); if (W3) scavengers();
     for (let i = 0; i < D.walkers * (town ? 1.7 : 1); i++) spawn('walker', town ? 16 : 12);
     spawn('runner', 20); spawn('listener', 20);
     $('#log').textContent = '';
     fuseIcons(); log(G.L.wake); banner(pickOf(G.L.open));
     setHud(true); tips(); mode = 'play'; show(null);
+  }
+  // Three survivors keep a fire going. They shoot what comes close, until the bullets run out.
+  function campers(m) {
+    const a = [], f = m.fire, SAY = ['Warm up. You look half dead.', 'Keep your voice down after dark.', 'That red truck still turns over. Just needs parts.', 'I counted nine on the main road.', 'They cannot see you in the long grass.', 'Somebody left a light on. Nobody lives there.'];
+    for (const [x, y, who, sit] of [[-1.6, 0.9, 'guardB', 1], [2.5, 1.0, 'guardC', 1], [-0.6, -1.4, 'guardA', 0]]) { const X = (f.x + x) * T + 12, Y = (f.y + y) * T + 12; if (walk(m, Math.floor(X / T), Math.floor(Y / T))) a.push({ x: X, y: Y, who, sit, ammo: who === 'guardA' ? 10 : 0, cool: 0, ph: a.length * 2.1, say: '', sayT: 0, next: 2 + a.length * 5 }); }
+    a.lines = SAY; return a;
+  }
+  /* Scavengers: living people with their own day. They search houses, fight one zombie, run from more, and join you if you ask. */
+  const NAMES = ['Mara', 'Teo', 'June', 'Silas', 'Ines', 'Cole', 'Wren', 'Abel'];
+  function scavengers() {
+    const m = G.m, names = NAMES.slice().sort(() => Math.random() - 0.5);
+    for (let i = 0; i < 3; i++) for (let k = 0; k < 40; k++) { const r = pickOf(m.rooms), x = r.cx * T + 12, y = r.cy * T + 12; if (!walk(m, r.cx, r.cy) || G.surv.some(s => hyp(s.x - x, s.y - y) < 200)) continue; G.surv.push({ who: ['guardD', 'guardE', 'guardF'][i], name: names[i], k: { r: 6 }, x, y, a: rand(0, TAU), hp: 100, st: 'scav', path: null, pi: 0, think: 0, wait: rand(1, 4), step: 0, ph: rand(0, 6), cd: 0, swing: 0, hurt: 0, loot: 1, say: '', sayT: 0, met: false, goal: null }); break; }
+  }
+  function hurtS(s, dmg, a) {
+    s.hp -= dmg; s.hurt = 0.3; gore(s.x, s.y, 10, a); play('hurt', s.x, s.y, 0.7); if (s.hp > 0) { if (s.sayT <= 0) say(s, pickOf(['Get it off me!', 'I am hit!', 'Help!'])); return; }
+    G.surv.splice(G.surv.indexOf(s), 1); G.falls.push({ who: s.who, look: s.who, a: s.a, x: s.x, y: s.y, dir: 2, t: 0 }); gore(s.x, s.y, 30, a); log(s.name + ' is dead. They will not stay down.', 'bad'); G.turning.push({ x: s.x, y: s.y, t: 9 });
+  }
+  function updS(s, dt) {
+    const p = G.p, m = G.m; s.cd -= dt; s.swing -= dt; s.hurt -= dt; s.sayT -= dt; s.act = ''; s.sneak = false; let foe = null, fd = 120, n = 0;
+    for (const z of G.zs) { const d = hyp(z.x - s.x, z.y - s.y); if (d < 120 && los(m, s.x, s.y, z.x, z.y)) { n++; if (d < fd) { fd = d; foe = z; } } }
+    const mate = s.st === 'follow', quiet = mate && p.crouch && foe && foe.st !== 'chase';
+    if (foe && !quiet && foe.kind !== 'butcher' && s.hp > 35 && (n < 2 || mate && n < 4 || fd < 24)) { // stand and fight
+      if (fd > 26) goTo(s, foe.x, foe.y, 78, dt); else { s.a = Math.atan2(foe.y - s.y, foe.x - s.x); if (s.cd <= 0) { s.cd = 0.95; s.swing = 0.24; play('swing', s.x, s.y); hurtZ(foe, rand(20, 32), s.a, false, s); } }
+      return;
+    }
+    if (foe && !quiet && !mate) { s.flee = 5; if (s.sayT <= 0 && fd < 90) say(s, pickOf(['Too many!', 'Run!', 'Not today.'])); }
+    if (s.flee > 0) { s.flee -= dt; const f = centre(m.fire); if (!goTo(s, f.x - 30, f.y + 30, 96, dt)) return; }
+    if (mate) {
+      const d = hyp(p.x - s.x, p.y - s.y); s.sneak = p.crouch || !!p.hide; if (d > 34 + 14 * G.surv.indexOf(s)) { const q = p.hide ? p.back : p; goTo(s, q.x, q.y, d > 130 ? 118 : p.crouch ? 40 : p.loud > 1 ? 110 : 68, dt); } else if (!s.sneak) s.a += angd(p.a, s.a) * Math.min(1, dt * 3);
+      if (d > 700) { s.st = 'scav'; s.goal = null; } return;
+    }
+    if (s.st === 'stay') return;
+    if (s.wait > 0) { s.wait -= dt; if (s.goal) { s.act = 'use'; if (s.wait <= 0) { s.goal.o.done = s.goal.o.done || Math.random() < 0.35; s.loot = Math.min(3, s.loot + 1); s.goal = null; s.wait = 0.6; } } return; }
+    if (G.day < 0.2) { const f = centre(m.fire), i = G.surv.indexOf(s); if (goTo(s, f.x + 44 - i * 40, f.y + 46, 60, dt)) { s.act = 'rest'; s.a = Math.atan2(f.y - s.y, f.x - s.x); } return; }
+    if (!s.goal) { const a = m.props.filter(o => o.search); s.goal = { o: pickOf(a) }; s.path = null; }
+    const c = centre(s.goal.o); if (goTo(s, c.x, c.y, 54, dt) || hyp(c.x - s.x, c.y - s.y) < 30) { s.a = Math.atan2(c.y - s.y, c.x - s.x); s.wait = rand(2.5, 5); }
+  }
+  function talk(s) {
+    const p = G.p; s.a = Math.atan2(p.y - s.y, p.x - s.x);
+    if (s.st === 'follow') { s.st = 'stay'; say(s, pickOf(['I will hold here.', 'Do not be long.'])); return; }
+    if (!s.met) { s.met = true; const g = pickOf(['bandage', 'ammo', 'bottle']); p[g] += g === 'ammo' ? 2 : 1; Sfx.play('pick'); log(s.name + ' joins you and shares ' + { bandage: 'a bandage.', ammo: '2 bullets.', bottle: 'a bottle.' }[g], 'good'); say(s, pickOf(['Thought I was the last one.', 'Two is better than one. Lead on.', 'You have a truck? I am in.'])); }
+    else { if (s.loot > 1) { s.loot = 0; p.bandage++; Sfx.play('pick'); log(s.name + ' found you a bandage.', 'good'); } say(s, pickOf(['Right behind you.', 'Let us move.'])); }
+    s.st = 'follow'; s.path = null;
   }
   function spawn(kind, minSteps) {
     const m = G.m, k = KIND[kind], px = Math.floor(G.p.x / T), py = Math.floor(G.p.y / T), d = Logic.flood(m, px, py);
@@ -51,7 +95,7 @@
       const x = 1 + Math.floor(Math.random() * (m.W - 2)), y = 1 + Math.floor(Math.random() * (m.H - 2)), v = d[y * m.W + x];
       if (m.g[y * m.W + x] !== 1 || v < minSteps - (i >> 4) || v < 7) continue;
       if (hyp(x * T + 12 - G.p.x, y * T + 12 - G.p.y) < (m.town ? 340 : 9999) && los(m, G.p.x, G.p.y, x * T + 12, y * T + 12)) continue;
-      const z = { kind, k, skin: pickOf(k.skins), x: x * T + 12, y: y * T + 12, a: rand(0, TAU), hp: k.hp, st: 'patrol', see: 0, path: null, pi: 0, think: rand(0, 1), wait: rand(0, 3), step: rand(0, 9), cd: 0, wind: 0, stun: 0, last: null, lost: 0, groan: rand(1, 9), ph: rand(0, 4), dir: 0, sawHide: false, sus: 0, flash: 0, mark: 0 };
+      const z = { kind, k, skin: pickOf(k.skins), look: W3 && kind === 'walker' ? pickOf(['worker', 'student', 'patient', 'nurse', 'worker', 'student']) : undefined, x: x * T + 12, y: y * T + 12, a: rand(0, TAU), hp: k.hp, st: 'patrol', see: 0, path: null, pi: 0, think: rand(0, 1), wait: rand(0, 3), step: rand(0, 9), cd: 0, wind: 0, stun: 0, last: null, lost: 0, groan: rand(1, 9), ph: rand(0, 4), dir: 0, sawHide: false, sus: 0, flash: 0, mark: 0 };
       G.zs.push(z); return z;
     }
     return null;
@@ -60,7 +104,7 @@
   /* ================= messages ================= */
   function log(s, c) { const e = document.createElement('p'); e.textContent = s; if (c) e.className = c; const L = $('#log'); L.appendChild(e); while (L.children.length > 4) L.firstChild.remove(); setTimeout(() => { e.style.opacity = 0; }, 5200); setTimeout(() => e.remove(), 6400); }
   function banner(s) { const b = $('#banner'); b.textContent = s; b.style.opacity = 1; G.banner = 2.4; }
-  const TIPS = () => touch ? ['Drag the left side to walk. Push to the edge to run.', 'Running is loud. Crouch and nothing hears you.', 'Stand by a locker or bed, then tap Hide.', 'Throw a bottle to pull them away from you.']
+  const TIPS = () => touch ? ['Drag the left side to walk. Push well past the ring to run.', 'Running is loud. Crouch and nothing hears you.', 'Stand by a locker or bed, then tap Hide.', 'Throw a bottle to pull them away from you.']
     : ['WASD to walk, hold Shift to run.', 'Running is loud. Press C to crouch: nothing hears you.', 'Stand by a locker or bed and press E to hide.', 'Press 2 to throw a bottle and pull them away.'];
   let tipTimers = [];
   function tips() {
@@ -88,16 +132,16 @@
   function chase(z) { if (z.st !== 'chase') alert(z); z.st = 'chase'; z.see = 1; z.lost = 0; z.last = { x: G.p.x, y: G.p.y }; z.think = 0; }
   function num(x, y, s, c) { G.nums.push({ x, y, s, c, t: 0 }); }
   function gore(x, y, n, a) {
-    A.splat(G.fg, x, y, 0.5 + n / 30, 0.95, G.m);
+    A.splat(G.fg, x, y, 0.5 + n / 30, 0.95, G.m); G.floorDirty = true;
     for (let i = 0; i < n; i++) { const b = a === undefined ? rand(0, TAU) : a + rand(-0.7, 0.7), s = rand(20, 130); G.fx.push({ x, y, z: rand(6, 16), vx: Math.cos(b) * s, vy: Math.sin(b) * s * 0.8, vz: rand(10, 70), t: 0, c: pickOf(['#a5131f', '#7c0d16', '#d1222f']), s: rand(1, 3) | 0 }); }
   }
-  function hurtZ(z, dmg, a, sneak) {
+  function hurtZ(z, dmg, a, sneak, by) {
     z.hp -= dmg; z.flash = 0.1; z.stun = Math.max(z.stun, z.kind === 'butcher' ? 0.08 : 0.38); if (z.kind !== 'butcher') z.wind = 0; z.hurt = 0.28;
     push(z, Math.cos(a) * (z.kind === 'butcher' ? 2 : 8), Math.sin(a) * (z.kind === 'butcher' ? 2 : 8), z.k.r);
     gore(z.x, z.y, sneak ? 22 : 12, a); play('hit', z.x, z.y); num(z.x, z.y - 30, sneak ? 'Silent kill' : String(Math.round(dmg)), sneak ? '#9cc47e' : '#f0d9a0');
-    if (z.hp > 0) { chase(z); return; }
-    gore(z.x, z.y, 26, a); G.falls.push({ who: z.skin, x: z.x, y: z.y, dir: Math.cos(a) > 0 ? 3 : 2, t: 0 });
-    G.zs.splice(G.zs.indexOf(z), 1); G.kills++;
+    if (z.hp > 0) { if (!by) chase(z); else if (z.st !== 'chase') { z.st = 'look'; z.sus = 4; z.path = null; z.last = { x: by.x, y: by.y }; } return; }
+    gore(z.x, z.y, 26, a); G.falls.push({ who: z.skin, look: z.look, a: z.a, x: z.x, y: z.y, dir: Math.cos(a) > 0 ? 3 : 2, t: 0 });
+    G.zs.splice(G.zs.indexOf(z), 1); if (by) { if (hyp(z.x - G.p.x, z.y - G.p.y) < 200) log((by.name || 'A camper') + ' put one down.', 'good'); return; } G.kills++;
     log(z.kind === 'butcher' ? 'The Butcher is down.' : pickOf(['It stops moving.', 'It drops, still twitching.', 'You put it down.']), 'good');
   }
   function hurtP(dmg, a, why) {
@@ -105,7 +149,7 @@
     dmg = Math.round(dmg * G.D.dmg); p.hp -= dmg; p.inv = 0.7; p.busy = null; G.flash = 1; G.stop = 0.08; G.shake = calm ? 0 : 6;
     gore(p.x, p.y, 12, a); Sfx.play('hurt'); num(p.x, p.y - 30, '-' + dmg, '#ff6a6a'); push(p, Math.cos(a) * 7, Math.sin(a) * 7, 6);
     if (navigator.vibrate) try { navigator.vibrate(60); } catch (e) { /* not allowed here */ }
-    if (p.hp <= 0) { p.hp = 0; G.falls.push({ who: 'player', x: p.x, y: p.y, dir: Math.cos(a) > 0 ? 3 : 2, t: 0 }); G.over = 'dead'; G.why = why; G.endT = 1.6; gore(p.x, p.y, 40); Sfx.play('scare'); }
+    if (p.hp <= 0) { p.hp = 0; G.falls.push({ who: 'player', a: p.a, x: p.x, y: p.y, dir: Math.cos(a) > 0 ? 3 : 2, t: 0 }); G.over = 'dead'; G.why = why; G.endT = 1.6; gore(p.x, p.y, 40); Sfx.play('scare'); }
   }
 
   /* ================= movement ================= */
@@ -131,6 +175,7 @@
       const nx = clamp(p.x, o.x * T, (o.x + o.w) * T), ny = clamp(p.y, o.y * T, (o.y + o.h) * T), d = hyp(nx - p.x, ny - p.y);
       const key = o === m.generator || o === m.shutter ? -99 : 0; if (d < 25 && d + key < bd) { bd = d + key; best = o; }
     }
+    if (!best || best !== m.generator) for (const s of G.surv) { const d = hyp(s.x - p.x, s.y - p.y); if (d < 32 && (d < bd || !best) && !G.zs.some(z => z.st === 'chase' && hyp(z.x - p.x, z.y - p.y) < 130)) return { kind: 'talk', o: s, label: s.st === 'follow' ? 'Wait here' : s.met ? 'Follow me' : 'Ask to join', icon: 'talk' }; }
     if (!best) return null;
     if (best === m.generator && G.power && m.town) return { kind: 'exit', o: best, label: G.warm > 0 ? 'Warming up' : 'Drive', icon: 'exit', off: G.warm > 0 };
     if (best === m.generator) return G.power ? null : { kind: 'power', o: best, label: G.found < G.L.need ? 'Needs ' + (G.L.need - G.found) + ' more' : G.L.fixBtn, icon: 'power', off: G.found < G.L.need };
@@ -141,6 +186,7 @@
     const p = G.p, t = target(); if (!t || G.over) return;
     if (p.busy) { p.busy = null; return; }
     if (t.kind === 'leave') { p.x = p.back.x; p.y = p.back.y; p.hide = null; p.held = false; Sfx.play('locker'); noise(p.x, p.y, 34, true); return; }
+    if (t.kind === 'talk') { talk(t.o); return; }
     if (t.kind === 'hide') {
       for (const z of G.zs) z.sawHide = z.st === 'chase' && !z.k.blind && z.lost < 0.35 && los(G.m, z.x, z.y, p.x, p.y);
       p.back = { x: p.x, y: p.y }; const c = centre(t.o); p.x = c.x; p.y = c.y; p.hide = t.o; p.crouch = false; p.breathT = 0; G.hides++; Sfx.play('locker');
@@ -162,7 +208,7 @@
       G.power = true; Sfx.play('power'); G.shake = 6; banner('They are awake');
       if (G.m.town) { G.warm = 30; G.wave = 4; log('The engine coughs. Everything in town heard it.', 'bad'); } else log('The lights scream on. Get to the ambulance bay!', 'bad');
       spawn('butcher', 16); spawn('runner', 16); const c = centre(G.m.generator); noise(c.x, c.y, 2000, false);
-    } else { G.over = 'won'; G.endT = 0.9; Sfx.play('power'); }
+    } else { G.saved = G.surv.filter(s => s.st === 'follow' && hyp(s.x - p.x, s.y - p.y) < 190).length; G.over = 'won'; G.endT = 0.9; Sfx.play('power'); }
     hud();
   }
   function nearest(maxD, arc) {
@@ -173,9 +219,9 @@
   const usingMouse = () => mouse.on && !touch;
   function melee() {
     const p = G.p; if (p.cd > 0 || p.hide || G.over) return;
-    if (p.st < 14) { num(p.x, p.y - 30, 'Tired', '#d8a93a'); return; }
+    if (p.st < 8) { num(p.x, p.y - 30, 'Tired', '#d8a93a'); return; }
     if (!usingMouse()) { const z = nearest(46, 2.6); if (z) p.a = Math.atan2(z.y - p.y, z.x - p.x); }
-    p.busy = null; p.st -= 16; p.cd = 0.42; p.swing = 0.2; p.swung = true; p.swa = p.a; Sfx.play('swing'); let any = false;
+    p.busy = null; p.st -= 8; p.cd = 0.42; p.swing = 0.2; p.swung = true; p.swa = p.a; Sfx.play('swing'); let any = false;
     for (const z of G.zs.slice()) {
       const d = hyp(z.x - p.x, z.y - p.y), a = Math.atan2(z.y - p.y, z.x - p.x);
       if (d > 32 + z.k.r || Math.abs(angd(a, p.a)) > 1 || !los(G.m, p.x, p.y, z.x, z.y)) continue;
@@ -197,7 +243,7 @@
   }
   function toss() {
     const p = G.p; if (p.cd > 0 || p.hide || !p.bottle || G.over) return;
-    p.busy = null; p.bottle--; p.cd = 0.4; const want = usingMouse() ? clamp(hyp(mouse.x - sx(p.x), mouse.y - sy(p.y)), 30, 170) : 150, d = Math.min(want, ray(G.m, p.x, p.y, p.a, want) - 5);
+    p.busy = null; p.bottle--; p.cd = 0.4; const mw = W3 ? WD.pick(mouse.x, mouse.y) : null, want = usingMouse() ? clamp(mw ? hyp(mw[0] - p.x, mw[1] - p.y) : hyp(mouse.x - sx(p.x), mouse.y - sy(p.y)), 30, 170) : 150, d = Math.min(want, ray(G.m, p.x, p.y, p.a, want) - 5);
     G.fx.push({ bottle: 1, x: p.x, y: p.y, x0: p.x, y0: p.y, x1: p.x + Math.cos(p.a) * d, y1: p.y + Math.sin(p.a) * d, t: 0, dur: 0.25 + d / 320 }); Sfx.play('swing'); hud();
   }
   function heal() {
@@ -210,12 +256,13 @@
   function updP(dt) {
     const p = G.p, m = G.m; let mx = 0, my = 0, run = false;
     p.inv -= dt; p.cd -= dt; p.aim = (p.aim || 0) - dt; p.swing -= dt;
-    if (stick.id !== null) { mx = stick.dx; my = stick.dy; run = hyp(mx, my) > 0.97; }
+    if (stick.id !== null) { mx = stick.dx; my = stick.dy; run = stick.run; }
     else { mx = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0); my = (keys.KeyS || keys.ArrowDown ? 1 : 0) - (keys.KeyW || keys.ArrowUp ? 1 : 0); run = !!(keys.ShiftLeft || keys.ShiftRight); }
+    if (yaw) { const c = Math.cos(yaw), s = Math.sin(yaw); [mx, my] = [mx * c + my * s, my * c - mx * s]; }
     const mag = hyp(mx, my); p.moving = false; p.loud = 0;
     if (p.hide) {
       p.held = !!(keys.Space || keys.KeyQ || G.holdBreath) && !p.tired;
-      if (p.held) { p.st -= dt * 15; if (p.st <= 0) { p.st = 0; p.tired = true; log('You gasp for air!', 'bad'); Sfx.play('breath'); noise(p.x, p.y, 75, true); } }
+      if (p.held) { p.st -= dt * 9; if (p.st <= 0) { p.st = 0; p.tired = true; log('You gasp for air!', 'bad'); Sfx.play('breath'); noise(p.x, p.y, 75, true); } }
       else { p.st = Math.min(100, p.st + dt * 13); if (p.st > 30) p.tired = false; p.breathT -= dt; if (p.breathT < 0) { p.breathT = 2.4; Sfx.play('breath', 0.5); } }
       return;
     }
@@ -225,14 +272,14 @@
       run = run && !p.crouch && !p.tired && p.st > 0;
       const sp = p.crouch ? 36 : run ? 112 : 64, k = Math.min(1, mag) / mag; const ox = p.x, oy = p.y;
       push(p, mx * k * sp * dt, my * k * sp * dt, 6); const went = hyp(p.x - ox, p.y - oy); p.moving = went > 0.05;
-      if (run && p.moving) { p.st -= dt * 17; if (p.st <= 0) { p.st = 0; p.tired = true; } }
+      if (run && p.moving) { p.st -= dt * 8; if (p.st <= 0) { p.st = 0; p.tired = true; } }
       if (!usingMouse()) p.a += angd(Math.atan2(my, mx), p.a) * Math.min(1, dt * 12);
-      p.step += went / 9; p.stepS += went; if (p.stepS > (run ? 30 : 22)) { p.stepS = 0; Sfx.play('step', p.crouch ? 0.15 : run ? 1 : 0.5); const r = p.crouch ? 0 : run ? 180 : 58; if (r) noise(p.x, p.y, r, true); }
+      p.step += went / 9; p.stepS += went; if (p.stepS > (run ? 30 : 22)) { p.stepS = 0; Sfx.play('step', p.crouch ? 0.15 : run ? 1 : 0.5); const r = (p.crouch ? 0 : run ? 180 : 58) * (G.sky === 'rain' ? 0.65 : G.sky === 'snow' ? 1.15 : 1); if (G.sky === 'snow' && W3 && G.m.gt[Math.floor(p.y / T) * G.m.W + Math.floor(p.x / T)] !== 4) { G.fg.fillStyle = '#a3adc4'; const s = (G.foot = -(G.foot || 1)) * 3; G.fg.fillRect(Math.round(p.x - Math.sin(p.a) * s) - 1, Math.round(p.y + Math.cos(p.a) * s) - 1, 3, 2); G.floorDirty = true; } if (r) noise(p.x, p.y, r, true); }
       p.loud = p.crouch ? 0 : run ? 2 : 1;
     }
-    if (!(run && p.moving)) p.st = Math.min(100, p.st + dt * (p.moving ? 9 : 17));
-    if (p.st > 25) p.tired = false;
-    if (usingMouse()) p.a = Math.atan2(mouse.y - sy(p.y - 12), mouse.x - sx(p.x));
+    if (!(run && p.moving)) p.st = Math.min(100, p.st + dt * (p.moving ? 16 : 28));
+    if (p.st > 18) p.tired = false;
+    if (usingMouse()) { if (W3) { const w = WD.pick(mouse.x, mouse.y); p.a = Math.atan2(w[1] - p.y, w[0] - p.x); } else p.a = Math.atan2(mouse.y - sy(p.y - 12), mouse.x - sx(p.x)); }
     p.dir = dirOf(p.a);
     if (p.busy) {
       const b = p.busy; b.t += dt; b.n -= dt;
@@ -341,15 +388,16 @@
       const f = G.fx[i]; f.t += dt;
       if (f.bottle) { const q = Math.min(1, f.t / f.dur); f.x = f.x0 + (f.x1 - f.x0) * q; f.y = f.y0 + (f.y1 - f.y0) * q; if (q >= 1) { play('glass', f.x, f.y); noise(f.x, f.y, 300 / G.D.sense, false); for (let j = 0; j < 9; j++) G.fx.push({ x: f.x, y: f.y, z: 3, vx: rand(-60, 60), vy: rand(-45, 45), vz: rand(20, 70), t: 0, c: '#7fb083', s: 1 }); G.fx.splice(i, 1); } }
       else if (f.slam) { if (f.t > 0.35) G.fx.splice(i, 1); }
-      else { f.x += f.vx * dt; f.y += f.vy * dt; f.z += f.vz * dt; f.vz -= 260 * dt; if (f.z <= 0 || f.t > 1.4) { if (G.m.g[Math.floor(f.y / T) * G.m.W + Math.floor(f.x / T)]) { G.fg.fillStyle = f.c; G.fg.fillRect(f.x | 0, f.y | 0, f.s + 1, f.s); } G.fx.splice(i, 1); } }
+      else { f.x += f.vx * dt; f.y += f.vy * dt; f.z += f.vz * dt; f.vz -= 260 * dt; if (f.z <= 0 || f.t > 1.4) { if (G.m.g[Math.floor(f.y / T) * G.m.W + Math.floor(f.x / T)]) { G.fg.fillStyle = f.c; G.fg.fillRect(f.x | 0, f.y | 0, f.s + 1, f.s); G.floorDirty = true; } G.fx.splice(i, 1); } }
     }
-    for (let i = G.falls.length - 1; i >= 0; i--) { const f = G.falls[i]; f.t += dt; if (f.t > 0.72) { A.frame(G.fg, f.who, 'die', 5, f.dir, f.x, f.y); G.fg.globalAlpha = 0.28; A.splat(G.fg, f.x, f.y - 2, 0.7, 0.8, G.m); G.fg.globalAlpha = 1; G.falls.splice(i, 1); } }
+    for (let i = G.falls.length - 1; i >= 0; i--) { const f = G.falls[i]; f.t += dt; if (f.t > 0.72) { if (W3) { A.splat(G.fg, f.x, f.y, 1.1, 0.9, G.m); G.floorDirty = true; G.falls.splice(i, 1); continue; } A.frame(G.fg, f.who, 'die', 5, f.dir, f.x, f.y); G.fg.globalAlpha = 0.28; A.splat(G.fg, f.x, f.y - 2, 0.7, 0.8, G.m); G.fg.globalAlpha = 1; G.falls.splice(i, 1); } }
     for (const L of [G.nums, G.shots, G.rings]) for (let i = L.length - 1; i >= 0; i--) { L[i].t += dt; if (L[i].t > (L === G.nums ? 0.9 : L === G.shots ? 0.08 : 0.5)) L.splice(i, 1); }
     G.shake = Math.max(0, G.shake - dt * 14); G.flash = Math.max(0, G.flash - dt * 1.6); G.muzzle = (G.muzzle || 0) - dt;
     if (G.banner > 0) { G.banner -= dt; if (G.banner <= 0) $('#banner').style.opacity = 0; }
     if (G.m.town) {
       G.day = clamp(1 - (G.t - 15) / 170, 0, 1); G.chirp = (G.chirp || 0) - dt; if (G.chirp < 0) { G.chirp = rand(0.5, 1.6); if (G.day < 0.45) Sfx.play('cricket'); }
       const in0 = (h => p.x > h.x * T && p.x < (h.x + h.w) * T && p.y > h.y * T && p.y < (h.y + h.h) * T - 4); for (const r of G.roofs) r.a = clamp(r.a + (in0(r.h) ? -dt : dt) * 4, 0, 1);
+      if (!G.over) townLife(dt);
       if (G.power && !G.over) {
         const c = centre(G.m.generator); G.siren -= dt; if (G.siren < 0) { G.siren = 0.42; play('engine', c.x, c.y); }
         if (G.warm > 0) { G.warm -= dt; if (G.warm <= 0) { banner('Go!'); log('The engine is warm. Get in!', 'good'); } }
@@ -357,9 +405,36 @@
       }
     }
     if (G.power && !G.m.town) { G.siren -= dt; if (G.siren < 0) { G.siren = 2.6; Sfx.play('siren'); } }
-    const look = p.hide ? 0 : 26; G.cam.x += (p.x + Math.cos(p.a) * look - G.cam.x) * Math.min(1, dt * 4); G.cam.y += (p.y - 8 + Math.sin(p.a) * look - G.cam.y) * Math.min(1, dt * 4);
+    const look = p.hide ? 0 : W3 ? 34 : 26; G.cam.x += (p.x + Math.cos(p.a) * look - G.cam.x) * Math.min(1, dt * 4); G.cam.y += (p.y - 8 + Math.sin(p.a) * look - G.cam.y) * Math.min(1, dt * 4);
     G.goalT -= dt; if (G.goalT < 0) { G.goalT = 0.25; goal(); }
     hud();
+  }
+  function say(n, s) { n.say = s; n.sayT = 3.4; }
+  function townLife(dt) {
+    const p = G.p, m = G.m, f = centre(m.fire), near = hyp(p.x - f.x, p.y - f.y);
+    if (near < 75 && !p.hide && p.hp < 100 && !G.zs.some(z => z.st === 'chase')) { p.hp = Math.min(100, p.hp + dt * 3); if (!G.warmed) { G.warmed = true; log('The fire warms you. Rest here to heal.', 'good'); } }
+    for (const s of G.surv.slice()) updS(s, dt);
+    for (const z of G.zs) { // the dead hunt the living, not only you
+      if (z.stun > 0) continue; let b = null, bd = z.k.blind ? 50 : 110; for (const s of G.surv) { const d = hyp(s.x - z.x, s.y - z.y); if (d < bd && los(m, z.x, z.y, s.x, s.y)) { bd = d; b = s; } }
+      if (!b) continue; const mine = z.st === 'chase' && hyp(p.x - z.x, p.y - z.y) < bd; if (mine) continue;
+      if (bd < 24) { z.a = Math.atan2(b.y - z.y, b.x - z.x); z.nip = (z.nip || 0) - dt; if (z.nip <= 0 && z.cd <= 0) { z.nip = 1.2; z.hit = 0.3; play('swing', z.x, z.y); hurtS(b, z.k.dmg * G.D.dmg, z.a); } } else if (z.st !== 'chase' && !z.horde) { if (z.st === 'patrol') z.path = null; z.st = 'look'; z.sus = 2.5; z.wait = 0; z.last = { x: b.x, y: b.y }; }
+    }
+    for (let i = G.turning.length - 1; i >= 0; i--) { const q = G.turning[i]; q.t -= dt; if (q.t < 0) { G.turning.splice(i, 1); const z = spawn('walker', 7); if (z) { z.x = q.x; z.y = q.y; z.wait = 2; } } }
+    for (const h of m.houses) if (h.lit) for (const d of m.doors) if (d.x === h.doorAt.x && d.y === h.doorAt.y) d.hold = 9;
+    for (const n of G.camp) {
+      n.sayT -= dt; n.cool -= dt; n.next -= dt; let t = null, b = 150; for (const z of G.zs) { const d = hyp(z.x - n.x, z.y - n.y); if (d < b && los(m, n.x, n.y, z.x, z.y)) { b = d; t = z; } }
+      if (t && !G.alarm) { G.alarm = 14; say(n, pickOf(['On your feet! They found us!', 'Dead at the fire line!', 'Here they come!'])); }
+      if (t && n.ammo > 0) { n.aim = Math.atan2(t.y - n.y, t.x - n.x); if (n.cool <= 0) { n.cool = 1.5; n.ammo--; play('shot', n.x, n.y); G.shots.push({ x: n.x, y: n.y, x2: t.x, y2: t.y, t: 0 }); hurtZ(t, 45, n.aim, false, n); if (!n.ammo) say(n, 'That was my last round!'); } }
+      if (n.next < 0) { n.next = rand(9, 16); if (near < 170 && !t && !G.camp.some(q => q.sayT > 0)) say(n, pickOf(G.camp.lines)); }
+    }
+    if (G.alarm) G.alarm = Math.max(0, G.alarm - dt);
+    // Once, after sunset, a whole crowd walks the main road from one end to the other.
+    if (!G.horde && G.day < 0.28) {
+      G.horde = 1; let y = 0; for (let i = 20; i < 36 && !y; i++) if (m.gt[i * m.W + 6] === 1 && m.gt[i * m.W + 10] === 1) y = i + 1; const west = p.x > m.W * T / 2; banner('A horde'); log('Dozens of feet on the main road. Hide.', 'bad'); Sfx.play('roar');
+      for (let i = 0; i < 9; i++) { const z = spawn('walker', 10); if (!z) continue; let gx = (west ? 4 : m.W - 5) + (west ? 1 : -1) * (i % 3), gy = y + (i * 2) % 4; if (!walk(m, gx, gy)) { gx += west ? 2 : -2; } z.x = gx * T + 12; z.y = gy * T + 12; z.wait = 0; z.horde = { x: (west ? m.W - 5 : 4) * T + 12, y: (y + i % 4) * T + 12 }; }
+    }
+    for (const z of G.zs.slice()) if (z.horde) { if (z.st === 'patrol') { z.goal = z.horde; z.wait = 0; } if (hyp(z.x - z.horde.x, z.y - z.horde.y) < 60 && !los(m, p.x, p.y, z.x, z.y)) G.zs.splice(G.zs.indexOf(z), 1); }
+    if (G.sky === 'rain') { G.drip = (G.drip || 0) - dt; if (G.drip < 0) { G.drip = 0.5; Sfx.play('rain'); } G.bolt -= dt; G.boltT = (G.boltT === undefined ? 20 : G.boltT) - dt; if (G.boltT < 0) { G.boltT = rand(18, 40); if (!calm) G.bolt = 0.13; setTimeout(() => { if (mode === 'play') Sfx.play('thunder'); }, 700); } }
   }
   const WAY = ['east', 'south-east', 'south', 'south-west', 'west', 'north-west', 'north', 'north-east'];
   function goal() {
@@ -367,7 +442,7 @@
     if (G.found < G.L.need) { let b = 1e9; for (const o of G.items) if (o.type === 'fuse') { const d = hyp(o.x - p.x, o.y - p.y); if (d < b) { b = d; t = o; } } s = G.L.find + ' (' + G.found + ' of ' + G.L.need + ')'; }
     else if (!G.power) { t = centre(G.m.generator); s = G.L.fix; } else { t = centre(G.m.shutter); s = G.warm > 0 ? 'Survive while the engine warms: ' + Math.ceil(G.warm) : G.L.out; }
     const n = Math.round(hyp(t.x - p.x, t.y - p.y) / T), w = WAY[(Math.round(Math.atan2(t.y - p.y, t.x - p.x) / (TAU / 8)) + 8) % 8];
-    $('#goal strong').textContent = s; $('#goal span').textContent = n < 3 ? 'Right here' : n + ' steps ' + w; G.aimAt = t;
+    $('#goal strong').textContent = s; $('#goal span').textContent = n < 3 ? 'Right here' : n + ' steps' + (W3 ? ' away' : ' ' + w); G.aimAt = t;
   }
 
   /* ================= drawing ================= */
@@ -375,6 +450,7 @@
   function resize() {
     const r = $('#app').getBoundingClientRect(), s = Math.max(1, Math.min(r.width, r.height) / 250);
     VW = Math.max(200, Math.round(r.width / s)); VH = Math.max(200, Math.round(r.height / s));
+    if (W3) { const q = Math.max(1, Math.min(r.width, r.height) / (slow.level > 2 ? 230 : 330)); VW = Math.round(r.width / q); VH = Math.round(r.height / q); WD.size(VW, VH); }
     view.width = dark.width = VW; view.height = dark.height = VH; ctx.imageSmoothingEnabled = false;
   }
   const RAYS = 320, poly = new Float32Array(RAYS * 2);
@@ -408,7 +484,47 @@
     else if (p.crouch) { a = 'sneak'; i = p.moving ? Math.floor(p.step * 3.4) & 7 : 1; } else if (p.moving) { a = p.loud > 1 ? 'run' : 'walk'; i = Math.floor(p.step * (p.loud > 1 ? 1.9 : 2.8)) & 7; }
     sunShadow('player', a, i, p); shadow(p.x, p.y, 9); A.frame(ctx, 'player', a, i, p.dir, sx(p.x), sy(p.y));
   }
+  /* ---------- the 3D town: World draws it, this lays the marks on top ---------- */
+  const flakes = Array.from({ length: 150 }, () => [Math.random(), Math.random(), Math.random()]);
+  let drawn = 0;
+  function circle3(x, y, r) { ctx.beginPath(); for (let i = 0; i <= 28; i++) { const a = i / 28 * TAU, q = WD.project(x + Math.cos(a) * r, y + Math.sin(a) * r, 0.03); if (i) ctx.lineTo(q[0], q[1]); else ctx.moveTo(q[0], q[1]); } }
+  function text3(s, x, y, c) { ctx.fillStyle = '#0a0809'; for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) ctx.fillText(s, x + a, y + b); ctx.fillStyle = c; ctx.fillText(s, x, y); }
+  function draw3() {
+    const p = G.p, m = G.m, t = G.t, dt = clamp(t - drawn, 0, 0.1) || (mode === 'end' ? 0.016 : 0); drawn = t; scan3();
+    const hz = (x, y) => m.gt[Math.floor(y / T) * m.W + Math.floor(x / T)] === 4, inP = hz(p.x, p.y);
+    for (const z of G.zs) z.vis = los(m, p.x, p.y, z.x, z.y) || !inP && !hz(z.x, z.y);
+    WD.render(G, dt, calm ? 0 : G.shake); ctx.clearRect(0, 0, VW, VH); ctx.lineWidth = 1;
+    for (const z of G.zs) if (z.kind === 'butcher' && z.wind > 0) { const q = 1 - z.wind / z.k.wind; ctx.fillStyle = 'rgba(200,25,35,.28)'; ctx.strokeStyle = '#ff4a50'; circle3(z.tx, z.ty, 36); ctx.fill(); ctx.stroke(); circle3(z.tx, z.ty, 36 * q); ctx.fill(); }
+    for (const r of G.rings) { const q = r.t / 0.5; ctx.strokeStyle = 'rgba(240,232,210,' + 0.3 * (1 - q) + ')'; circle3(r.x, r.y, Math.min(r.r, 200) * q); ctx.stroke(); }
+    for (const f of G.fx) if (f.slam) { const q = f.t / 0.35; ctx.strokeStyle = 'rgba(235,225,205,' + (1 - q) + ')'; circle3(f.x, f.y, 20 + q * 30); ctx.stroke(); }
+    for (const s of G.shots) { const a = WD.project(s.x, s.y + (s.y2 !== undefined ? 0 : 0), 1.3), b = WD.project(s.x2, s.y2, 1.1); ctx.strokeStyle = '#ffe9a0'; ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke(); }
+    if (!calm || G.sky !== 'rain') weather(t);
+    for (const z of G.zs) if (z.vis) {
+      const big = z.kind === 'butcher', [x, y] = WD.project(z.x, z.y, big ? 2.85 : 2.05); if (x < -20 || y < -20 || x > VW + 20 || y > VH + 20) continue;
+      if (z.hp < z.k.hp) { const w = big ? 34 : 18; A.box(ctx, '#0a0809', x - w / 2 - 1, y + 2, w + 2, 4); A.box(ctx, '#d0222f', x - w / 2, y + 3, Math.max(1, w * z.hp / z.k.hp), 2); }
+      if (z.st === 'chase') { A.box(ctx, '#0a0809', x - 2, y - 10, 5, 10); A.box(ctx, '#ff3b30', x - 1, y - 9, 3, 5); A.box(ctx, '#ff3b30', x - 1, y - 3, 3, 2); }
+      else if (z.see > 0.05 || z.st === 'look') { A.box(ctx, '#0a0809', x - 7, y - 4, 15, 4); A.box(ctx, '#f0cc4a', x - 6, y - 3, Math.max(1, 13 * Math.max(z.see, z.st === 'look' ? 0.12 : 0)), 2); }
+    }
+    if (mode !== 'menu') { ctx.font = '13px Jersey, monospace'; ctx.textAlign = 'center'; for (const s of G.surv) { const near = hyp(s.x - p.x, s.y - p.y) < 130; if (s.st !== 'follow' && s.hp >= 100 && !near || s.sayT > 0) continue; if (!los(m, p.x, p.y, s.x, s.y)) continue; const [x, y] = WD.project(s.x, s.y, 2); text3(s.name, x, y - 2, '#b9d99a'); if (s.hp < 100) { A.box(ctx, '#0a0809', x - 10, y, 20, 4); A.box(ctx, '#8fbf6a', x - 9, y + 1, Math.max(1, 18 * s.hp / 100), 2); } } }
+    if (p.hide) { const [x, y] = WD.project(p.x, p.y, 1.1), q = ctx.createRadialGradient(x, y, 40, x, y, Math.max(VW, VH) * 0.6); q.addColorStop(0, 'rgba(4,5,10,.12)'); q.addColorStop(0.45, 'rgba(4,5,10,.72)'); q.addColorStop(1, 'rgba(4,5,10,.9)'); ctx.fillStyle = q; ctx.fillRect(0, 0, VW, VH); }
+    const [hx, hy] = WD.project(p.x, p.y, 2.05);
+    if (p.busy) { const q = p.busy.t / p.busy.need; A.box(ctx, '#0a0809', hx - 17, hy - 6, 34, 6); A.box(ctx, '#d8a94a', hx - 16, hy - 5, 32 * q, 4); }
+    ctx.font = '15px Jersey, monospace'; ctx.textAlign = 'center';
+    for (const n of G.camp.concat(G.surv)) if (n.sayT > 0 && mode !== 'menu' && (n.ammo !== undefined || los(m, p.x, p.y, n.x, n.y))) { const [x, y] = WD.project(n.x, n.y, n.sit ? 1.6 : 2.1); ctx.globalAlpha = Math.min(1, n.sayT * 2); text3(n.say, clamp(x, 90, VW - 90), y, '#f2cf7a'); ctx.globalAlpha = 1; }
+    for (const n of G.nums) { const [x, y] = WD.project(n.x, n.y + 30, 1.8); ctx.globalAlpha = Math.min(1, (0.9 - n.t) * 3); text3(n.s, x, Math.round(y - n.t * 22), n.c); ctx.globalAlpha = 1; }
+    const g = G.aimAt; if (g && !p.hide && hyp(g.x - p.x, g.y - p.y) > 80) { const a = WD.project(p.x, p.y, 0.05), d = hyp(g.x - p.x, g.y - p.y), b = WD.project(p.x + (g.x - p.x) / d * 46, p.y + (g.y - p.y) / d * 46, 0.05), an = Math.atan2(b[1] - a[1], b[0] - a[0]); ctx.save(); ctx.translate(b[0], b[1]); ctx.rotate(an); ctx.fillStyle = '#0a0809'; ctx.beginPath(); ctx.moveTo(8, 0); ctx.lineTo(-5, -6); ctx.lineTo(-5, 6); ctx.fill(); ctx.fillStyle = '#f0c050'; ctx.beginPath(); ctx.moveTo(6, 0); ctx.lineTo(-3, -4); ctx.lineTo(-3, 4); ctx.fill(); ctx.restore(); }
+    $('#hurt').style.opacity = Math.max(G.flash * 0.9, p.hp < 30 ? 0.35 + Math.sin(t * 4) * 0.1 : 0);
+  }
+  function scan3() { if (G.seenAll) return; G.seenAll = true; G.seen.fill(1); }
+  function weather(t) {
+    if (G.m.gt[Math.floor(G.p.y / T) * G.m.W + Math.floor(G.p.x / T)] === 4 && G.sky !== 'clear') ctx.globalAlpha = 0.35;
+    if (G.sky === 'rain') { ctx.strokeStyle = 'rgba(190,210,235,.34)'; ctx.beginPath(); for (const [a, b, c] of flakes) { const y = ((b + t * (1.7 + c)) % 1) * (VH + 30) - 20, x = ((a + 1 - t * 0.12) % 1) * (VW + 60); ctx.moveTo(x | 0, y | 0); ctx.lineTo((x - 3 - c * 2) | 0, (y + 9 + c * 8) | 0); } ctx.stroke(); }
+    else if (G.sky === 'snow') { ctx.fillStyle = '#f4f7ff'; for (const [a, b, c] of flakes) { const y = ((b + t * (0.06 + c * 0.1)) % 1) * VH, x = ((a + Math.sin(t * 0.6 + c * 9) * 0.02 + t * 0.02) % 1) * VW; ctx.fillRect(x | 0, y | 0, c > 0.6 ? 2 : 1, c > 0.6 ? 2 : 1); } }
+    else if (!calm) for (let i = 0; i < 16; i++) { const [a, b, c] = flakes[i], y = ((b + t * 0.05 * (1 + c)) % 1) * VH, x = ((a + 2 - t * 0.03 + Math.sin(t * 1.4 + c * 9) * 0.02) % 1) * VW; ctx.fillStyle = ['#c9822e', '#a8571c', '#d8a440'][i % 3]; ctx.globalAlpha = 0.25 + G.day * 0.6; ctx.fillRect(x | 0, y | 0, Math.sin(t * 5 + i) > 0 ? 3 : 2, 2); }
+    ctx.globalAlpha = 1;
+  }
   function draw() {
+    if (W3) { draw3(); return; }
     const p = G.p, m = G.m, shx = G.shake ? rand(-G.shake, G.shake) * 0.5 : 0, shy = G.shake ? rand(-G.shake, G.shake) * 0.5 : 0;
     if (mode === 'menu') { camX = Math.round(G.cam.x - VW / 2); camY = Math.round(G.cam.y - VH / 2); } else {
     camX = Math.round(clamp(G.cam.x - VW / 2, Math.min(0, (m.W * T - VW) / 2), Math.max((m.W * T - VW) / 2, m.W * T - VW)) + shx); camY = Math.round(clamp(G.cam.y - VH / 2, Math.min(0, (m.H * T - VH) / 2), Math.max((m.H * T - VH) / 2, m.H * T - VH)) + shy); }
@@ -433,7 +549,7 @@
       if (t === 6) { const near = hyp(p.x - o * T - 12, p.y - gy * T - 12) < 20 && p.moving, f = near ? (Math.floor(G.t * 9) % 3) : Math.round(1 + Math.sin(G.t * 1.4 + o * 0.6 + gy * 0.35)), s = A.props.grass[(o * 7 + gy * 3) & 3]; ctx.drawImage(s, f * 32, 0, 32, 30, sx(o * T) - 4, sy((gy + 1) * T) - 28, 32, 30); continue; }
       if (t === 7) { ctx.globalAlpha = o.a; ctx.drawImage(o.c, sx(o.h.x * T) - 8, sy(o.h.y * T) - 20); ctx.globalAlpha = 1; continue; }
       if (t === 0 && m.town) {
-        const V = A.props[o.type], s = o.type === 'fire' ? V[Math.floor(G.t * 8) & 3] : V[o.id % V.length], hide = o.type === 'tree' && p.y < key && p.y > key - 96 && Math.abs(p.x - o.x * T - 12) < 40, wob = o === m.generator && G.power && !calm ? Math.floor(G.t * 20) % 2 : 0;
+        const V = A.props[o.type]; if (!V) { A.box(ctx, '#7f857f', sx(o.x * T) + 6, sy(o.y * T) + 4, 12, 18); continue; } const s = o.type === 'fire' ? V[Math.floor(G.t * 8) & 3] : V[o.id % V.length], hide = o.type === 'tree' && p.y < key && p.y > key - 96 && Math.abs(p.x - o.x * T - 12) < 40, wob = o === m.generator && G.power && !calm ? Math.floor(G.t * 20) % 2 : 0;
         if (hide) ctx.globalAlpha = 0.45; ctx.drawImage(s, Math.round(sx((o.x + o.w / 2) * T) - s.width / 2), sy((o.y + o.h) * T) - s.height + wob); ctx.globalAlpha = 1; continue;
       }
       if (t === 0) { const s = A.props[o.type][o.id % 3]; let dx = 0; if (o === p.hide && p.held === false && G.danger > 0.3) dx = Math.round(Math.sin(G.t * 30) * 0.5); ctx.drawImage(s, sx(o.x * T) + dx, sy((o.y + o.h) * T) - s.height); if (o === m.generator && G.power) { A.box(ctx, '#7cf08a', sx(o.x * T) + 33, sy((o.y + 1) * T) - 16, 3, 3); } }
@@ -555,12 +671,12 @@ function fuseIcons() { const f = $('#fuses'); f.textContent = ''; for (const k o
     for (const b of ['#bMute', '#bMute2']) $(b).textContent = 'Sound: ' + (muted ? 'off' : 'on');
   }
   // The menu shows a live, harmless scene from a random ward.
-  function attract() { const k = diff; diff = 'quiet'; const keep = mode; newGame((Math.random() * 1e6) | 0); diff = k; mode = keep; tipTimers.forEach(clearTimeout); $('#banner').style.opacity = 0; $('#log').textContent = ''; if (G.m.town) { const q = G.m.camp; G.p.x = G.m.fire.x * T + 50; G.p.y = G.m.fire.y * T + 34; G.day = 0.45; G.demo = q; } setHud(false); show('menu'); for (let i = 0; i < 4; i++) { const w = wander({ x: G.p.x, y: G.p.y }, 5); G.zs.push(Object.assign(spawn('walker', 7) || {}, {})); const z = G.zs.pop(); z.x = w.x; z.y = w.y; } }
+  function attract() { const k = diff; diff = 'quiet'; const keep = mode; newGame((Math.random() * 1e6) | 0); diff = k; mode = keep; tipTimers.forEach(clearTimeout); $('#banner').style.opacity = 0; $('#log').textContent = ''; if (G.m.town) { const q = G.m.camp; G.p.x = G.m.fire.x * T + 50; G.p.y = G.m.fire.y * T + 34; G.day = W3 ? 0.3 : 0.45; G.demo = q; } setHud(false); show('menu'); for (let i = 0; i < 4; i++) { const w = wander({ x: G.p.x, y: G.p.y }, 5); G.zs.push(Object.assign(spawn('walker', 7) || {}, {})); const z = G.zs.pop(); z.x = w.x; z.y = w.y; } }
   function end() {
     const won = G.over === 'won'; mode = 'end'; setHud(false); tipTimers.forEach(clearTimeout); store.set('runs', store.get('runs', 0) + 1);
     const k = bestKey(), old = store.get(k, 0), rec = won && (!old || G.t < old); if (rec) store.set(k, Math.round(G.t));
     $('#endT').textContent = won ? 'You got out' : 'You are one of them'; $('#endP').textContent = won ? (rec ? 'A new best escape.' : G.L.won) : G.why + '.';
-    const s = [['Time', clock(G.t)], [G.m.town ? 'Parts' : 'Fuses', G.found + ' of ' + G.L.need], ['Put down', G.kills], ['Times hidden', G.hides]], dl = $('#endS'); dl.textContent = ''; for (const [a, b] of s) { const x = document.createElement('dt'), y = document.createElement('dd'); x.textContent = a; y.textContent = b; dl.append(x, y); }
+    const s = [['Time', clock(G.t)], [G.m.town ? 'Parts' : 'Fuses', G.found + ' of ' + G.L.need], ['Put down', G.kills], ['Times hidden', G.hides]].concat(W3 ? [['Survivors saved', G.saved + ' of 3']] : []), dl = $('#endS'); dl.textContent = ''; for (const [a, b] of s) { const x = document.createElement('dt'), y = document.createElement('dd'); x.textContent = a; y.textContent = b; dl.append(x, y); }
     G.next = won && level === 'ward'; $('#bAgain').textContent = G.next ? 'On to the town' : won ? 'Go back in' : 'Try again'; show('end');
   }
   function pause() {
@@ -569,14 +685,14 @@ function fuseIcons() { const f = $('#fuses'); f.textContent = ''; for (const k o
     for (let y = 0; y < m.H; y++) for (let x = 0; x < m.W; x++) { const i = y * m.W + x; if (!G.seen[i] && !m.town) continue; if (m.town && m.gt[i] !== 4) { A.box(g, m.g[i] === 0 ? '#6d6a3e' : ['#b9b07a', '#8d8674', '#d9ccaa', '#c4a272'][m.gt[i]], x * s, y * s, s, s); if (m.block[i]) A.box(g, '#7d7a48', x * s + 1, y * s + 1, s - 2, s - 2); continue; } A.box(g, m.g[i] === 0 ? '#4a3a24' : m.g[i] === 2 ? '#8a5a2a' : '#e6d8b2', x * s, y * s, s, s); if (m.block[i]) A.box(g, '#b09a6c', x * s + 1, y * s + 1, s - 2, s - 2); }
     for (const [o, col] of [[m.generator, '#b8862e'], [m.shutter, '#2f7a4d']]) if (m.town || G.seen[o.y * m.W + o.x]) A.box(g, m.town ? '#b3262b' : col, o.x * s - 2, o.y * s - 2, o.w * s + 4, s + 4);
     const x = G.p.x / T * s, y = G.p.y / T * s; A.box(g, '#000', x - 5, y - 5, 10, 10); A.box(g, '#fff', x - 3, y - 3, 6, 6);
-    $('#mapKey').textContent = m.town ? 'White: you. Red: the car. Parts are inside the houses.' : 'White: you. Gold: generator. Green: ambulance bay. Only places you have seen are drawn.';
+    if (yaw) { const src = A.cv(c.width, c.height)[0], co = Math.cos(yaw), si = Math.sin(yaw), w = c.width, h = c.height; src.getContext('2d').drawImage(c, 0, 0); c.width = Math.ceil(w * co + h * si); c.height = Math.ceil(w * si + h * co); g.imageSmoothingEnabled = false; g.translate(c.width / 2, c.height / 2); g.rotate(yaw); g.drawImage(src, -w / 2, -h / 2); } c.style.background = yaw ? 'none' : ''; c.style.borderColor = yaw ? 'transparent' : ''; $('#mapKey').textContent = m.town ? 'White: you. Red: the truck. Parts are inside the houses.' : 'White: you. Gold: generator. Green: ambulance bay. Only places you have seen are drawn.';
   }
   function resume() { if (mode !== 'pause') return; Sfx.resume(); mode = 'play'; show(null); last = 0; }
   function letGo() { stick.id = null; $('#stick').style.display = 'none'; for (const k in keys) keys[k] = false; if (G) G.holdBreath = false; }
   function setMute() { muted = !muted; store.set('muted', muted); Sfx.mute(muted); drawMenuUi(); }
 
   /* ================= input ================= */
-  const HOW = () => [level === 'ward' ? 'Find 5 fuses, fit them in the generator, then escape by the ambulance bay.' : 'Find the battery, fuel, keys and wheel in the houses. Fix the red car, hold out while it warms up, then drive.', 'Everything hunts by sight and sound. Running is loud. Crouching is silent, and makes you harder to see.', 'The yellow bar over a zombie is how close it is to noticing you. Red means run.', 'Hide in lockers and under beds, but not while one is watching. Hold your breath (' + (touch ? 'the first button' : 'Q or Space') + ') if it searches nearby.', 'Crouch in tall grass and they will walk right past.', 'Hit one from behind before it notices and it dies silently.', 'The bandaged ones are blind. Crouch past them, or throw a bottle.', 'A gunshot wakes the whole floor.'].concat(touch ? [] : ['WASD move, Shift run, C crouch, E use, left click or J pipe, right click or 1 pistol, 2 bottle, 3 bandage, F torch, Esc map.']);
+  const HOW = () => [level === 'ward' ? 'Find 5 fuses, fit them in the generator, then escape by the ambulance bay.' : 'Find the battery, fuel, keys and wheel in the houses. Fix the red truck, hold out while it warms up, then drive.', 'Everything hunts by sight and sound. Running is loud. Crouching is silent, and makes you harder to see.', 'The yellow bar over a zombie is how close it is to noticing you. Red means run.', 'Hide in lockers and under beds, but not while one is watching. Hold your breath (' + (touch ? 'the first button' : 'Q or Space') + ') if it searches nearby.', 'Crouch in tall grass and they will walk right past.'].concat(level === 'ward' ? [] : ['Scavengers search the houses. Ask one to join you: they fight at your side, and you can drive them out.', 'Rest by the campfire to heal. The campers shoot what comes close, while their bullets last.'], [ 'Hit one from behind before it notices and it dies silently.', 'The bandaged ones are blind. Crouch past them, or throw a bottle.', 'A gunshot wakes everything near.']).concat(touch ? [] : ['WASD move, Shift run, C crouch, E use, left click or J pipe, right click or 1 pistol, 2 bottle, 3 bandage, F torch, Esc map.']);
   $('#bPlay').onclick = $('#bAgain').onclick = () => { if (mode === 'end' && G.next) { level = 'town'; store.set('level', level); } Sfx.start(); Sfx.mute(muted); newGame(); };
   $('#bHow').onclick = () => { const u = $('#howList'); u.textContent = ''; for (const s of HOW()) { const l = document.createElement('li'); l.textContent = s; u.appendChild(l); } show('how'); };
   $('#bHowBack').onclick = () => show('menu'); $('#bMute').onclick = $('#bMute2').onclick = setMute; $('#bResume').onclick = resume; $('#bPause').onclick = pause;
@@ -598,11 +714,11 @@ function fuseIcons() { const f = $('#fuses'); f.textContent = ''; for (const k o
     if (e.pointerType === 'mouse') { if (touch) setTouch(false); mouse.on = true; [mouse.x, mouse.y] = local(e); fire(e.button === 2 ? 'shoot' : 'melee'); return; }
     if (!touch) setTouch(true);
     if (stick.id !== null || e.clientX > innerWidth * 0.6) return;
-    stick.id = e.pointerId; stick.x = e.clientX; stick.y = e.clientY; stick.dx = stick.dy = 0; const s = $('#stick'); s.style.display = 'block'; s.style.left = e.clientX + 'px'; s.style.top = e.clientY + 'px'; knob.style.transform = ''; s.classList.remove('run');
+    stick.id = e.pointerId; stick.x = e.clientX; stick.y = e.clientY; stick.dx = stick.dy = 0; stick.run = false; const s = $('#stick'); s.style.display = 'block'; s.style.left = e.clientX + 'px'; s.style.top = e.clientY + 'px'; knob.style.transform = ''; s.classList.remove('run');
   });
   addEventListener('pointermove', e => {
     if (e.pointerType === 'mouse') { mouse.on = true; [mouse.x, mouse.y] = local(e); return; }
-    if (e.pointerId !== stick.id) return; let x = (e.clientX - stick.x) / ST, y = (e.clientY - stick.y) / ST; const d = hyp(x, y); if (d > 1) { x /= d; y /= d; } stick.dx = x; stick.dy = y; knob.style.transform = 'translate(' + x * ST + 'px,' + y * ST + 'px)'; $('#stick').classList.toggle('run', hyp(x, y) > 0.97);
+    if (e.pointerId !== stick.id) return; let x = (e.clientX - stick.x) / ST, y = (e.clientY - stick.y) / ST; const d = hyp(x, y); stick.run = d > (stick.run ? 1.25 : 1.5); if (d > 1) { x /= d; y /= d; } stick.dx = x; stick.dy = y; knob.style.transform = 'translate(' + x * ST + 'px,' + y * ST + 'px)'; $('#stick').classList.toggle('run', stick.run);
   });
   const up = e => { if (e.pointerId === stick.id) { stick.id = null; $('#stick').style.display = 'none'; } if (G && e.pointerId === G.breathId) G.holdBreath = false; };
   addEventListener('pointerup', up); addEventListener('pointercancel', up); addEventListener('contextmenu', e => e.preventDefault());
@@ -614,13 +730,22 @@ function fuseIcons() { const f = $('#fuses'); f.textContent = ''; for (const k o
 
   /* ================= loop ================= */
   let last = 0;
-  function demo(dt) { const p = G.p; G.t += dt; p.a += dt * 0.35; p.dir = dirOf(p.a); for (const z of G.zs) { z.see = 0; z.st = 'patrol'; z.flash = 0; z.mark = 0; if (z.wait > 0) z.wait -= dt; else { if (!z.goal) z.goal = wander(hyp(z.x - p.x, z.y - p.y) > 150 ? { x: p.x, y: p.y } : z, 5); if (goTo(z, z.goal.x, z.goal.y, z.k.slow, dt)) { z.goal = null; z.wait = rand(0.3, 2); } } } const wide = VW > VH; G.cam.x = p.x - (wide ? VW * 0.22 : 0); G.cam.y = p.y + (wide ? 0 : VH * 0.24); }
+  function demo(dt) { const p = G.p; G.t += dt; p.a += dt * 0.35; p.dir = dirOf(p.a); for (const z of G.zs) { z.see = 0; z.st = 'patrol'; z.flash = 0; z.mark = 0; if (z.wait > 0) z.wait -= dt; else { if (!z.goal) z.goal = wander(hyp(z.x - p.x, z.y - p.y) > 150 ? { x: p.x, y: p.y } : z, 5); if (goTo(z, z.goal.x, z.goal.y, z.k.slow, dt)) { z.goal = null; z.wait = rand(0.3, 2); } } } const wide = VW > VH; if (W3) { const c = Math.cos(yaw), s = Math.sin(yaw), ox = wide ? -96 : 0, oy = wide ? 0 : 96; G.cam.x = p.x + ox * c + oy * s; G.cam.y = p.y + oy * c - ox * s; } else { G.cam.x = p.x - (wide ? VW * 0.22 : 0); G.cam.y = p.y + (wide ? 0 : VH * 0.24); } }
+  // Watch the real frame rate and give up detail, a step at a time, if the device cannot keep up.
+  let slow = { n: 0, sum: 0, level: 0, on: null };
+  function pace(ms) {
+    if (!W3 || mode !== 'play') { slow.n = slow.sum = 0; return; }
+    if (slow.on !== G) { slow.on = G; draw(); for (let i = 1; i <= Math.min(2, slow.level); i++) WD.ease(i); if (slow.level > 2) resize(); }
+    if (ms > 250) return; slow.sum += ms; if (++slow.n < 90) return; const a = slow.sum / slow.n; slow.n = slow.sum = 0;
+    if (a > 30 && slow.level < 3) { slow.level++; if (slow.level < 3) WD.ease(slow.level); else resize(); }
+  }
   function frame(t) {
+    if (last) pace(t - last);
     requestAnimationFrame(frame); let dt = last ? Math.min(0.1, (t - last) / 1000) : 0.016; last = t; if (!G) return;
     if (mode === 'play') { if (G.stop > 0) { G.stop -= dt; dt = 0; } while (dt > 0 && mode === 'play') { const s = Math.min(dt, 1 / 40); update(s); dt -= s; } draw(); }
     else if (mode === 'menu') { demo(Math.min(dt, 0.05)); G.aimAt = null; draw(); }
     else if (mode === 'end') draw();
   }
   A.ready.then(() => { resize(); Sfx.mute(muted); menu(); requestAnimationFrame(frame); });
-  window.Rotward = { setLevel(k) { level = k; }, get G() { return G; }, get mode() { return mode; }, newGame, update, draw, fire, hurtZ, keys, spawn, DIFF };
+  window.Rotward = { setLevel(k) { level = k; }, set yaw(v) { yaw = v; }, set flat(v) { use3d = !v; }, set sky(v) { forceSky = v; }, get G() { return G; }, get mode() { return mode; }, newGame, update, draw, fire, hurtZ, keys, spawn, DIFF };
 })();

@@ -3,9 +3,10 @@ const { chromium } = require('playwright'), path = require('path');
 async function part(b, name, seeds) {
   const p = await b.newPage({ viewport: { width: 915, height: 412 } }), errs = [];
   p.on('pageerror', e => errs.push(e.stack));
+  if (!/town[CD]/.test(name)) await p.addInitScript(() => { try { localStorage.setItem('rotward.level', '"ward"'); } catch (e) { /* blank page */ } });
   await p.goto('file://' + path.resolve(__dirname, '../www/index.html')); await p.waitForTimeout(300);
   const r = await p.evaluate(([name, seeds]) => {
-    Rotward.setLevel(name.startsWith('town') ? 'town' : 'ward'); const R = Rotward, L = Logic, out = {}, step = n => { for (let i = 0; i < n && R.mode === 'play'; i++) R.update(1 / 40); };
+    Rotward.setLevel(name.startsWith('town') ? 'town' : 'ward'); const d3 = name === 'townC' || name === 'townD'; Rotward.flat = !d3; const R = Rotward, L = Logic, out = {}, step = n => { for (let i = 0; i < n && R.mode === 'play'; i++) R.update(1 / 40); };
     const clear = () => { for (const k in R.keys) R.keys[k] = false; };
     // Walk to a tile with real key presses, along the real map.
     function walkTo(x, y, god, run, lim) {
@@ -17,8 +18,8 @@ async function part(b, name, seeds) {
       } clear();
     }
     const play = (seed, god, run) => {
-      R.newGame(seed); const G = R.G;
-      while (G.items.some(i => i.type === 'fuse') && R.mode === 'play' && !G.over) { const f = G.items.filter(i => i.type === 'fuse').sort((a, c) => Math.hypot(a.x - G.p.x, a.y - G.p.y) - Math.hypot(c.x - G.p.x, c.y - G.p.y))[0], n = G.found; walkTo(Math.floor(f.x / 24), Math.floor(f.y / 24), god, run); if (G.found === n) break; }
+      R.newGame(seed); R.yaw = 0; const G = R.G; if (d3) { R.draw(); if (!World.ok) throw new Error('no 3D'); }
+      while (G.items.some(i => i.type === 'fuse') && R.mode === 'play' && !G.over) { const f = G.items.filter(i => i.type === 'fuse').sort((a, c) => Math.hypot(a.x - G.p.x, a.y - G.p.y) - Math.hypot(c.x - G.p.x, c.y - G.p.y))[0], n = G.found; walkTo(Math.floor(f.x / 24), Math.floor(f.y / 24), god, run); if (G.found === n) break; if (d3) R.draw(); }
       for (const o of [G.m.generator, G.m.shutter]) { if (G.over || G.found < G.L.need) break; walkTo(o.x, o.y, god, run); R.fire('act'); for (let i = 0; i < (G.m.town ? 1500 : 200) && R.mode === 'play'; i++) { if (god) { G.p.hp = 100; G.p.inv = 1; } R.update(1 / 40); } }
       step(200); return { over: G.over, found: G.found, power: G.power, t: Math.round(G.t), kills: G.kills, hp: G.p.hp, why: G.why };
     };
@@ -37,11 +38,11 @@ async function part(b, name, seeds) {
   await p.close(); if (errs.length) throw new Error(name + ': ' + errs.join()); return r;
 }
 (async () => {
-  const b = await chromium.launch();
-  const P = { escapeA: [11, 42], escapeB: [77, 123], escapeC: [900, 31], careless: [1, 2, 3, 4, 5, 6], calm: [1, 2, 3, 4, 5, 6], townA: [3, 8], townB: [21, 64], townC: [90, 5], rules: [] }, o = {};
+  const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+  const P = { escapeA: [11, 42], escapeB: [77, 123], escapeC: [900, 31], careless: [1, 2, 3, 4, 5, 6], calm: [1, 2, 3, 4, 5, 6], townA: [3, 8], townB: [21, 64], townC: [90], townD: [5], rules: [] }, o = {};
   await Promise.all(Object.keys(P).map(async k => { o[k] = await part(b, k, P[k]); }));
   const row = e => [e.over || 'stuck', e.found + ' found', e.t + 's', e.why || ''].join(' ');
   for (const k in P) console.log(k, k === 'rules' ? JSON.stringify(o[k]) : o[k].map(row).join(' | '));
-  const r = o.rules, ok = [...o.escapeA, ...o.escapeB, ...o.escapeC, ...o.townA, ...o.townB, ...o.townC].every(e => e.over === 'won') && r.seesFront === 'chase' && r.missesBehind === 'patrol' && r.listenerIgnoresStill === 'patrol' && r.sneakKill && r.bottleLures === 'look' && r.hideSeen.was && !r.hideSeen.still && r.hideUnseen.was && r.hideUnseen.still;
+  const r = o.rules, ok = [...o.escapeA, ...o.escapeB, ...o.escapeC, ...o.townA, ...o.townB, ...o.townC, ...o.townD].every(e => e.over === 'won') && r.seesFront === 'chase' && r.missesBehind === 'patrol' && r.listenerIgnoresStill === 'patrol' && r.sneakKill && r.bottleLures === 'look' && r.hideSeen.was && !r.hideSeen.still && r.hideUnseen.was && r.hideUnseen.still;
   console.log(ok ? 'PASS' : 'FAIL'); await b.close(); process.exit(ok ? 0 : 1);
 })().catch(e => { console.error(e); process.exit(1); });

@@ -14,3 +14,6 @@ test('crouching in tall grass hides you at a distance', () => {
   const b = { los: true, dist: 60, angle: 0, light: true, crouch: true };
   assert.ok(L.noticeRate(b) > 0); assert.equal(L.noticeRate({ ...b, grass: true }), 0);
 });
+test('every town has a graveyard, one lit house and four houses to search', () => {
+  for (let s = 1; s <= 30; s++) { const m = L.generateTown(s * 7); assert.equal(m.houses.length, 4); assert.ok(m.props.filter(p => p.type === 'grave').length > 5); assert.equal(m.houses.filter(h => h.lit).length, 1); }
+});

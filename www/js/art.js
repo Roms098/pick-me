@@ -84,6 +84,7 @@
     search: icon(g => { box(g, '#a7b0ae', 3, 2, 7, 7); box(g, '#2e454a', 4, 3, 5, 5); box(g, '#7fa3a8', 5, 4, 2, 2); for (let i = 0; i < 5; i++) box(g, '#8a6542', 9 + i, 8 + i, 2, 2); }),
     power: icon(g => { box(g, '#f2cf62', 8, 1, 4, 4); box(g, '#f2cf62', 6, 4, 4, 4); box(g, '#ffe9a0', 4, 7, 8, 2); box(g, '#f2cf62', 7, 9, 3, 3); box(g, '#f2cf62', 5, 11, 3, 4); }),
     exit: icon(g => { box(g, '#2f7a4d', 1, 3, 14, 10); box(g, '#d9ecd9', 3, 7, 7, 2); box(g, '#d9ecd9', 8, 5, 2, 6); box(g, '#d9ecd9', 10, 6, 2, 4); box(g, '#d9ecd9', 12, 7, 1, 2); }),
+    talk: icon(g => { box(g, '#e6dcc0', 1, 2, 14, 9); box(g, '#e6dcc0', 3, 11, 4, 3); box(g, '#5f5340', 4, 5, 8, 1); box(g, '#5f5340', 4, 8, 6, 1); }),
     breath: icon(g => { box(g, '#9fb9c4', 1, 4, 10, 2); box(g, '#9fb9c4', 10, 2, 3, 3); box(g, '#9fb9c4', 1, 8, 13, 2); box(g, '#9fb9c4', 3, 12, 8, 2); box(g, '#9fb9c4', 10, 10, 2, 3); }),
   };
 
@@ -125,7 +126,7 @@
   }
   /* ---------- the town ---------- */
   const SIDING = [['#8a4434', '#5e2c24'], ['#a9a795', '#77766a'], ['#5d7684', '#3f5360'], ['#8a8254', '#5f5a38']], ROOFS = ['#5a2b26', '#3c4452', '#4a3a30', '#2f4340'];
-  function paintTown(m) {
+  function paintTown(m, flat, sky) {
     const [c, g] = cv(m.W * T, m.H * T), I = (x, y) => y * m.W + x, rr = Logic.rng(m.seed + 5), q = (a, b) => a + Math.floor(rr() * (b - a + 1)), { GRASS, ROAD, WALK, DIRT, INDOOR } = Logic.GROUND;
     const vn = (x, y, s) => { const h = (a, b) => { const k = Math.sin(a * 127.1 + b * 311.7 + s * 17.3 + m.seed) * 43758.5; return k - Math.floor(k); }, X = Math.floor(x), Y = Math.floor(y), u = x - X, v = y - Y, e = u * u * (3 - 2 * u), f = v * v * (3 - 2 * v); return (h(X, Y) * (1 - e) + h(X + 1, Y) * e) * (1 - f) + (h(X, Y + 1) * (1 - e) + h(X + 1, Y + 1) * e) * f; };
     const GR = ['#3b4a26', '#46572b', '#536331', '#617038', '#77733a', '#8a7236'], LEAF = ['#8a5a24', '#a8742c', '#6e4420', '#b98a3a'];
@@ -151,6 +152,7 @@
       if (t !== GRASS && t !== INDOOR) for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (at(x + a, y + b) === GRASS) for (let i = 0; i < 12; i++) { const d = q(0, 7), o = q(0, 22); box(g, GR[q(0, 4)], a > 0 ? X + 23 - d : a < 0 ? X + d : X + o, b > 0 ? Y + 23 - d : b < 0 ? Y + d : Y + o, 2, 2); }
       if (t !== INDOOR && vn(x / 4, y / 4, 8) > 0.55) for (let i = 0; i < 13; i++) box(g, LEAF[q(0, 3)], X + q(0, 22), Y + q(0, 22), q(1, 2), q(1, 2));
     }
+    if (flat) { wear(g, m, sky, vn, rr, q); for (let i = 0; i < 46; i++) { const x = q(3, m.W - 4), y = q(3, m.H - 4); if (m.g[I(x, y)] === 1) splat(g, x * T + 12, y * T + 12, 0.5 + rr(), 0.7, m); } return c; }
     // House walls. Windows are see-through, so they also let you look in and out.
     for (const h of m.houses) {
       const P = SIDING[h.style];
@@ -166,6 +168,23 @@
     // The treeline around the edge of the map.
     for (let y = 0; y < m.H; y++) for (let x = 0; x < m.W; x++) if (m.g[I(x, y)] === 0 && at(x, y) !== INDOOR && (x < 2 || x > m.W - 3 || y < 2 ? rr() < 0.55 : rr() < 0.5)) { const s = props.tree[q(0, 2)]; g.drawImage(s, x * T + 12 - s.width / 2 + q(-6, 6), y * T + 20 - s.height + q(-4, 8)); }
     return c;
+  }
+  // Years of neglect for the 3D town: earth and weeds break through the road, slabs go missing, zebra crossings fade, snow settles.
+  function wear(g, m, sky, vn, rr, q) {
+    const { GRASS, ROAD, WALK, DIRT, INDOOR } = Logic.GROUND, at = (x, y) => m.gt[y * m.W + x], isR = (x, y) => at(x, y) === ROAD, snow = sky === 'snow';
+    for (let y = 2; y < m.H - 2; y++) for (let x = 2; x < m.W - 2; x++) { // crossings where a pavement meets the junction
+      if (!isR(x, y)) continue; const hor = !isR(x, y - 5 < 0 ? 0 : y - 5) && !isR(x, Math.min(m.H - 1, y + 5)), ver = !isR(Math.max(0, x - 5), y) && !isR(Math.min(m.W - 1, x + 5), y); let near = 0; if (hor && !ver) for (const d of [-2, 2]) if (at(x + d * 1, y - 5) === WALK || false) near++;
+      const J = (a, b) => isR(a, b) && isR(a, Math.max(0, b - 6)) && isR(a, Math.min(m.H - 1, b + 6)) && isR(Math.max(0, a - 6), b) && isR(Math.min(m.W - 1, a + 6), b);
+      if (!J(x, y) && (J(x + 2, y) || J(x - 2, y))) for (let i = 0; i < 2; i++) if (rr() < 0.9) box(g, '#a9a695', x * T + 1, y * T + i * 12 + 2, 23, 6); if (!J(x, y) && (J(x, y + 2) || J(x, y - 2))) for (let i = 0; i < 2; i++) if (rr() < 0.9) box(g, '#a9a695', x * T + i * 12 + 2, y * T + 1, 6, 23);
+    }
+    const EARTH = ['#5b4128', '#6a4b2c', '#7a5a33', '#8a6a3a'], WEED = ['#4f5f2c', '#63702f', '#7c7f38'];
+    for (let y = 4; y < m.H * T - 4; y += 2) for (let x = 4; x < m.W * T - 4; x += 2) {
+      const t = at(Math.floor(x / T), Math.floor(y / T)); if (t === INDOOR || m.g[Math.floor(y / T) * m.W + Math.floor(x / T)] === 0) continue;
+      const a = vn(x / 46, y / 46, 21) * 0.55 + vn(x / 17, y / 17, 22) * 0.3 + vn(x / 6, y / 6, 23) * 0.15, lim = t === ROAD ? 0.6 : t === WALK ? 0.58 : 0.66;
+      if (snow) { const s = vn(x / 40, y / 40, 31) * 0.6 + vn(x / 9, y / 9, 32) * 0.4; if (s > (t === ROAD ? 0.3 : 0.24)) box(g, ['#dfe5f2', '#e8edf7', '#f1f4fa'][Math.min(2, Math.floor(s * 3.4 + rr() * 0.5) % 3)], x, y, 2, 2); else if (s > (t === ROAD ? 0.26 : 0.2)) box(g, '#b9bfcc', x, y, 2, 2); continue; }
+      if (a > lim) { const d = a - lim, w = vn(x / 13, y / 13, 24); box(g, d < 0.012 ? '#3a2c1e' : w > 0.56 && d > 0.03 ? WEED[q(0, 2)] : EARTH[Math.min(3, Math.floor(w * 3.4 + rr() * 0.8))], x, y, 2, 2); }
+      else if (t === DIRT && rr() < 0.05) box(g, '#8c6c42', x, y, 2, 1);
+    }
   }
   // Long evening shadows, drawn solid once and faded in and out with the sun.
   function paintShadows(m) {

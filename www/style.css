@@ -5,9 +5,9 @@
 html,body{height:100%;background:#08080a;color:var(--ink);font:20px/1.25 Jersey,monospace;overflow:hidden;overscroll-behavior:none}
 body{position:fixed;inset:0}
 [hidden]{display:none!important}
-#app,#view,#hud,#hurt{position:absolute;inset:0;width:100%;height:100%}
+#app,#world,#view,#hud,#hurt{position:absolute;inset:0;width:100%;height:100%}
 #app{user-select:none;-webkit-user-select:none;touch-action:none}
-#view{image-rendering:pixelated}
+#world,#view{image-rendering:pixelated}
 #hurt{pointer-events:none;opacity:0;background:radial-gradient(ellipse at center,transparent 45%,rgba(150,10,20,.75))}
 #hud{pointer-events:none}
 button{font:inherit;color:var(--ink);background:#1c1a18;border:2px solid var(--edge);box-shadow:inset 0 0 0 2px #0c0b0a;padding:8px 16px;min-height:48px;cursor:pointer}
@@ -18,8 +18,8 @@ button:focus-visible{outline:2px solid #fff;outline-offset:2px}
 .bar i{display:block;height:100%;width:100%}
 .hp i{background:linear-gradient(#cf2a33 45%,#8d1119 45%)}.st i{background:linear-gradient(#d8a93a 45%,#93691a 45%)}
 .bar b{position:absolute;inset:0;text-align:center;font-weight:400;font-size:18px;line-height:18px;text-shadow:1px 1px 0 #000}
-.fuses{display:flex;gap:2px}.fuses canvas{width:24px;height:24px;image-rendering:pixelated;opacity:.22}.fuses canvas.on{opacity:1}
-#log{position:absolute;left:calc(10px + var(--l));top:calc(96px + var(--t));width:min(300px,44vw);font-size:18px;text-shadow:1px 1px 0 #000,0 0 4px #000}
+.fuses{display:flex;gap:2px}.fuses canvas{width:28px;height:28px;padding:3px;image-rendering:pixelated;background:rgba(10,9,8,.72);border:2px solid #3a342a;filter:grayscale(1) brightness(.6)}.fuses canvas.on{filter:none;border-color:var(--gold)}
+#log{position:absolute;left:calc(10px + var(--l));top:calc(102px + var(--t));width:min(300px,44vw);font-size:18px;text-shadow:1px 1px 0 #000,0 0 4px #000}
 #log p{transition:opacity 1s;color:var(--ink)}#log p.bad{color:#e5585c}#log p.good{color:#9cc47e}
 #goal{position:absolute;right:calc(70px + var(--r));top:calc(10px + var(--t));text-align:right;max-width:46vw;text-shadow:1px 1px 0 #000,0 0 4px #000}
 #goal{padding:4px 10px;background:rgba(10,9,8,.55)}#log p{width:fit-content;padding:0 6px;background:rgba(10,9,8,.5)}
@@ -45,7 +45,7 @@ button:focus-visible{outline:2px solid #fff;outline-offset:2px}
 #menu{background:linear-gradient(90deg,rgba(5,5,7,.75) 30%,transparent 62%)}
 .screen{position:absolute;inset:0;display:flex;padding:calc(12px + var(--t)) calc(12px + var(--r)) calc(12px + var(--b)) calc(12px + var(--l));overflow:auto;touch-action:pan-y}
 #how,#pause,#end{background:rgba(5,5,7,.6)}
-.panel{margin:auto;width:min(460px,100%);padding:18px 22px;background:rgba(17,15,14,.94);border:3px solid var(--edge);box-shadow:inset 0 0 0 3px #0a0908,0 0 60px #000;text-align:center}
+.panel{margin:auto;width:min(460px,100%);padding:18px 22px;background:rgba(17,15,14,.94);border:3px solid var(--edge);box-shadow:inset 0 0 0 3px #0a0908,0 14px 44px rgba(0,0,0,.7);text-align:center}
 .panel.title{margin:auto auto auto max(0px,calc(50% - 560px));background:none;border:0;box-shadow:none;text-shadow:2px 2px 0 #000}
 .panel.wide{width:min(620px,100%)}
 h1{font:clamp(64px,min(17vh,21vw),132px)/.85 Jacquard,serif;color:#c31826;text-shadow:4px 4px 0 #1a0406}
@@ -59,7 +59,7 @@ h1{font-weight:400}
 ul{text-align:left;padding-left:20px;margin-bottom:12px}li{margin-bottom:5px}
 #map{width:100%;max-height:48vh;object-fit:contain;image-rendering:pixelated;background:#cdbb92;border:2px solid var(--edge)}
 dl{display:grid;grid-template-columns:auto auto;gap:2px 24px;justify-content:center;margin:8px 0 14px;text-align:left}dt{color:#b3ab95}dd{color:var(--gold);text-align:right}
-@media (max-height:430px){#bar{grid-template-columns:repeat(3,52px)}#bar button{width:52px;height:52px}#bar canvas{width:34px;height:34px}#log{top:88px;font-size:17px}.panel{padding:10px 20px}.lead{margin:2px 0 6px}h1{font-size:76px}h2{font-size:42px}.sub{margin:4px 0}}
+@media (max-height:430px){#bar{grid-template-columns:repeat(3,52px)}#bar button{width:52px;height:52px}#bar canvas{width:34px;height:34px}#log{top:98px;font-size:17px}.panel{padding:10px 20px}.lead{margin:2px 0 6px}h1{font-size:76px}h2{font-size:42px}.sub{margin:4px 0}}
 @media (max-width:700px){#menu{background:linear-gradient(transparent 20%,rgba(5,5,7,.85) 52%)}.panel.title{margin:auto auto 0}}
 @media (max-width:520px){#log{width:60vw}#goal{max-width:42vw;font-size:18px}#bars{width:150px}#banner{font-size:46px}#tip{bottom:230px;max-width:none;width:86vw}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
