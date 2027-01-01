@@ -74,7 +74,7 @@ function pose(w, view, anim, i, n) {
 
 /* ---- drawing the skeleton ---- */
 function render(w, view, anim, i, n) {
-  const k = WHO[w], side = view === 2 || anim === 'die', S = k.big ? 1.5 : 1, W = k.big ? 72 : 48, b = new P.Buf(W, W); b.ox = -W / 2; b.oy = -Math.round(W * 0.84);
+  const k = WHO[w], side = view === 2 || anim === 'die', S = k.big ? 1.5 : 1, W = k.big ? 96 : 48, b = new P.Buf(W, W); b.ox = -W / 2; b.oy = -Math.round(W * 0.84);
   const p = pose(w, view, anim, i, n), q = ([x, y]) => [x * S, y * S], hip = q(p.hip), ch = q(p.ch), hd = q(p.hd), ft = p.ft.map(q), hnd = p.hnd.map(q), g = k.big ? 1.35 : 1;
   const px = (x, y, col) => b.pset(Math.round(x), Math.round(y), col);
   const leg = (f, dim) => { const hx = hip[0] + (side ? (f ? 0.6 : -0.6) : (f ? 2.6 : -2.6)) * S, L = 6.9 * S, kn = side ? P.ik(hx, hip[1], ft[f][0], ft[f][1] - 1.5, L, L, 1) : [(hx + ft[f][0]) / 2 + (f ? 0.5 : -0.5), (hip[1] + ft[f][1]) / 2 - 0.5];
@@ -134,7 +134,7 @@ const meta = {}, sheets = {}, show = process.argv[2];
 for (const w in WHO) {
   const list = w === 'player' ? HUMAN : DEAD, fr = []; meta[w] = { a: {} };
   for (const [a, n] of list) { meta[w].a[a] = { n, at: fr.length }; for (const v of a === 'die' ? [2] : [0, 1, 2]) for (let i = 0; i < n; i++) fr.push(render(w, v, a, i, n)); }
-  const s = P.pack(fr, { cols: 16 }); meta[w].w = s.frame.w; meta[w].h = s.frame.h; meta[w].foot = Math.round((WHO[w].big ? 72 : 48) * 0.84) + 1; sheets[w] = 'data:image/png;base64,' + Buffer.from(P.png(s)).toString('base64');
+  const s = P.pack(fr, { cols: 16 }); meta[w].w = s.frame.w; meta[w].h = s.frame.h; meta[w].foot = Math.round((WHO[w].big ? 96 : 48) * 0.84) + 1; sheets[w] = 'data:image/png;base64,' + Buffer.from(P.png(s)).toString('base64');
   if (show) P.save(s, path.join(show, 'rig-' + w + '.png'));
 }
 if (show) {

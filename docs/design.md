@@ -2,15 +2,17 @@
 
 Zombie hide-and-survive game for browser and Android (Google Play).
 
-**Why:** the owner likes the look of Gorehide (dark top-down pixel RPG) and wants a zombie game in that spirit.
-All names, art, sound and code here are original; nothing is taken from Gorehide.
+**Why:** the owner likes Gorehide (dark top-down pixel RPG) and the Unfallen trailer (outdoor zombie survival, long shadows, warm light), and wants a game in that spirit.
+Names, art and sound here are original; nothing is taken from either game.
 
-**Loop:** wake in a ruined hospital, find 5 fuses, restore power, get out through the ambulance bay.
+**The Town:** search six-block Hollow Creek for a battery, fuel, keys and a wheel, fix the red car, survive 30 seconds while it warms up, drive away. The sun sets over about three minutes. Crouching in tall grass hides you; roofs lift off when you walk in.
+
+**The Ward:** wake in a ruined hospital, find 5 fuses, restore power, get out through the ambulance bay.
 Every fuse wakes another zombie. Restoring power wakes everything, including the Butcher.
 
 **Rules**
 - Zombies hunt by sight and sound. Running is loud, crouching is silent, the torch makes you easier to see.
-- Lockers and beds hide you, unless something saw you get in. Hold your breath while one searches nearby.
+- Lockers, beds, wardrobes, bushes, tents, dumpsters and wrecks hide you, unless something saw you get in. Hold your breath while one searches nearby.
 - Walker: slow. Runner: fast. Listener: blind, superb hearing. Butcher: telegraphed slam (red floor).
 - Pipe costs stamina; from behind on an unaware zombie it kills. Pistol is strong, scarce and very loud.
 - Bottles lure. Bandages heal. Cabinets hold supplies. Layout changes every run; best time is saved per difficulty.

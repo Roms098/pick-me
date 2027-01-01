@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#08080a">
 <title>Rotward</title>
+<meta name="claude:search" content="Rotward, a pixel-art zombie hide-and-survive game: search houses for car parts, hide from the dead, escape before dark.">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -34,7 +35,8 @@
   <section id="menu" class="screen">
     <div class="panel title">
       <h1>Rotward</h1>
-      <p class="lead">The power is out. The patients are not.</p>
+      <p class="lead" id="lead"></p>
+      <div class="row diffs" id="levels"></div>
       <div class="row diffs" id="diffs"></div>
       <p class="sub" id="best"></p>
       <button class="big" id="bPlay">Enter the ward</button>

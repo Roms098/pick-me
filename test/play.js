@@ -5,7 +5,7 @@ async function part(b, name, seeds) {
   p.on('pageerror', e => errs.push(e.stack));
   await p.goto('file://' + path.resolve(__dirname, '../www/index.html')); await p.waitForTimeout(300);
   const r = await p.evaluate(([name, seeds]) => {
-    const R = Rotward, L = Logic, out = {}, step = n => { for (let i = 0; i < n && R.mode === 'play'; i++) R.update(1 / 40); };
+    Rotward.setLevel(name.startsWith('town') ? 'town' : 'ward'); const R = Rotward, L = Logic, out = {}, step = n => { for (let i = 0; i < n && R.mode === 'play'; i++) R.update(1 / 40); };
     const clear = () => { for (const k in R.keys) R.keys[k] = false; };
     // Walk to a tile with real key presses, along the real map.
     function walkTo(x, y, god, run, lim) {
@@ -19,10 +19,10 @@ async function part(b, name, seeds) {
     const play = (seed, god, run) => {
       R.newGame(seed); const G = R.G;
       while (G.items.some(i => i.type === 'fuse') && R.mode === 'play' && !G.over) { const f = G.items.filter(i => i.type === 'fuse').sort((a, c) => Math.hypot(a.x - G.p.x, a.y - G.p.y) - Math.hypot(c.x - G.p.x, c.y - G.p.y))[0], n = G.found; walkTo(Math.floor(f.x / 24), Math.floor(f.y / 24), god, run); if (G.found === n) break; }
-      for (const o of [G.m.generator, G.m.shutter]) { if (G.over || G.found < 5) break; walkTo(o.x, o.y, god, run); R.fire('act'); for (let i = 0; i < 200 && R.mode === 'play'; i++) { if (god) { G.p.hp = 100; G.p.inv = 1; } R.update(1 / 40); } }
+      for (const o of [G.m.generator, G.m.shutter]) { if (G.over || G.found < G.L.need) break; walkTo(o.x, o.y, god, run); R.fire('act'); for (let i = 0; i < (G.m.town ? 1500 : 200) && R.mode === 'play'; i++) { if (god) { G.p.hp = 100; G.p.inv = 1; } R.update(1 / 40); } }
       step(200); return { over: G.over, found: G.found, power: G.power, t: Math.round(G.t), kills: G.kills, hp: G.p.hp, why: G.why };
     };
-    if (name !== 'rules') return seeds.map(s => play(s, name.startsWith('escape'), name === 'careless'));
+    if (name !== 'rules') return seeds.map(s => play(s, /escape|town/.test(name), name === 'careless'));
     // Bench: one zombie in a lit room.
     const scene = (kind, dx, face, opt) => { R.newGame(42); const G = R.G, rm = G.m.start; G.zs.length = 0; G.p.a = 0; const z = R.spawn(kind, 7); z.x = G.p.x + dx; z.y = G.p.y; z.a = face; z.wait = 99; Object.assign(G.p, opt || {}); return [G, z]; };
     let [G, z] = scene('walker', 60, Math.PI); step(60); out.seesFront = z.st;
@@ -38,10 +38,10 @@ async function part(b, name, seeds) {
 }
 (async () => {
   const b = await chromium.launch();
-  const P = { escapeA: [11, 42], escapeB: [77, 123], escapeC: [900, 31], careless: [1, 2, 3, 4, 5, 6], calm: [1, 2, 3, 4, 5, 6], rules: [] }, o = {};
+  const P = { escapeA: [11, 42], escapeB: [77, 123], escapeC: [900, 31], careless: [1, 2, 3, 4, 5, 6], calm: [1, 2, 3, 4, 5, 6], townA: [3, 8], townB: [21, 64], townC: [90, 5], rules: [] }, o = {};
   await Promise.all(Object.keys(P).map(async k => { o[k] = await part(b, k, P[k]); }));
-  const row = e => [e.over || 'stuck', e.found + '/5', e.t + 's', e.why || ''].join(' ');
+  const row = e => [e.over || 'stuck', e.found + ' found', e.t + 's', e.why || ''].join(' ');
   for (const k in P) console.log(k, k === 'rules' ? JSON.stringify(o[k]) : o[k].map(row).join(' | '));
-  const r = o.rules, ok = [...o.escapeA, ...o.escapeB, ...o.escapeC].every(e => e.over === 'won') && r.seesFront === 'chase' && r.missesBehind === 'patrol' && r.listenerIgnoresStill === 'patrol' && r.sneakKill && r.bottleLures === 'look' && r.hideSeen.was && !r.hideSeen.still && r.hideUnseen.was && r.hideUnseen.still;
+  const r = o.rules, ok = [...o.escapeA, ...o.escapeB, ...o.escapeC, ...o.townA, ...o.townB, ...o.townC].every(e => e.over === 'won') && r.seesFront === 'chase' && r.missesBehind === 'patrol' && r.listenerIgnoresStill === 'patrol' && r.sneakKill && r.bottleLures === 'look' && r.hideSeen.was && !r.hideSeen.still && r.hideUnseen.was && r.hideUnseen.still;
   console.log(ok ? 'PASS' : 'FAIL'); await b.close(); process.exit(ok ? 0 : 1);
 })().catch(e => { console.error(e); process.exit(1); });

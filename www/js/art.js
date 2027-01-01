@@ -28,13 +28,20 @@
     im.onload = () => {
       const [c, g] = cv(im.width, im.height), [f, fg] = cv(im.width, im.height); g.drawImage(im, 0, 0);
       fg.drawImage(im, 0, 0); fg.globalCompositeOperation = 'source-in'; fg.fillStyle = '#ffe9e0'; fg.fillRect(0, 0, f.width, f.height);
-      rigs[k] = { c, white: f, w: M.w, h: M.h, foot: M.foot, a: M.a }; ok();
+      const [d, dg] = cv(im.width, im.height); dg.drawImage(im, 0, 0); dg.globalCompositeOperation = 'source-in'; dg.fillStyle = '#0a0d24'; dg.fillRect(0, 0, d.width, d.height);
+      rigs[k] = { c, white: f, dark: d, w: M.w, h: M.h, foot: M.foot, a: M.a }; ok();
     };
     im.onerror = no; im.src = Sprites.sheets[k];
-  })));
+  })).concat([['props', Sprites.props], ['icons', Sprites.icons]].flatMap(([to, set]) => Object.keys(set).map(k => new Promise((ok, no) => {
+    const im = new Image(), q = set[k];
+    im.onload = () => { const a = []; for (let i = 0; i < q.n; i++) { const [c, g] = cv(q.w, q.h); g.drawImage(im, -i * q.w, 0); a.push(c); } if (to === 'props') props[k] = a; else icons[k] = a[0]; ok(); };
+    im.onerror = no; im.src = q.src;
+  })))));
   // dir: 0 down, 1 up, 2 right, 3 left (the right view mirrored).
-  function frame(g, who, anim, i, dir, x, y, white) {
-    const r = rigs[who], A = r.a[anim], n = A.at + (anim === 'die' ? 0 : Math.min(dir, 2) * A.n) + Math.max(0, Math.min(A.n - 1, i)), X = (n % 16) * r.w, Y = Math.floor(n / 16) * r.h, src = white ? r.white : r.c;
+  function frame(g, who, anim, i, dir, x, y, white, sun) {
+    const r = rigs[who], A = r.a[anim], n = A.at + (anim === 'die' ? 0 : Math.min(dir, 2) * A.n) + Math.max(0, Math.min(A.n - 1, i)), X = (n % 16) * r.w, Y = Math.floor(n / 16) * r.h, src = sun ? r.dark : white ? r.white : r.c;
+    // A standing figure's shadow is its own outline laid down along the light.
+    if (sun) { g.save(); g.transform(dir === 3 ? -1 : 1, 0, -1.25, -0.6, Math.round(x), Math.round(y)); g.drawImage(src, X, Y, r.w, r.h, -r.w / 2, -r.foot, r.w, r.h); g.restore(); return; }
     x = Math.round(x); y = Math.round(y) - r.foot;
     if (dir === 3) { g.save(); g.translate(x, y); g.scale(-1, 1); g.drawImage(src, X, Y, r.w, r.h, -r.w / 2, 0, r.w, r.h); g.restore(); }
     else g.drawImage(src, X, Y, r.w, r.h, x - r.w / 2, y, r.w, r.h);
@@ -116,6 +123,72 @@
     for (let i = 0; i < 70; i++) { const x = q(1, m.W - 2), y = q(1, m.H - 2); if (m.g[I(x, y)] === 1) splat(g, x * T + 12, y * T + 12, 0.5 + rr() * 0.8, 0.6, m); }
     return c;
   }
+  /* ---------- the town ---------- */
+  const SIDING = [['#8a4434', '#5e2c24'], ['#a9a795', '#77766a'], ['#5d7684', '#3f5360'], ['#8a8254', '#5f5a38']], ROOFS = ['#5a2b26', '#3c4452', '#4a3a30', '#2f4340'];
+  function paintTown(m) {
+    const [c, g] = cv(m.W * T, m.H * T), I = (x, y) => y * m.W + x, rr = Logic.rng(m.seed + 5), q = (a, b) => a + Math.floor(rr() * (b - a + 1)), { GRASS, ROAD, WALK, DIRT, INDOOR } = Logic.GROUND;
+    const vn = (x, y, s) => { const h = (a, b) => { const k = Math.sin(a * 127.1 + b * 311.7 + s * 17.3 + m.seed) * 43758.5; return k - Math.floor(k); }, X = Math.floor(x), Y = Math.floor(y), u = x - X, v = y - Y, e = u * u * (3 - 2 * u), f = v * v * (3 - 2 * v); return (h(X, Y) * (1 - e) + h(X + 1, Y) * e) * (1 - f) + (h(X, Y + 1) * (1 - e) + h(X + 1, Y + 1) * e) * f; };
+    const GR = ['#3b4a26', '#46572b', '#536331', '#617038', '#77733a', '#8a7236'], LEAF = ['#8a5a24', '#a8742c', '#6e4420', '#b98a3a'];
+    const at = (x, y) => m.gt[I(x, y)];
+    for (let y = 0; y < m.H; y++) for (let x = 0; x < m.W; x++) {
+      const X = x * T, Y = y * T, t = at(x, y), k = m.g[I(x, y)];
+      if (t === GRASS || k === 0 && t !== INDOOR) { for (let j = 0; j < 12; j++) for (let i = 0; i < 12; i++) { const px = X + i * 2, py = Y + j * 2, v = vn(px / 60, py / 60, 1) * 3.2 + vn(px / 17, py / 17, 2) * 2 + rr() * 0.9; box(g, GR[Math.max(0, Math.min(5, Math.floor(v)))], px, py, 2, 2); } for (let i = 0; i < 6; i++) box(g, GR[q(1, 4)], X + q(0, 22), Y + q(0, 20), 1, q(2, 4)); }
+      else if (t === DIRT) for (let j = 0; j < 12; j++) for (let i = 0; i < 12; i++) { const px = X + i * 2, py = Y + j * 2; box(g, ['#4e3c2a', '#5b4630', '#675037', '#735a3e'][Math.min(3, Math.floor(vn(px / 20, py / 20, 3) * 3.4 + rr() * 0.7))], px, py, 2, 2); }
+      else if (t === ROAD) { for (let j = 0; j < 12; j++) for (let i = 0; i < 12; i++) { const px = X + i * 2, py = Y + j * 2; box(g, ['#35363c', '#3b3c42', '#424349', '#494a4f'][Math.min(3, Math.floor(vn(px / 40, py / 40, 4) * 3 + rr() * 1))], px, py, 2, 2); } }
+      else if (t === WALK) { box(g, '#6b675c', X, Y, T, T); for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) { const a = q(0, 9); box(g, a ? shade('#98917f', 0.86 + rr() * 0.22) : '#5d6a38', X + i * 12 + 1, Y + j * 12 + 1, 11, 11); if (a < 4) { box(g, '#5f5b50', X + i * 12 + q(1, 9), Y + j * 12 + 1, 1, q(4, 10)); box(g, '#5f5b50', X + i * 12 + 2, Y + j * 12 + q(3, 9), q(3, 8), 1); } } }
+      else if (k) { const kit = m.rooms.find(r => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h), tile = kit && kit.id % 2; if (tile) for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) box(g, shade((i + j) % 2 ? '#7c8788' : '#56636a', 0.92 + rr() * 0.14), X + i * 12, Y + j * 12, 12, 12); else for (let j = 0; j < 4; j++) { box(g, shade(['#6b4a30', '#75533a'][(j + y) % 2], 0.9 + rr() * 0.18), X, Y + j * 6, T, 6); box(g, '#3d2a1c', X, Y + j * 6 + 5, T, 1); box(g, '#3d2a1c', X + q(2, 20), Y + j * 6, 1, 6); } if (m.g[I(x, y - 1)] === 0) box(g, 'rgba(0,0,0,.35)', X, Y, T, 5); }
+    }
+    // Road markings, cracks, leaves, and grass creeping over the edges.
+    const isR = (x, y) => x >= 0 && y >= 0 && x < m.W && y < m.H && at(x, y) === ROAD;
+    for (let y = 2; y < m.H - 2; y++) for (let x = 2; x < m.W - 2; x++) {
+      const X = x * T, Y = y * T, t = at(x, y);
+      if (t === ROAD) {
+        const vert = !isR(x - 3, y) || !isR(x + 3, y), hor = !isR(x, y - 3) || !isR(x, y + 3);
+        if (vert && !hor && isR(x - 2, y) && isR(x + 2, y) && !isR(x - 3, y)) { if (rr() < 0.9) { box(g, '#b2913f', X + 9, Y, 2, q(14, 24)); box(g, '#b2913f', X + 13, Y, 2, q(14, 24)); } }
+        if (hor && !vert && isR(x, y - 2) && isR(x, y + 2) && !isR(x, y - 3) && rr() < 0.9) { box(g, '#b2913f', X, Y + 9, q(14, 24), 2); box(g, '#b2913f', X, Y + 13, q(14, 24), 2); }
+        if (rr() < 0.22) { let a = X + q(0, 23), b = Y; for (let i = 0; i < 26; i++) { box(g, '#232429', a, b, 1, 1); a += q(-1, 1); b += rr() < 0.8 ? 1 : 0; } if (rr() < 0.5) box(g, '#55653a', a, b - 6, 2, 3); }
+      }
+      if (t !== GRASS && t !== INDOOR) for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (at(x + a, y + b) === GRASS) for (let i = 0; i < 12; i++) { const d = q(0, 7), o = q(0, 22); box(g, GR[q(0, 4)], a > 0 ? X + 23 - d : a < 0 ? X + d : X + o, b > 0 ? Y + 23 - d : b < 0 ? Y + d : Y + o, 2, 2); }
+      if (t !== INDOOR && vn(x / 4, y / 4, 8) > 0.55) for (let i = 0; i < 13; i++) box(g, LEAF[q(0, 3)], X + q(0, 22), Y + q(0, 22), q(1, 2), q(1, 2));
+    }
+    // House walls. Windows are see-through, so they also let you look in and out.
+    for (const h of m.houses) {
+      const P = SIDING[h.style];
+      for (let y = h.y; y < h.y + h.h; y++) for (let x = h.x; x < h.x + h.w; x++) {
+        if (m.g[I(x, y)] !== 0) continue; const X = x * T, Y = y * T, below = m.g[I(x, y + 1)] !== 0, front = y === h.y + h.h - 1;
+        box(g, '#2c2724', X, Y, T, T); box(g, '#3f3832', X + 2, Y + 2, T - 4, T - 4);
+        if (front) { box(g, P[1], X, Y, T, T); if (h.style === 0) for (let j = 0; j < 6; j++) for (let i = -1; i < 4; i++) box(g, shade(P[0], 0.82 + rr() * 0.34), X + Math.max(0, i * 8 + (j % 2) * 4), Y + j * 4, 7 - Math.max(0, -(i * 8 + (j % 2) * 4)), 3); else for (let j = 0; j < 5; j++) box(g, shade(P[0], 0.92 + rr() * 0.14), X, Y + j * 5, T, 4); box(g, '#2a2622', X, Y + 22, T, 2); if (x === h.x) box(g, shade(P[0], 1.25), X, Y, 2, 22); if (x === h.x + h.w - 1) box(g, P[1], X + 21, Y, 3, 22); if (m.win[I(x, y)]) { box(g, '#d8d2bc', X + 3, Y + 2, 18, 16); box(g, '#16202c', X + 5, Y + 4, 14, 12); box(g, '#41586c', X + 6, Y + 5, 4, 5); box(g, '#d8d2bc', X + 11, Y + 4, 2, 12); if (rr() < 0.4) { box(g, '#6a4a30', X + 2, Y + 6, 20, 3); box(g, '#5a3e28', X + 2, Y + 12, 20, 3); } } else if (rr() < 0.25) for (let i = 0; i < 9; i++) box(g, GR[q(1, 3)], X + q(0, 21), Y + q(8, 20), 2, 2); }
+        else if (below) { const wp = ['#8a8164', '#6d7f7a', '#84685a', '#75785e'][h.style]; box(g, wp, X, Y + 4, T, 18); for (let i = 3; i < T; i += 6) box(g, shade(wp, 0.86), X + i, Y + 4, 2, 13); box(g, '#4a3626', X, Y + 17, T, 5); box(g, '#191613', X, Y + 22, T, 2); if (rr() < 0.18) { box(g, '#3a2a1c', X + 6, Y + 6, 11, 8); box(g, '#a39a78', X + 7, Y + 7, 9, 6); } }
+        else if (m.win[I(x, y)]) box(g, '#57738a', X + 8, Y + 2, 8, 20);
+      }
+    }
+    for (let i = 0; i < 46; i++) { const x = q(3, m.W - 4), y = q(3, m.H - 4); if (m.g[I(x, y)] === 1) splat(g, x * T + 12, y * T + 12, 0.5 + rr(), 0.7, m); }
+    // The treeline around the edge of the map.
+    for (let y = 0; y < m.H; y++) for (let x = 0; x < m.W; x++) if (m.g[I(x, y)] === 0 && at(x, y) !== INDOOR && (x < 2 || x > m.W - 3 || y < 2 ? rr() < 0.55 : rr() < 0.5)) { const s = props.tree[q(0, 2)]; g.drawImage(s, x * T + 12 - s.width / 2 + q(-6, 6), y * T + 20 - s.height + q(-4, 8)); }
+    return c;
+  }
+  // Long evening shadows, drawn solid once and faded in and out with the sun.
+  function paintShadows(m) {
+    const [c, g] = cv(m.W * T, m.H * T), I = (x, y) => y * m.W + x; g.fillStyle = '#0a0d24';
+    const ext = (x, y, w, h, n) => { for (let i = 0; i <= n; i++) g.fillRect(Math.round(x + i), Math.round(y + i * 0.5), w, h); };
+    for (const h of m.houses) ext(h.x * T, h.y * T + 6, h.w * T, h.h * T - 8, 54);
+    for (const o of m.props) {
+      if (m.gt[I(o.x, o.y)] === 4) continue; const X = o.x * T + o.w * 12, Y = (o.y + o.h) * T - 4;
+      if (o.type === 'tree') { ext(X - 3, Y - 4, 6, 4, 40); for (let i = 0; i < 40; i++) { const a = i * 2.4, r = Math.sqrt(i / 40); g.beginPath(); g.ellipse(Math.round(X + 62 + Math.cos(a) * 32 * r), Math.round(Y + 29 + Math.sin(a) * 17 * r), 8, 5, 0.4, 0, 7); g.fill(); } }
+      else if (o.type === 'lamp') ext(X - 2, Y - 3, 3, 2, 70); else if (o.type !== 'fire') ext(o.x * T + 2, Y - 12, o.w * T - 4, 10, o.type === 'tent' ? 34 : 18);
+    }
+    for (const h of m.houses) g.clearRect(h.x * T, h.y * T, h.w * T, h.h * T);
+    return c;
+  }
+  function paintRoof(h) {
+    const w = h.w * T + 16, H = (h.h - 1) * T + 24, [c, g] = cv(w, H), base = ROOFS[h.style], rr = Logic.rng(h.id * 77 + 3), mid = Math.round(H * 0.42);
+    for (let y = 0; y < H; y += 5) for (let x = -((y / 5 | 0) % 2) * 5; x < w; x += 10) { const k = (y < mid ? 0.82 : 1.16 - (y - mid) / H * 0.35) * (0.9 + rr() * 0.2); box(g, shade(base, k), x, y, 10, 5); box(g, shade(base, k * 0.72), x, y + 4, 10, 1); box(g, shade(base, k * 0.8), x + 9, y, 1, 4); }
+    box(g, shade(base, 1.5), 0, mid - 2, w, 3); box(g, shade(base, 0.5), 0, mid + 1, w, 1); box(g, '#0f0d10', 0, H - 2, w, 2); box(g, shade(base, 1.35), 0, H - 4, w, 2); box(g, '#0f0d10', 0, 0, w, 1); box(g, '#0f0d10', 0, 0, 1, H); box(g, '#0f0d10', w - 1, 0, 1, H);
+    for (let i = 0; i < 26; i++) { const x = rr() * w, y = mid + rr() * (H - mid - 8); box(g, ['#5d6a38', '#4c5a30', '#7a6a34'][i % 3], x | 0, y | 0, 2 + rr() * 5 | 0, 2); }
+    const hx = 30 + rr() * (w - 90) | 0, hy = mid + 14; for (let i = 0; i < 40; i++) box(g, i < 26 ? '#120e10' : '#3a2a20', hx + rr() * 20 | 0, hy + rr() * 12 | 0, 5, 3);
+    box(g, '#3a211c', w - 46, mid - 24, 16, 26); box(g, '#7a4234', w - 46, mid - 24, 12, 24); box(g, '#a0604a', w - 46, mid - 24, 16, 3); box(g, '#141012', w - 43, mid - 23, 9, 3);
+    return c;
+  }
   // Blood only lands on floor tiles, and dries darker than it falls.
   function splat(g, x, y, size, alpha, m) {
     g.save(); g.globalAlpha = alpha;
@@ -124,5 +197,5 @@
     for (let k = 0; k < 5 * size; k++) { const a = Math.random() * 6.28, l = (8 + Math.random() * 20) * size; for (let t = 5; t < l; t += 2) { const px = Math.round(x + Math.cos(a) * t), py = Math.round(y + Math.sin(a) * t * 0.75); if (on(px, py)) box(g, '#8e1018', px, py, t > l * 0.7 ? 2 : 1, 1); } }
     g.restore();
   }
-  window.Art = { cv, box, rigs, ready, frame, props, icons, paintMap, splat, UP };
+  window.Art = { cv, box, rigs, ready, frame, props, icons, paintMap, paintTown, paintShadows, paintRoof, splat, UP };
 })();
