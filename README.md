@@ -36,10 +36,21 @@ node tools/props.js
 
 # PYDEX (dex/)
 
-A separate practice trading terminal for simulated memecoins: Pulse, Discover, Trade, Agent, Portfolio and Chat, on desktop and phone.
-Play money only. There is no wallet, no key entry and no network access, and results say nothing about real trading.
+A separate practice trading terminal for Solana memecoins: Pulse, Discover, Trade, Agent, Portfolio and Chat, on desktop and phone.
+Trades are always play money. Prices are either simulated or live, each with its own practice account.
 
-- Run: open `dex/index.html`, or serve the folder with any static server.
-- `sim.js` is the market, agent and practice account (no page code). `globe.js` draws the canvases. `app.js` is the page.
+- **Live prices** read DexScreener, GeckoTerminal, Binance and a public Solana server. Dev, sniper, insider, bundler and burned-liquidity figures are mostly missing from free feeds, so they show "no data" and are never guessed. The agent buys only once holders, top 10, mint and freeze are known, and never on a price older than 20 seconds.
+- **Phantom is view only.** `phantom.js` asks for the public address and reads the SOL balance. It cannot sign or send. You can paste a public address instead.
+- **On a phone with Termux:**
+  ```
+  pkg install -y git python
+  git clone --depth 1 --filter=blob:none --sparse -b claude/blissful-lamport-xo9w5a https://github.com/Roms098/pick-me pydex
+  cd pydex && git sparse-checkout set dex
+  python -m http.server 8791 --bind 127.0.0.1 -d dex
+  ```
+  Then open `http://127.0.0.1:8791` in Chrome, or in Phantom's own browser to connect the wallet.
+
+- Run: serve the folder with any static server. Opened as a plain file it starts in the simulated market.
+- `live.js` is the live price feed. `sim.js` is the market, agent and practice account (no page code). `globe.js` draws the canvases. `app.js` is the page.
 - Test: `node --test test/dex.test.js`
 - One-file build for sharing: `node tools/dex-bundle.js out.html`

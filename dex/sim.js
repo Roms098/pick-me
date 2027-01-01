@@ -55,6 +55,10 @@
     if (plan(c).rr < 1) p.push('You risk more than you can win on each trade');
     return p;
   }
+  /* With live prices some facts are missing. MUST: no entry until it is known. Otherwise the check is skipped and shown as "no data". */
+  const NEEDS = { 3: 'top10', 4: 'dev', 5: 'holders', 6: 'snipe', 7: 'inside', 8: 'bundle', 18: 'lp', 19: 'mint', 20: 'freeze' }, MUST = [3, 5, 19, 20];
+  const unknown = (t, i) => S.live && NEEDS[i] !== undefined && t[NEEDS[i]] == null;
+  const shown = (t, i) => unknown(t, i) ? 'no data' : CHECKS[i][2](t);
   const CHECKS = [
     ['Liquidity', (t, c) => t.liq >= c.minLiq, t => usd(t.liq)],
     ['Buy ratio 5m', (t, c) => t.r5 * 100 >= c.minRatio, t => Math.round(t.r5 * 100) + '%'],
@@ -98,7 +102,7 @@
   const str = n => { let s = ''; while (n--) s += pick(AL); return s; };
   const short = () => str(4) + '…' + str(4);
 
-  let S, byId = new Map(), handler = () => {};
+  let S, byId = new Map(), byCa = new Map(), handler = () => {};
   const emit = (type, d) => handler(type, d);
   const tok = id => byId.get(id);
 
@@ -179,24 +183,26 @@
     else if (t.stage === 'final' && t.mc > 69000) { t.stage = 'migrated'; t.migratedAt = S.now; if (t.venue === 'Pump.fun') t.venue = 'PumpSwap'; else if (t.venue === 'LetsBonk') t.venue = 'Raydium'; else t.venue = 'Meteora'; t.hot = false; t.until = 0; }
     refresh(t);
   }
-  const bond = t => t.stage === 'old' || t.stage === 'migrated' ? 100 : clamp(Math.round((t.mc - 4500) / 645), 1, 100);
+  const bond = t => t.bond != null ? t.bond : t.stage === 'old' || t.stage === 'migrated' ? 100 : clamp(Math.round((t.mc - 4500) / 645), 1, 100);
 
   /* ---------- buying and selling ---------- */
-  const quote = (t, sol) => { const impact = Math.min(0.9, sol * S.sol / (t.liq / 2)); return { impact, qty: sol * (1 - VENUE_FEE) * S.sol / (t.mc / SUPPLY * (1 + impact)) }; };
-  const worth = (t, qty) => { const gross = qty * t.mc / SUPPLY / S.sol; return gross * (1 - Math.min(0.9, gross * S.sol / (t.liq / 2))) * (1 - VENUE_FEE); };
+  const quote = (t, sol) => { const impact = Math.min(0.9, sol * S.sol / (t.liq / 2)); return { impact, qty: sol * (1 - VENUE_FEE) * S.sol / (t.mc / (t.sup || SUPPLY) * (1 + impact)) }; };
+  const worth = (t, qty) => { const gross = qty * t.mc / (t.sup || SUPPLY) / S.sol; return gross * (1 - Math.min(0.9, gross * S.sol / (t.liq / 2))) * (1 - VENUE_FEE); };
   const newBook = (cfg, cash) => ({ cfg, cash, pos: [], n: 0, w: 0, pnl: 0, fees: 0, agentFee: 0, rugs: 0, held: 0, entries: 0, last: 0, row: 0, ease: 0, a: { n: 0, w: 0, pnl: 0, held: 0 } });
 
+  const fresh = t => !S.live || S.now - t.seen < 20000; // never trade on an old live price
   const exitsOf = c => ({ tp: c.tp, tp2: c.tp2, tpSell: c.tpSell, sl: c.sl, trail: c.trail, maxHold: c.maxHold });
   function open(A, t, sol, o) { // o: { src, why, copy, gas, tp, sl }
     const gas = o.gas ?? GAS, cost = sol + gas;
     if (!(sol > 0)) return { err: 'Enter an amount' };
+    if (!fresh(t)) return { err: 'No fresh price for this token' };
     if (cost > A.cash + 1e-9) return { err: 'Not enough SOL' };
     const q = quote(t, sol);
     if (o.slip != null && q.impact * 100 > o.slip) return { err: `Price impact ${(q.impact * 100).toFixed(1)}% is over your ${o.slip}% slippage` };
     A.cash -= cost; A.fees += gas + sol * VENUE_FEE; A.entries++;
     let p = o.src === 'manual' && A.pos.find(p => p.tid === t.id && p.src === 'manual');
     if (p) { p.mc = (p.mc * p.qty + t.mc * q.qty) / (p.qty + q.qty); p.qty += q.qty; p.cost += cost; p.peak = Math.max(p.peak, t.mc); if (o.tp) p.tp = o.tp; if (o.sl) p.sl = o.sl; }
-    else { p = { id: S.nextId++, tid: t.id, sym: t.sym, pic: t.pic, bg: t.bg, src: o.src, copy: o.copy ?? null, at: S.now, mc: t.mc, peak: t.mc, qty: q.qty, cost, got: 0, tp1: false, tp: o.tp || 0, sl: o.sl || 0, x: o.x || exitsOf(playbook(A.cfg, t.stage)) }; A.pos.push(p); }
+    else { p = { id: S.nextId++, tid: t.id, sym: t.sym, pic: t.pic, bg: t.bg, img: t.img, src: o.src, copy: o.copy ?? null, at: S.now, mc: t.mc, peak: t.mc, qty: q.qty, cost, got: 0, tp1: false, tp: o.tp || 0, sl: o.sl || 0, x: o.x || exitsOf(playbook(A.cfg, t.stage)) }; A.pos.push(p); }
     if (A === S.w) log('Buy', t, cost, q.qty, null, o);
     return { p, q };
   }
@@ -227,14 +233,14 @@
   }
 
   /* ---------- rules and exits ---------- */
-  function check(t, cfg) { const f = []; for (let i = 0; i < CHECKS.length; i++) if (!CHECKS[i][1](t, cfg)) f.push(i); return f; }
+  function check(t, cfg) { const f = []; for (let i = 0; i < CHECKS.length; i++) if (unknown(t, i) ? MUST.includes(i) : !CHECKS[i][1](t, cfg)) f.push(i); return f; }
   function rate(t) {
-    return Math.round(clamp(46 + clamp((t.r5 - 0.5) * 150, -18, 18) + clamp(t.c5 * 24, -12, 13) + clamp((30 - t.top10) * 0.45, -12, 8) + clamp(Math.log10(t.holders + 1) * 3, 0, 10)
+    return Math.round(clamp(46 + clamp((t.r5 - 0.5) * 150, -18, 18) + clamp(t.c5 * 24, -12, 13) + (t.top10 == null ? 0 : clamp((30 - t.top10) * 0.45, -12, 8)) + clamp(Math.log10(t.holders + 1) * 3, 0, 10)
       + clamp(t.liq / 2500, 0, 9) - t.dev * 0.7 - t.bundle * 0.25 - t.inside * 0.25 + t.soc.length * 1.2, 4, 98));
   }
   function exits(A) {
     for (const p of A.pos.slice()) {
-      const t = tok(p.tid), g = (t.mc / p.mc - 1) * 100, c = p.x; p.peak = Math.max(p.peak, t.mc); const top = (p.peak / p.mc - 1) * 100;
+      const t = tok(p.tid), g = (t.mc / p.mc - 1) * 100, c = p.x; if (!fresh(t)) continue; p.peak = Math.max(p.peak, t.mc); const top = (p.peak / p.mc - 1) * 100;
       const sell = (f, why) => close(A, p, f, { src: p.src, why });
       if (p.src === 'manual') {
         if (p.sl && g <= -p.sl) sell(1, `Stop loss hit (${g.toFixed(0)}%)`); else if (p.tp && g >= p.tp) sell(1, `Take profit hit (+${g.toFixed(0)}%)`);
@@ -255,7 +261,7 @@
     const c = A.cfg;
     if (auto(A) >= c.slots || S.now - A.last < c.cooldown * 1000 || (mine && S.ask)) return;
     let best = null;
-    for (const t of list) if (!t.rugged && !isScam(t) && (!best || t.score > best.score) && t.score >= c.minScore && !A.pos.some(p => p.tid === t.id) && !(t.block > S.now)) best = t;
+    for (const t of list) if (!t.rugged && fresh(t) && !isScam(t) && (!best || t.score > best.score) && t.score >= c.minScore && !A.pos.some(p => p.tid === t.id) && !(t.block > S.now)) best = t;
     if (!best) return;
     const size = sizeFor(c, best), x = exitsOf(playbook(c, best.stage));
     if (spent(A) + size > c.budget + 0.02) return;
@@ -304,7 +310,7 @@
     if (S.mode === 'run' && S.w.row >= S.w.cfg.maxLosses && S.w.cfg.maxLosses > 0) { S.mode = 'pause'; emit('note', { bad: true, b: 'Agent paused', t: `${S.w.row} losses in a row` }); S.w.row = 0; }
     if (S.ask && (S.now > S.ask.until || S.mode !== 'run')) S.ask = null;
     if (S.mode === 'run' && !S.copyOnly) seek(S.w, ok, true);
-    shield(); copyTraders(); orders();
+    shield(); if (!S.live) copyTraders(); orders();
   }
   function race() {
     for (const k in S.race) {
@@ -319,7 +325,7 @@
       else if (!t.skip.done && t.mc < t.skip.mc * 0.42) {
         t.skip.done = true; const drop = Math.round((1 - t.mc / t.skip.mc) * 100), secs = (S.now - t.skip.at) / 1000;
         S.sh.caught++; S.sh.saved += S.w.cfg.size * drop / 100;
-        S.sh.list.unshift({ sym: t.sym, pic: t.pic, bg: t.bg, why: t.skip.why, drop, secs, rug: t.rugged }); S.sh.list.length = Math.min(S.sh.list.length, 12);
+        S.sh.list.unshift({ sym: t.sym, pic: t.pic, bg: t.bg, img: t.img, why: t.skip.why, drop, secs, rug: t.rugged }); S.sh.list.length = Math.min(S.sh.list.length, 12);
         emit('shield', { sym: t.sym, drop });
       }
     }
@@ -364,12 +370,12 @@
   /* ---------- limit orders and alerts ---------- */
   function orders() {
     for (const o of S.orders.slice()) {
-      const t = tok(o.tid); if (!(o.up ? t.mc >= o.mc : t.mc <= o.mc)) continue;
+      const t = tok(o.tid); if (!fresh(t) || !(o.up ? t.mc >= o.mc : t.mc <= o.mc)) continue;
       S.orders.splice(S.orders.indexOf(o), 1);
       const r = o.side === 'Buy' ? buy(t.id, o.amt, { ...o.opt, why: 'Limit buy filled' }) : sell(t.id, o.amt, { ...o.opt, why: 'Limit sell filled' });
       if (r.err) emit('note', { bad: true, b: `Limit order for $${t.sym} failed`, t: r.err });
     }
-    for (const a of S.alerts.slice()) { const t = tok(a.tid); if (a.up ? t.mc >= a.mc : t.mc <= a.mc) { S.alerts.splice(S.alerts.indexOf(a), 1); emit('note', { b: `$${t.sym} reached ${usd(a.mc)}`, t: 'price alert' }); } }
+    for (const a of S.alerts.slice()) { const t = tok(a.tid); if (!fresh(t)) continue; if (a.up ? t.mc >= a.mc : t.mc <= a.mc) { S.alerts.splice(S.alerts.indexOf(a), 1); emit('note', { b: `$${t.sym} reached ${usd(a.mc)}`, t: 'price alert' }); } }
   }
   const buy = (tid, sol, o = {}) => open(S.w, tok(tid), sol, { why: 'Market buy', ...o, src: 'manual' });
   function sell(tid, pc, o = {}) {
@@ -391,6 +397,7 @@
     S.births = S.births.filter(b => S.now - b[1] < 60000);
   }
   function step(dt) {
+    if (S.live) { S.now = Math.max(S.now, dt.now); pruneLive(); S.acc += dt.sec; if (S.acc >= 1) { S.acc = 0; race(); if (S.now - S.eqAt >= 5000 && S.w.pos.every(p => fresh(tok(p.tid)))) { S.eqAt = S.now; S.eq.push([S.now, value()]); if (S.eq.length > 1500) S.eq.shift(); } } think(); return; }
     S.now += dt * 1000; S.solPrev = S.sol; S.sol *= Math.exp(G() * 0.00004 * Math.sqrt(dt));
     if (rnd() < 0.42 * dt) spawn('new', 0);
     for (const t of S.tokens) moveToken(t, dt);
@@ -398,15 +405,44 @@
     if (S.acc >= 1 - 1e-9) { S.acc = 0; prune(); race(); if (S.now - S.eqAt >= 5000) { S.eqAt = S.now; S.eq.push([S.now, value()]); if (S.eq.length > 1500) S.eq.shift(); } }
     think();
   }
+  /* ---------- live prices: tokens come from outside instead of from spawn() and moveToken() ---------- */
+  function feed(items, now) { // items: see parsePairs in live.js
+    S.now = Math.max(S.now, now);
+    for (const x of items) {
+      if (!(x.mc > 0) || !(x.price > 0)) continue;
+      let t = byCa.get(x.ca);
+      if (!t) {
+        let h = 0; for (const c of x.ca) h = (h * 31 + c.charCodeAt(0)) % 360;
+        t = { id: S.nextId++, ca: x.ca, pic: [...x.sym][0] || '?', bg: `hsl(${h} 45% 32%)`, holders: null, top10: null, dev: null, snipe: null, inside: null, bundle: null, lp: null, mint: null, freeze: null, dist: null, cs: [], tr: [], fails: [], score: 0, ath: 0, start: x.mc, rugged: false, skip: null, added: now, infoAt: 0 };
+        S.tokens.push(t); byId.set(t.id, t); byCa.set(t.ca, t); if (now - x.born < 60000) S.births.push([x.venue, now]);
+      }
+      const was = t.stage, prev = t.mc || x.mc, sec = Math.floor(now / 1000) * 1000, c = t.cs[t.cs.length - 1];
+      Object.assign(t, x, { sup: x.mc / x.price, seen: now, age: Math.max(0, (now - x.born) / 1000) });
+      if (was && was !== 'migrated' && was !== 'old' && t.stage === 'migrated') t.migratedAt = now;
+      if (!c || c.t !== sec) t.cs.push({ t: sec, o: prev, h: Math.max(prev, t.mc), l: Math.min(prev, t.mc), c: t.mc, v: 0 }); else { c.c = t.mc; c.h = Math.max(c.h, t.mc); c.l = Math.min(c.l, t.mc); }
+      if (t.cs.length > 3600) t.cs.splice(0, 600);
+      let i = t.cs.length - 1; while (i > 0 && t.cs[i].t > now - 60000) i--; t.c1 = t.mc / t.cs[i].c - 1;
+      t.ath = Math.max(t.ath, t.mc); t.r5 = t.b5 + t.s5 ? t.b5 / (t.b5 + t.s5) : 0.5;
+      t.rugged = t.mc < t.ath * 0.15 || (t.liq < 500 && (t.stage === 'migrated' || t.stage === 'old'));
+    }
+  }
+  function info(ca, d) { const t = byCa.get(ca); if (t) Object.assign(t, d); }
+  function pruneLive() {
+    const gone = new Set(), keep = { new: 50, final: 25, migrated: 50, old: 25 }, n = {};
+    for (const t of [...S.tokens].sort((a, b) => a.stage === 'new' ? b.born - a.born : b.v60 - a.v60)) { t.age = Math.max(0, (S.now - t.born) / 1000); n[t.stage] = (n[t.stage] || 0) + 1; if (!held(t.id) && S.now - t.added > 15000 && (n[t.stage] > keep[t.stage] || S.now - t.seen > 90000 || (t.stage === 'new' && t.age > 1800 && t.v5 < 50))) gone.add(t); }
+    if (gone.size) { S.tokens = S.tokens.filter(t => !gone.has(t)); gone.forEach(t => { byId.delete(t.id); byCa.delete(t.ca); }); }
+    S.births = S.births.filter(b => S.now - b[1] < 60000);
+  }
   function create(o = {}) {
     seed = o.seed ?? (Date.now() & 0x7fffffff);
-    const at = o.now ?? Date.now(), warm = o.warm ?? 1500;
-    byId = new Map();
-    S = { v: 1, now: at - warm * 1000, nextId: 1, tokens: [], births: [], sol: 60.7, sol0: 60.6, acc: 0, mode: 'run', copyOnly: false, shieldCopies: true, copies: {}, orders: [], alerts: [], favs: [], view: null,
+    const at = o.now ?? Date.now(), warm = o.live ? 0 : o.warm ?? 1500;
+    byId = new Map(); byCa = new Map();
+    S = { v: 1, live: !!o.live, now: at - warm * 1000, nextId: 1, tokens: [], births: [], sol: 60.7, sol0: 60.6, acc: 0, mode: 'run', copyOnly: false, shieldCopies: true, copies: {}, orders: [], alerts: [], favs: [], view: null,
       preset: 'Custom', w: newBook({ ...BASE }, o.cash ?? 1), start: o.cash ?? 1, hist: [], log: [], eq: [], eqAt: 0, beat: 0, race: {}, sh: { skipped: 0, caught: 0, saved: 0, list: [] },
       ask: null, eng: { ms: 0, scanned: 0, up: 50, total: 0, scan: 0, pass: 0, near: 0, rej: 0, scam: 0, good: 0, why: [], tokens: 0 }, day: '', dayStart: o.cash ?? 1, dayLoss: 0, manual: 0, quiet: true, born: 0, addr: '' };
     S.addr = short(); S.born = S.now; S.traders = makeTraders();
     for (const k in PRESETS) S.race[k] = newBook({ ...PRESETS[k] }, 1000);
+    if (S.live) { S.quiet = false; return S; }
     for (let i = 0; i < 30; i++) spawn('new', R(0, 60));
     for (let i = 0; i < 10; i++) spawn('final', R(60, 600));
     for (let i = 0; i < 60; i++) spawn('migrated', R(120, 1800));
@@ -421,6 +457,7 @@
   /* ---------- saving: 1-second candles fold into 30-second rows ---------- */
   const r4 = n => +n.toPrecision(5);
   function save() {
+    if (S.live) return JSON.stringify({ ...S, ask: null, tokens: S.tokens.filter(t => held(t.id) || t.stage !== 'new').map(t => ({ ...t, cs: t.cs.slice(-40), tr: [] })) });
     return JSON.stringify({ ...S, tokens: S.tokens.map(t => {
       const rows = []; for (let i = 0; i < t.cs.length; i += 30) { const b = t.cs.slice(i, i + 30); rows.push([b.length, b[0].t, r4(b[0].o), r4(Math.max(...b.map(c => c.h))), r4(Math.min(...b.map(c => c.l))), r4(b[b.length - 1].c), r4(b.reduce((s, c) => s + c.v, 0)), b[b.length - 1].B, b[b.length - 1].S]); }
       return { ...t, cs: rows, tr: t.tr.slice(0, 25) };
@@ -428,7 +465,9 @@
   }
   function load(json, now = Date.now()) {
     const d = JSON.parse(json); if (d.v !== 1) throw new Error('old save');
-    S = d; byId = new Map(); const shift = Math.max(0, now - S.now);
+    S = d; byId = new Map(); byCa = new Map();
+    if (S.live) { S.now = now; for (const t of S.tokens) { t.seen = 0; byId.set(t.id, t); byCa.set(t.ca, t); } return S; } // real time passed, so nothing is shifted
+    const shift = Math.max(0, now - S.now);
     for (const t of S.tokens) {
       const cs = []; let V = 0, B = 0, Sx = 0;
       for (const [n, t0, o, h, l, c, v, b, s] of t.cs) for (let i = 0; i < n; i++) {
@@ -448,7 +487,7 @@
     for (const b of S.births) b[1] += ms; S.born += ms;
   }
 
-  const api = { plan, problems, playbook, answer, reason, exitsOf, GAS, VENUE_FEE, create, step, save, load, jump, buy, sell, close, stop, quote, value, posValue, check, rate, bond, isScam, scamWhy, tok, addFunds, usd, pct, age, auto, spent,
+  const api = { feed, info, fresh, shown, unknown, find: ca => byCa.get(ca), plan, problems, playbook, answer, reason, exitsOf, GAS, VENUE_FEE, create, step, save, load, jump, buy, sell, close, stop, quote, value, posValue, check, rate, bond, isScam, scamWhy, tok, addFunds, usd, pct, age, auto, spent,
     on: f => { handler = f; }, get S() { return S; }, CHECKS, PRESETS, BASE, VENUES, SUPPLY, rnd, pick, short };
   if (typeof module !== 'undefined') module.exports = api; else root.Sim = api;
 })(this);

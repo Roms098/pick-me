@@ -32,3 +32,26 @@ test('presets agree with the numbers in the strategy screens', () => {
   for (const [k, entry, loss, win] of [['Early', .101, .029, .101], ['Final stretch', .251, .046, .142], ['Migration', .501, .07, .214]]) { const p = Sim.plan(Sim.PRESETS[k]); near(p.entry, entry, 1e-3); near(p.loss, loss, 1.5e-3); near(p.win, win, 1.5e-3); assert.deepEqual(Sim.problems(Sim.PRESETS[k]), []); }
   assert.ok(Sim.problems({ ...Sim.PRESETS.Early, tp2: 10 }).length);
 });
+
+/* ---------- live prices ---------- */
+const Live = require('../dex/live.js'), CA = 'DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263', T0 = 1.8e12;
+const pair = (o = {}) => ({ chainId: 'solana', dexId: 'pumpswap', pairAddress: 'P1', baseToken: { address: CA, name: 'Bonk', symbol: 'BONK' }, priceUsd: '0.0003', marketCap: 300000, liquidity: { usd: 60000 }, volume: { m5: 9000, h1: 90000, h24: 5e5 }, txns: { m5: { buys: 80, sells: 40 }, h1: { buys: 900, sells: 500 } }, priceChange: { m5: 4, h1: 20 }, pairCreatedAt: T0 - 3.6e6, info: { imageUrl: 'https://cdn.dexscreener.com/a.png', socials: [{ type: 'twitter' }], websites: [{}] }, ...o });
+const live = () => { Sim.create({ live: true, now: T0, cash: 1 }); Sim.feed(Live.parsePairs([pair()], 60, T0), T0); return Sim.S.tokens[0]; };
+test('a live listing keeps its real numbers, and bad or hostile ones are dropped', () => {
+  const [t] = Live.parsePairs([pair({ liquidity: { usd: 5 }, marketCap: 1 }), pair()], 60, T0);
+  assert.deepEqual([t.mc, t.liq, t.stage, t.b5, t.c5, t.soc.join()], [300000, 60000, 'migrated', 80, 0.04, 'X,WEB']);
+  assert.equal(Live.parsePairs([pair({ chainId: 'base' }), pair({ priceUsd: null }), pair({ marketCap: 1 }), pair({ baseToken: { address: '"><img>' } }), null], 60, T0).length, 0);
+  assert.equal(Live.parsePairs([pair({ info: { imageUrl: 'javascript:alert(1)' } })], 60, T0)[0].img, '');
+});
+test('live facts that are missing are never guessed, and the agent waits for the important ones', () => {
+  const t = live(), cfg = Sim.playbook(Sim.S.w.cfg, 'migrated'); for (const k of ['holders', 'top10', 'dev', 'snipe', 'mint', 'freeze']) assert.equal(t[k], null);
+  for (const i of [3, 5, 19, 20]) assert.ok(Sim.check(t, cfg).includes(i)); assert.ok(!Sim.check(t, cfg).includes(6)); assert.equal(Sim.shown(t, 6), 'no data');
+  Sim.info(CA, { ...Live.parseInfo({ data: { attributes: { holders: { count: 2000, distribution_percentage: { top_10: '15' } }, mint_authority: 'no', freeze_authority: 'yes' } } }) });
+  const f = Sim.check(t, cfg); assert.ok(!f.includes(3) && !f.includes(5) && !f.includes(19)); assert.ok(f.includes(20));
+  assert.deepEqual(Live.parseMints({ result: { value: [{ data: { parsed: { info: { mintAuthority: null, freezeAuthority: 'x' } } } }, null] } }, ['a', 'b']), [['a', { mint: true, freeze: false }]]);
+});
+test('nothing is bought or sold on an old live price, and live money adds up', () => {
+  const t = live(); assert.ok(!Sim.buy(t.id, 0.1).err); adds(); Sim.step({ now: T0 + 25000, sec: 1 });
+  assert.ok(Sim.buy(t.id, 0.1).err); const n = Sim.S.w.pos.length; Sim.feed(Live.parsePairs([pair({ priceUsd: '0.0006', marketCap: 600000 })], 60, T0), T0 + 26000);
+  assert.ok(Sim.posValue(Sim.S.w.pos[0]) > 0.17); assert.ok(!Sim.sell(t.id, 100).err); adds(); assert.equal(n, 1); assert.ok(Sim.S.w.pnl > 0);
+});

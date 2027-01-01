@@ -31,10 +31,10 @@
   }
   const faces = new Map();
   function face(t) {
-    let c = faces.get(t.sym); if (c) return c;
+    const key = t.img || t.sym; let c = faces.get(key); if (c) return c;
     c = document.createElement('canvas'); c.width = c.height = 72; const g = c.getContext('2d');
-    g.beginPath(); g.arc(36, 36, 36, 0, 7); g.clip(); g.fillStyle = t.bg; g.fillRect(0, 0, 72, 72); g.font = '42px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(t.pic, 36, 39);
-    if (faces.size > 300) faces.clear(); faces.set(t.sym, c); return c;
+    g.beginPath(); g.arc(36, 36, 36, 0, 7); g.clip(); g.fillStyle = t.bg; g.fillRect(0, 0, 72, 72); g.font = '42px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#fff'; g.fillText(t.pic, 36, 39); if (t.img) { const m = new Image(); m.referrerPolicy = 'no-referrer'; m.onload = () => g.drawImage(m, 0, 0, 72, 72); m.src = t.img; }
+    if (faces.size > 300) faces.clear(); faces.set(key, c); return c;
   }
 
   /* ---------- agent vision ---------- */
@@ -107,7 +107,7 @@
       const show = [...t.fails.slice(0, 2).map(i => [0, i]), ...[0, 5, 3, 4].filter(i => !t.fails.includes(i)).map(i => [1, i])].slice(0, 4);
       const bw = 186, bh = 112, right = F.x < w / 2 ? F.x - q - 8 - bw < 4 : F.x + q + 8 + bw < w - 4, bx = Math.max(4, Math.min(w - bw - 4, right ? F.x + q + 8 : F.x - q - 8 - bw)), bt = Math.max(70, Math.min(h - foot - bh - 62, F.y - bh / 2));
       g.globalAlpha = .96; g.fillStyle = '#070d12'; g.strokeStyle = col + '99'; g.beginPath(); g.roundRect(bx, bt, bw, bh, 8); g.fill(); g.stroke(); g.globalAlpha = 1; g.textAlign = 'left'; g.font = `700 11px ${MONO}`; g.fillStyle = C.text; g.fillText(`$${t.sym.slice(0, 11)}  score ${t.score}`, bx + 9, bt + 16); g.font = `500 10.5px ${MONO}`; g.fillStyle = C.mut; g.fillText(`MC ${Sim.usd(t.mc)}  liq ${Sim.usd(t.liq)}`, bx + 9, bt + 31);
-      show.forEach(([ok, i], k) => { g.fillStyle = ok ? C.green : C.red; g.fillText(`${ok ? '✓' : '✗'} ${Sim.CHECKS[i][0]} ${Sim.CHECKS[i][2](t)}`, bx + 9, bt + 47 + k * 14); });
+      show.forEach(([ok, i], k) => { g.fillStyle = ok ? C.green : C.red; g.fillText(`${ok ? '✓' : '✗'} ${Sim.CHECKS[i][0]} ${Sim.shown(t, i)}`, bx + 9, bt + 47 + k * 14); });
       g.font = `700 10px ${MONO}`; g.fillStyle = col; g.fillText(t.fails.length ? ('FAILS ' + Sim.CHECKS[t.fails[0]][0]).toUpperCase() + (t.fails.length > 1 ? ` +${t.fails.length - 1}` : '') : t.score >= cfg.minScore ? 'ENTRY CANDIDATE' : 'PASSES, SCORE TOO LOW', bx + 9, bt + bh - 7);
     }
   }
@@ -138,10 +138,13 @@
     }
     return out;
   }
+  function join(past, now) { // real history, then what this page has seen since
+    const l = past.map(c => ({ ...c })), e = l[l.length - 1]; for (const c of now) if (c.t === e.t) { e.h = Math.max(e.h, c.h); e.l = Math.min(e.l, c.l); e.c = c.c; } else if (c.t > e.t) l.push({ ...c, o: l[l.length - 1].c }); return l;
+  }
   function chart(cv, t, o) { // o: { tf, price, ma, hover, fmt, entry }
-    const { g, w, h } = fit(cv), all = candles(t, o.tf); if (!all.length) return null; const pad = 66, cw = w - pad, vh = 58, ph = h - vh - 26;
+    const { g, w, h } = fit(cv), all = o.past && o.past.length ? join(o.past, candles(t, o.tf)) : candles(t, o.tf); if (!all.length) return null; const pad = 66, cw = w - pad, vh = 58, ph = h - vh - 26;
     const bw = Math.max(5, Math.min(13, cw / 70)), n = Math.min(all.length, Math.floor(cw / bw)), cs = all.slice(-n), x0 = cw - n * bw - 4;
-    let hi = Math.max(...cs.map(c => c.h)), lo = Math.min(...cs.map(c => c.l)); const d = (hi - lo) * .1 || hi * .05; hi += d; lo = Math.max(0, lo - d); const Y = v => 8 + (hi - v) / (hi - lo) * (ph - 8), X = i => x0 + (i + .5) * bw, k = o.price ? 1e-9 : 1;
+    let hi = Math.max(...cs.map(c => c.h)), lo = Math.min(...cs.map(c => c.l)); const d = (hi - lo) * .1 || hi * .05; hi += d; lo = Math.max(0, lo - d); const Y = v => 8 + (hi - v) / (hi - lo) * (ph - 8), X = i => x0 + (i + .5) * bw, k = o.unit;
     g.font = `500 10.5px ${MONO}`; g.textAlign = 'left'; for (let i = 0; i < 5; i++) { const v = lo + (hi - lo) * (i + .5) / 5, y = Y(v); g.strokeStyle = '#141e29'; g.beginPath(); g.moveTo(0, y); g.lineTo(cw, y); g.stroke(); g.fillStyle = C.mut; g.fillText(o.fmt(v * k), cw + 6, y + 3.5); }
     const vm = Math.max(...cs.map(c => c.v), 1), base = h - 20;
     cs.forEach((c, i) => { const up = c.c >= c.o, col = up ? C.green : C.red, x = X(i); g.fillStyle = col + '55'; g.fillRect(x - bw * .36, base - c.v / vm * (vh - 8), bw * .72, c.v / vm * (vh - 8)); g.strokeStyle = g.fillStyle = col; g.beginPath(); g.moveTo(x, Y(c.h)); g.lineTo(x, Y(c.l)); g.stroke(); const a = Y(Math.max(c.o, c.c)), b = Y(Math.min(c.o, c.c)); g.fillRect(x - bw * .36, a, bw * .72, Math.max(1.5, b - a)); });
@@ -160,5 +163,5 @@
     g.fillStyle = C.mut; const tm = i => new Date(pts[i][0]).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false }); g.textAlign = 'left'; g.fillText(tm(0), 0, h - 5); g.textAlign = 'right'; g.fillText(tm(pts.length - 1), cw, h - 5); g.textAlign = 'left';
     if (hover && hover.x < cw) { const i = Math.round(hover.x / cw * (pts.length - 1)), x = X(i); g.strokeStyle = '#8fa2b577'; g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h - 22); g.stroke(); g.fillStyle = C.teal; g.beginPath(); g.arc(x, Y(v[i]), 4, 0, 7); g.fill(); g.fillStyle = C.text; g.textAlign = x > cw / 2 ? 'right' : 'left'; g.fillText(`${fmt(v[i])} SOL at ${tm(i)}`, x + (x > cw / 2 ? -9 : 9), 14); g.textAlign = 'left'; }
   }
-  root.Draw = { vision, pulse, beat, tap, pickOrbit, chart, equity, venueUrl, TF, hash };
+  root.Draw = { reset() { orbit.clear(); faces.clear(); beats.length = 0; focus = null; shown = 0; }, vision, pulse, beat, tap, pickOrbit, chart, equity, venueUrl, TF, hash };
 })(window);
