@@ -3,7 +3,7 @@
    One account, one trader at a time: an open page holds the account and hands it back when it is closed or hidden.
    It holds no keys and cannot trade real SOL. */
 'use strict';
-const http = require('http'), fs = require('fs'), path = require('path'), os = require('os'), { execFile, spawn } = require('child_process');
+const http = require('http'), fs = require('fs'), path = require('path'), os = require('os'), crypto = require('crypto'), { execFile, spawn } = require('child_process');
 const Sim = require('./sim.js'), Live = require('./live.js');
 const PORT = +process.env.PORT || 8791, DIR = process.env.PYDEX_DIR || path.join(os.homedir(), '.pydex'), FILE = path.join(DIR, 'live.json'), IDLE = +process.env.PYDEX_IDLE || 12000, MAX = 12e6;
 const TYPE = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.woff2': 'font/woff2' };
@@ -25,7 +25,8 @@ Sim.on((type, d) => { if (!timer) return; if (type === 'trade') { const h = d.h;
 setInterval(() => { if (lease && Date.now() - beat > IDLE) { say('The page stopped answering.'); run(); } }, 1000);
 
 /* Phantom's browser needs an https address. On request, Cloudflare gives this server a temporary one.
-   Only the page files are reachable through it: every /api/ call from that address is refused below. */
+   Through it anyone can load the page files. The account needs KEY as well, which only the private link carries. */
+const KEY = crypto.randomBytes(16).toString('base64url'), sha = s => crypto.createHash('sha256').update(String(s)).digest(), keyOk = k => crypto.timingSafeEqual(sha(k), sha(KEY)); // new at every start, never written to a file
 const SITE = process.argv[2] === 'site', WAIT = +process.env.PYDEX_RETRY || 20000, tun = { state: 'off', url: '', err: '', p: null }; let closing = false;
 function tunnel(tries = SITE ? 5 : 3, n = 1) { // Cloudflare limits quick restarts, so it is asked again after a pause (as the ptesting project does)
   if (n === 1 && (tun.state === 'starting' || tun.state === 'ready')) return; Object.assign(tun, { state: 'starting', url: '', err: '' }); if (SITE) say(`Asking Cloudflare for a web address (try ${n} of ${tries})...`);
@@ -36,13 +37,13 @@ function tunnel(tries = SITE ? 5 : 3, n = 1) { // Cloudflare limits quick restar
     Object.assign(tun, { state: 'failed', url: '', err: e }); if (SITE) say(e === 'missing' ? 'cloudflared is not installed. Run: pkg install -y cloudflared' : `${e} PYDEX still works at http://127.0.0.1:${PORT}`);
   };
   const to = setTimeout(() => fail('Cloudflare did not answer in time. Try again.'), 45000);
-  const read = d => { text = (text + d).slice(-8000); const m = text.match(/https:\/\/(?!api\.)[a-z0-9-]+\.trycloudflare\.com/); if (m) tun.url = m[0]; if (tun.url && !up && /Registered tunnel connection/.test(text)) { up = true; clearTimeout(to); setTimeout(() => { if (tun.p !== p) return; tun.state = 'ready'; console.log(`\n  Your PYDEX site:  ${tun.url}\n  It works until you stop PYDEX, and changes each time you start it.\n`); }, +process.env.PYDEX_DNS || 5000); } }; // a brand-new name takes a few seconds to exist
+  const read = d => { text = (text + d).slice(-8000); const m = text.match(/https:\/\/(?!api\.)[a-z0-9-]+\.trycloudflare\.com/); if (m) tun.url = m[0]; if (tun.url && !up && /Registered tunnel connection/.test(text)) { up = true; clearTimeout(to); setTimeout(() => { if (tun.p !== p) return; tun.state = 'ready'; console.log(`\nYOUR PRIVATE LINK, opens your own account. Do not share it:\n${tun.url}/#k=${KEY}\n\nLink for other people, they get their own practice account:\n${tun.url}\n\nBoth work until you stop PYDEX, and change each time you start it.\n`); }, +process.env.PYDEX_DNS || 5000); } }; // a brand-new name takes a few seconds to exist
   p.stdout.on('data', read); p.stderr.on('data', read); p.on('error', e => fail(e.code === 'ENOENT' ? 'missing' : e.message)); p.on('exit', () => fail('Cloudflare could not open an address. Check your connection and try again.'));
 }
 process.on('exit', () => tun.p?.kill());
 
 const API = {
-  phantom(b) { if (b.start) tunnel(); return { state: tun.state, url: tun.url, err: tun.err }; },
+  phantom(b) { if (b.start) tunnel(); return { state: tun.state, url: tun.url, err: tun.err, key: KEY }; },
   take(b) { // a page opens. push: it kept trading while Termux was down, so its account is the newer one
     const was = timer ? since : 0; halt(); if (b.push && valid(b.state)) state = b.state; else if (!state && valid(b.state)) state = b.state; write(); lease = Math.floor(Math.random() * 1e15) + 1; beat = Date.now(); say('The page is trading.'); return { lease, since: was, state };
   },
@@ -53,8 +54,8 @@ const server = http.createServer((q, r) => {
   const end = (code, body, type = 'application/json') => { r.writeHead(code, { 'content-type': type, 'cache-control': 'no-cache', 'x-content-type-options': 'nosniff', 'x-frame-options': 'DENY', 'referrer-policy': 'no-referrer' }); r.end(body); };
   let url; try { url = decodeURIComponent(q.url.split('?')[0]); } catch { return end(400, ''); }
   if (url.startsWith('/api/')) { // only a page from this same address may touch the account: other sites cannot send this header
-    const host = q.headers.host, mine = [`127.0.0.1:${PORT}`, `localhost:${PORT}`].includes(host), f = Object.hasOwn(API, url.slice(5)) && API[url.slice(5)];
-    if (!mine || q.headers['x-pydex'] !== '1' || (q.headers.origin && q.headers.origin !== 'http://' + host)) return end(403, '{}'); if (!f || q.method !== 'POST') return end(404, '{}');
+    const host = q.headers.host, here = [`127.0.0.1:${PORT}`, `localhost:${PORT}`].includes(host) && !q.headers['cf-connecting-ip'], far = !here && !!tun.url && 'https://' + host === tun.url && url !== '/api/phantom' && keyOk(q.headers['x-pydex-key']), f = Object.hasOwn(API, url.slice(5)) && API[url.slice(5)];
+    if (!(here || far) || q.headers['x-pydex'] !== '1' || (q.headers.origin && q.headers.origin !== (far ? 'https://' : 'http://') + host)) return end(403, '{}'); if (!f || q.method !== 'POST') return end(404, '{}');
     const parts = []; let n = 0; q.on('data', c => { n += c.length; if (n > MAX) { end(413, '{}'); q.destroy(); } else parts.push(c); }); q.on('end', () => { if (n > MAX) return; let b; try { b = JSON.parse(Buffer.concat(parts).toString() || '{}'); } catch { return end(400, '{}'); } try { end(200, JSON.stringify(f(b || {}))); } catch (e) { say('Request failed: ' + e.message); end(500, '{}'); } }); return;
   }
   if (q.method !== 'GET' && q.method !== 'HEAD') return end(405, ''); const file = path.join(__dirname, url === '/' ? 'index.html' : url), type = TYPE[path.extname(file)];

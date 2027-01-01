@@ -296,9 +296,9 @@
   /* Phantom's browser does not load 127.0.0.1, so Termux asks Cloudflare for a temporary https address */
   const tun = { state: 'off', url: '', err: '' };
   async function openPh() { if (tun.state === 'starting') return; tun.state = 'starting'; render(); try { Object.assign(tun, await call('phantom', { start: true })); while (tun.state === 'starting') { await new Promise(r => setTimeout(r, 1000)); Object.assign(tun, await call('phantom', {})); } } catch { Object.assign(tun, { state: 'failed', err: 'Termux did not answer. Check that PYDEX is running there.' }); } render(); }
-  const phOpen = () => tun.state === 'ready' ? `<a class="btn ph" href="${esc(Phantom.link(tun.url + '/#portfolio'))}">Open Phantom now</a><button class="btn" ${act('copy', { v: tun.url })}>${ic('copy')}Copy link</button><p class="note" style="flex-basis:100%">If Phantom does not open the page, copy the link and paste it into the search bar in Phantom's browser. The link works until you stop PYDEX in Termux.</p>`
+  const phOpen = () => tun.state === 'ready' ? `<a class="btn ph" href="${esc(Phantom.link(`${tun.url}/#portfolio&k=${tun.key}`))}">Open Phantom now</a><button class="btn" ${act('copy', { v: `${tun.url}/#portfolio&k=${tun.key}` })}>${ic('copy')}Copy link</button><p class="note" style="flex-basis:100%">If Phantom does not open the page, copy the link and paste it into the search bar in Phantom's browser. The link opens your practice account, so do not share it. It works until you stop PYDEX in Termux.</p>`
     : `<button class="btn ph" ${act('phGo')} ${tun.state === 'starting' ? 'disabled' : ''}>${tun.state === 'starting' ? 'Getting an address…' : 'Open in Phantom app'}</button>${tun.state === 'failed' ? `<p class="gold sm" style="flex-basis:100%">${tun.err === 'missing' ? 'One more install is needed. In Termux press Ctrl+C, run <b class="mono">pkg install -y cloudflared</b>, then start PYDEX again.' : esc(tun.err)}</p>` : ''}`;
-  const phBtn = () => link.on && !Phantom.here && matchMedia('(pointer: coarse)').matches ? phOpen() : Phantom.here ? `<button class="btn ph" ${act('phOn')} ${W.busy ? 'disabled' : ''}>${W.busy ? 'Waiting for Phantom…' : 'Connect Phantom'}</button>` : !web ? `<button class="btn ph" disabled>Needs its own web address</button>` : matchMedia('(pointer: coarse)').matches ? `<a class="btn ph" href="${esc(Phantom.link())}">Open in Phantom app</a>` : `<a class="btn ph" href="https://phantom.com/download" target="_blank" rel="noopener noreferrer">Get Phantom</a>`;
+  const phBtn = () => link.on && !far && !Phantom.here && matchMedia('(pointer: coarse)').matches ? phOpen() : Phantom.here ? `<button class="btn ph" ${act('phOn')} ${W.busy ? 'disabled' : ''}>${W.busy ? 'Waiting for Phantom…' : 'Connect Phantom'}</button>` : !web ? `<button class="btn ph" disabled>Needs its own web address</button>` : matchMedia('(pointer: coarse)').matches ? `<a class="btn ph" href="${esc(Phantom.link(far ? `${location.origin}/#portfolio&k=${far}` : undefined))}">Open in Phantom app</a>` : `<a class="btn ph" href="https://phantom.com/download" target="_blank" rel="noopener noreferrer">Get Phantom</a>`;
 
   /* ---------- live prices ---------- */
   const feedOk = () => Date.now() - Live.H.DexScreener.ok < 15000;
@@ -313,7 +313,10 @@
   }
   /* ---------- Termux: dex/server.js keeps this account trading while no page is open ---------- */
   const link = { on: false, mine: false, lease: 0, state: null, since: 0, lost: false, other: false, busy: false }; let linkAt = 0;
-  async function call(what, body, small) { const ab = new AbortController(), to = setTimeout(() => ab.abort(), 4000); try { const r = await fetch('api/' + what, { method: 'POST', headers: { 'x-pydex': '1', 'content-type': 'application/json' }, body: JSON.stringify(body), signal: ab.signal, keepalive: !!small }); if (!r.ok) throw Error(r.status); return await r.json(); } finally { clearTimeout(to); } }
+  /* The private link ends in #k=...: it lets this page reach the account in Termux through the Cloudflare address */
+  function readKey() { const m = location.hash.match(/^#([a-z]*)&?k=([\w-]{20,})$/); if (!m) return false; try { localStorage.setItem('pydex.key', m[2]); } catch { /* kept for this visit only */ } far = m[2]; history.replaceState(null, '', '#' + m[1]); return true; }
+  let far = ''; if (web && location.protocol === 'https:') { readKey(); far = far || store.get('pydex.key') || ''; }
+  async function call(what, body, small) { const ab = new AbortController(), to = setTimeout(() => ab.abort(), far ? 10000 : 4000); try { const r = await fetch('api/' + what, { method: 'POST', headers: { 'x-pydex': '1', ...(far ? { 'x-pydex-key': far } : {}), 'content-type': 'application/json' }, body: JSON.stringify(body), signal: ab.signal, keepalive: !!small }); if (!r.ok) throw Error(r.status); return await r.json(); } finally { clearTimeout(to); } }
   async function take(push) { // false when no server is there
     link.busy = true; try { const mine = push ? Sim.save() : store.get('pydex.live'), r = await call('take', { push, state: mine }); Object.assign(link, { on: true, mine: true, other: false, lost: false, lease: r.lease, since: r.since, state: push ? null : r.state }); linkAt = performance.now(); return true; } catch { if (link.on) link.lost = true; return false; } finally { link.busy = false; }
   }
@@ -321,12 +324,12 @@
   function away() { const l = link.since ? S.hist.filter(h => h.at >= link.since) : []; if (l.length) { const g = l.reduce((a, h) => a + (h.pnl || 0), 0); note('Termux kept trading', `${l.length} trade${l.length > 1 ? 's' : ''} while the page was closed, ${sg(g)} SOL`, g < 0); } link.since = 0; }
   function give(quick) { if (!link.on || !link.mine || Real.busy) return; link.mine = false; const body = { lease: link.lease }; if (S.live) { Live.stop(); if (!quick) body.state = Sim.save(); } call('give', body, quick).catch(() => {}); }
   async function pulse2() { // every 3 s: tell Termux this page is still trading
-    if (!link.on || !link.mine || link.busy || !LIVE()) return; const lost = link.lost, full = lost || performance.now() - linkAt > 5500; if (full) linkAt = performance.now();
+    if (!link.on || !link.mine || link.busy || !LIVE()) return; const lost = link.lost, full = lost || performance.now() - linkAt > (far ? 30000 : 5500); if (full) linkAt = performance.now();
     try { const r = await call('beat', { lease: link.lease, ...(full ? { state: Sim.save() } : {}) }); if (!link.mine) return; if (!r.gone) { link.lost = false; return; } if (lost) { await take(true); return; } link.mine = false; Live.stop(); link.other = r.by === 'page'; if (!link.other) resume(); else render(); }
     catch { if (link.mine && !link.lost) { link.lost = true; note('Termux stopped answering', 'This page keeps trading, but only while it is open', true); } }
   }
   let soonT = 0; const soon = () => { if (link.mine && LIVE()) { clearTimeout(soonT); soonT = setTimeout(() => { linkAt = -1e9; pulse2(); }, 250); } }; // after a trade or a tap, so closing the page right away loses nothing
-  const linkTag = () => !LIVE() ? '' : link.on && !link.lost ? '<span class="tag g">Termux keeps trading when you close this</span>' : `<span class="tag y">${link.lost ? 'Termux is not answering' : 'Trades only while this page is open'}</span>`;
+  const linkTag = () => !LIVE() ? '' : link.on && !link.lost ? '<span class="tag g">Termux keeps trading when you close this</span>' : `<span class="tag y">${link.lost ? 'Termux is not answering' : far ? 'Your Termux account did not load. Reload the page' : 'Trades only while this page is open'}</span>`;
   const key = () => U.live ? 'pydex.live' : 'pydex.sim';
   function clean() { rates.length = 0; peak = 0; prevT = 0; over = null; shade.clear(); Draw.reset(); for (const k in held) delete held[k]; }
 
@@ -502,7 +505,7 @@
     else if (modal && modal.v === 'search' && /^(ArrowDown|ArrowUp|Enter)$/.test(e.key) && e.target.id === 'q') { e.preventDefault(); const l = hits(); if (e.key === 'Enter') { if (l[hi]) ACT.open({ id: l[hi].id }); } else hi = Math.max(0, Math.min(l.length - 1, hi + (e.key === 'ArrowDown' ? 1 : -1))); render(); }
   });
   addEventListener('pointermove', e => { const id = e.target.id; if (id === 'chart' || id === 'equity') { const r = e.target.getBoundingClientRect(), p = { x: e.clientX - r.left, y: e.clientY - r.top }; if (id === 'chart') { hover = p; drawChart(); } else { eh = p; drawEq(); } } else if (hover || eh) { hover = eh = null; page === 'trade' ? drawChart() : drawEq(); } });
-  addEventListener('hashchange', () => { const p = location.hash.slice(1); if (p !== page && VIEW[p]) { go(p); render(); } }); addEventListener('popstate', () => { const p = location.hash.slice(1) || 'pulse'; if (p !== page && VIEW[p]) { go(p); render(); } });
+  addEventListener('hashchange', () => { if (web && location.protocol === 'https:' && readKey()) return location.reload(); const p = location.hash.slice(1); if (p !== page && VIEW[p]) { go(p); render(); } }); addEventListener('popstate', () => { const p = location.hash.slice(1) || 'pulse'; if (p !== page && VIEW[p]) { go(p); render(); } });
   addEventListener('resize', () => S && render());
   addEventListener('error', e => { if (e.target.nodeName === 'IMG') { noImg.add(e.target.getAttribute('src')); e.target.remove(); } }, true); Phantom.on(() => { if (Q.on && W.address !== realFor) { Real.off(); toast('Real trading is off', 'The wallet changed', true); } if (S) render(); }); // a broken coin picture falls back to its letter
 
@@ -530,5 +533,5 @@
     const today = new Date().toDateString(); if (U.days.last !== today) { const y = new Date(Date.now() - 864e5).toDateString(); U.days = { last: today, n: U.days.last === y ? U.days.n + 1 : 1, best: 0 | U.days.best }; U.days.best = Math.max(U.days.best, U.days.n); }
     const p = location.hash.slice(1); page = VIEW[p] ? p : 'pulse'; award(true); if (page === 'chat') U.cun = 0; nextSay = Date.now() + 5000; body.dataset.page = page; $('#app').innerHTML = ''; last = performance.now(); render(); tick(); requestAnimationFrame(frame); addEventListener('pagehide', () => { keep(); if (LIVE()) give(true); }); document.addEventListener('visibilitychange', () => { if (document.hidden) { keep(); if (LIVE()) give(); } else { link.other = false; resume(); } }); addEventListener('pageshow', e => { if (e.persisted) resume(); }); setInterval(pulse2, 3000);
   }
-  requestAnimationFrame(() => setTimeout(async () => { if (web) await take(); boot(); }, 30));
+  requestAnimationFrame(() => setTimeout(async () => { if (web) for (let i = far ? 3 : 1; i && !await take(); i--); boot(); }, 30));
 })();
