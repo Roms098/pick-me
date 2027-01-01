@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#08080a">
 <title>Rotward</title>
-<meta name="claude:search" content="Rotward, a pixel-art zombie hide-and-survive game: search houses for car parts, hide from the dead, escape before dark.">
+<meta name="claude:search" content="Rotward, a pixel-art zombie hide-and-survive game: find food and water, board up before dark, and last as many nights as you can.">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -17,10 +17,11 @@
     <div id="bars">
       <div class="bar hp"><i></i><b></b></div>
       <div class="bar st"><i></i><b></b></div>
-      <div class="fuses" id="fuses"></div>
+      <div class="two"><div class="bar fd"><i></i><b></b></div><div class="bar wt"><i></i><b></b></div></div>
+      <div class="parts" id="parts"></div>
     </div>
     <div id="log" aria-live="polite"></div>
-    <div id="goal"><strong></strong><span></span></div>
+    <div id="goal"><em></em><strong></strong><span></span></div>
     <button id="bPause" aria-label="Pause"><i></i><i></i></button>
     <div id="banner"></div>
     <div id="tip"></div>
@@ -30,6 +31,7 @@
       <div id="bar">
         <button data-a="melee"></button><button data-a="shoot"></button><button data-a="throw"></button>
         <button data-a="heal"></button><button data-a="crouch"></button><button data-a="light"></button>
+        <button data-a="eat"></button><button data-a="drink"></button><button data-a="board"></button>
       </div>
     </div>
   </div>
@@ -40,7 +42,7 @@
       <div class="row diffs" id="levels"></div>
       <div class="row diffs" id="diffs"></div>
       <p class="sub" id="best"></p>
-      <button class="big" id="bPlay">Enter the ward</button>
+      <button class="big" id="bPlay">Survive</button>
       <div class="row"><button id="bHow">How to survive</button><button id="bMute">Sound: on</button></div>
     </div>
   </section>
@@ -55,7 +57,7 @@
     <div class="panel wide">
       <h2>Paused</h2>
       <canvas id="map"></canvas>
-      <p class="sub" id="mapKey">You are the white mark. Only rooms you have seen are drawn.</p>
+      <p class="sub" id="mapKey"></p>
       <div class="row"><button class="big" id="bResume">Resume</button><button id="bMute2">Sound: on</button><button id="bQuit">Give up</button></div>
     </div>
   </section>

@@ -11,7 +11,7 @@ const { chromium } = require('playwright'), path = require('path');
     G = fresh(); let s = join(G); o.joins = s.st === 'follow'; R.yaw = 0; R.keys.KeyW = true; step(160); R.keys.KeyW = false; step(40); o.follows = Math.hypot(s.x - G.p.x, s.y - G.p.y) < 75;
     let z = R.spawn('walker', 7); z.x = s.x + 50; z.y = s.y; step(400); o.fights = !G.zs.length || z.hp < 70;
     s.hp = 5; for (let i = 0; i < 4; i++) { z = R.spawn('runner', 7); z.x = s.x + 14; z.y = s.y + i * 3; } step(160); o.canDie = G.surv.length === 0; G.zs.length = 0; step(420); o.turns = G.zs.length >= 1;
-    G = fresh(); s = join(G); const c = G.m.generator; G.p.x = c.x * 24 + 30; G.p.y = (c.y + 2) * 24 + 10; s.x = G.p.x - 25; s.y = G.p.y; G.found = 4; G.items = []; G.power = true; G.warm = 0; G.wave = 99; R.fire('act'); step(60); o.saved = G.saved === 1 && G.over === 'won'; R.draw(); return o;
+    G = fresh(); s = join(G); const c = G.m.truck; G.p.x = c.x * 24 + 30; G.p.y = (c.y + 2) * 24 + 10; s.x = G.p.x - 25; s.y = G.p.y; G.found = 4; G.items = []; G.power = true; G.warm = 0; G.wave = 99; R.fire('act'); step(60); o.saved = G.saved === 1 && G.over === 'won'; R.draw(); return o;
   });
   console.log(JSON.stringify(r)); const bad = Object.keys(r).filter(k => !r[k]); if (r.runSeconds < 10) bad.push('runs too short'); if (r.restSeconds > 6) bad.push('rests too long'); console.log(bad.length || errs.length ? 'FAIL ' + bad + errs.join() : 'PASS'); await b.close(); process.exit(bad.length || errs.length ? 1 : 0);
 })();

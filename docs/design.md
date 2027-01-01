@@ -5,17 +5,18 @@ Zombie hide-and-survive game for browser and Android (Google Play).
 **Why:** the owner likes Gorehide (dark top-down pixel RPG) and the Unfallen trailer (outdoor zombie survival, long shadows, warm light), and wants a game in that spirit.
 Names, art and sound here are original; nothing is taken from either game.
 
-**The Town:** search six-block Hollow Creek for a battery, fuel, keys and a wheel, fix the red car, survive 30 seconds while it warms up, drive away. The sun sets over about three minutes. Crouching in tall grass hides you; roofs lift off when you walk in.
+**The game:** stay alive. Food and water run down; search houses for more. A day lasts four and a half minutes. Each night brings a horde and then hunters, more of them every time, so go indoors and board the door. Dawn restocks about half of what you searched. To win outright, find a battery, fuel, keys and a wheel, fix the red truck and survive 30 seconds while it warms up. Longest stay and fastest escape are saved per map and difficulty.
 
-**The Ward:** wake in a ruined hospital, find 5 fuses, restore power, get out through the ambulance bay.
-Every fuse wakes another zombie. Restoring power wakes everything, including the Butcher.
+**Maps** (`MAPS` in `logic.js`): one generator, five sets of numbers. Town: two streets, four houses. Woods: cabins, dense trees, a pond. Farm: open fields of tall grass, a pond. Snow: always snowing, so steps are loud. City: ten buildings and the most dead.
 
 **Rules**
 - Zombies hunt by sight and sound. Running is loud, crouching is silent, the torch makes you easier to see.
-- Lockers, beds, wardrobes, bushes, tents, dumpsters and wrecks hide you, unless something saw you get in. Hold your breath while one searches nearby.
+- Beds, wardrobes, bushes, tents, dumpsters and wrecks hide you, unless something saw you get in. Hold your breath while one searches nearby.
 - Walker: slow. Runner: fast. Listener: blind, superb hearing. Butcher: telegraphed slam (red floor).
 - Pipe costs stamina; from behind on an unaware zombie it kills. Pistol is strong, scarce and very loud.
-- Bottles lure. Bandages heal. Cabinets hold supplies. Layout changes every run; best time is saved per difficulty.
+- Bottles lure. Bandages heal. Fridges and sinks are the best source of food and water. Layout changes every run.
+- Food lasts about five minutes and water about four. At zero you lose health; above half you slowly heal.
+- A plank boards a door for about ten seconds against one walker. Boards stop you too. Wandering zombies leave them alone; hunting ones pound through.
 
 **Approach chosen:** real-time canvas 2D with no runtime dependencies, wrapped in a small offline Android WebView app.
 Turn-based (closer to Gorehide) was rejected because being hunted in real time suits hiding better.
@@ -23,14 +24,14 @@ First-person 3D was rejected once the owner's recording showed the top-down styl
 
 **Non-goals for v1:** accounts, ads, purchases, network, multiplayer, RPG levelling.
 
-## The Town in 3D
+## The 3D view
 
 - `www/js/world.js` only draws. Rules, paths, sight and sound stay on the 2D grid in `logic.js` and `game.js`, so bots can test them without a screen.
 - One grid tile is one 3D unit. The picture is rendered small and enlarged. The camera is turned 0.6 rad, and movement input is turned to match.
 - A house's roof and upper walls vanish when you are inside but still cast shadows. Trees and walls dissolve where they would cover you.
-- People share one 13-joint skeleton, posed in code and blended between poses.
+- People share one 13-joint skeleton, posed in code. Feet are placed first and the hips and knees solved from real leg lengths, with stride length taken from the distance actually moved, so planted feet do not slide. Hips shift, tilt and turn over the standing leg, shoulders and arms counter them a beat late, and the body leans into starts, stops and corners.
 - Detail drops by itself when frames take longer than 30 ms: smaller shadows, then no torch shadows, then fewer pixels.
 - Weather comes from the seed: clear, rain (hides footsteps) or snow (crunches).
 - Scavengers: three people search houses. They fight one zombie, flee from more, follow if asked, and rise again if killed. Anyone near the truck when you leave is saved.
-- After sunset a horde walks the main road once.
+- Each evening a horde walks a road from one end to the other.
 - Stamina: about 12 seconds of running, about 4 seconds of rest to refill. Touch needs a push well past the ring, so walking never drains it.
