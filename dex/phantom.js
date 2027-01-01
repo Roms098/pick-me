@@ -35,5 +35,5 @@
     catch (e) { throw Error(e?.message === 'wrong' ? 'Phantom is on another account. Switch back, or reconnect. Nothing was sent.' : e?.code === -32002 ? 'Phantom already has a request open. Answer it first. Nothing was sent.' : e?.code === 4001 || /reject|denied|declin|cancel/i.test(e?.message) ? 'You said no in Phantom. Nothing was sent.' : 'Phantom did not sign. Nothing was sent.'); }
   }
   P.refresh = () => balance();
-  root.Phantom = { sign, get signs() { return !!std && !P.watch; }, P, connect, watch, disconnect, balance, get here() { return !!provider(); }, link: () => `https://phantom.app/ul/browse/${encodeURIComponent(location.href)}?ref=${encodeURIComponent(location.origin)}`, on: f => { changed = f; } };
+  root.Phantom = { sign, get signs() { return !!std && !P.watch; }, P, connect, watch, disconnect, balance, get here() { return !!provider(); }, link: (u = location.href) => `https://phantom.app/ul/browse/${encodeURIComponent(u)}?ref=${encodeURIComponent(new URL(u).origin)}`, on: f => { changed = f; } };
 })(window);

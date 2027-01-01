@@ -51,6 +51,7 @@ Trades are play money unless you turn on real trading. Every coin, price, chart,
   ```
   Then open `http://127.0.0.1:8791` in Chrome, or in Phantom's own browser to connect the wallet.
 - **Start with Termux:** `bash dex/autostart.sh` adds one line to `~/.bashrc`; `bash dex/autostart.sh off` removes it.
+- **Phantom's browser:** it does not load `127.0.0.1`, so *Open in Phantom app* asks Cloudflare for a temporary https address (`pkg install cloudflared`). Only the page files are served there; the account API refuses it. The address changes each time, and the browser data of the old one, such as the list of real coins bought and the 24-hour spending count, does not carry over.
 - **Trading while the page is closed:** `server.js` keeps the practice agent running at live prices. An open page takes the account over and hands it back when closed or hidden, so only one side trades. The account is saved in `~/.pydex/live.json`. The server listens on this device only, holds no keys and cannot make real swaps.
 
 - Run: `node dex/server.js`, or any static server (then it trades only while the page is open). Opened as a plain file or inside a blocked preview it falls back to a made-up market, labelled SIMULATED, which also has the scripted Chat and copy trading. A served page never does.

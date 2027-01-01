@@ -3,7 +3,7 @@
    One account, one trader at a time: an open page holds the account and hands it back when it is closed or hidden.
    It holds no keys and cannot trade real SOL. */
 'use strict';
-const http = require('http'), fs = require('fs'), path = require('path'), os = require('os'), { execFile } = require('child_process');
+const http = require('http'), fs = require('fs'), path = require('path'), os = require('os'), { execFile, spawn } = require('child_process');
 const Sim = require('./sim.js'), Live = require('./live.js');
 const PORT = +process.env.PORT || 8791, DIR = process.env.PYDEX_DIR || path.join(os.homedir(), '.pydex'), FILE = path.join(DIR, 'live.json'), IDLE = +process.env.PYDEX_IDLE || 12000, MAX = 12e6;
 const TYPE = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.woff2': 'font/woff2' };
@@ -24,7 +24,20 @@ function halt() { if (!timer) return; state = Sim.save(); clearInterval(timer); 
 Sim.on((type, d) => { if (!timer) return; if (type === 'trade') { const h = d.h; say(`${h.type === 'Buy' ? 'BUY ' : 'SELL'} $${h.sym.replace(/[^\x20-\uffff]/g, '')}  ${h.sol.toFixed(3)} SOL${h.pnl == null ? '' : `  ${h.pnl >= 0 ? '+' : ''}${h.pnl.toFixed(3)}`}  ${h.why}`); setImmediate(write); } if (type === 'note' && d.bad) say(`${d.b}: ${d.t}`); });
 setInterval(() => { if (lease && Date.now() - beat > IDLE) { say('The page stopped answering.'); run(); } }, 1000);
 
+/* Phantom's browser needs an https address. On request, Cloudflare gives this server a temporary one.
+   Only the page files are reachable through it: every /api/ call from that address is refused below. */
+const tun = { state: 'off', url: '', err: '', p: null };
+function tunnel() {
+  if (tun.p) return; Object.assign(tun, { state: 'starting', url: '', err: '' }); let text = '', up = false; const p = tun.p = spawn('cloudflared', ['tunnel', '--no-autoupdate', '--protocol', 'http2', '--url', `http://127.0.0.1:${PORT}`], { stdio: ['ignore', 'pipe', 'pipe'] });
+  const fail = e => { if (tun.p !== p) return; tun.p = null; clearTimeout(to); p.kill(); if (tun.state === 'ready') say('The Phantom address stopped working. Tap the button again for a new one.'); Object.assign(tun, { state: 'failed', url: '', err: e }); };
+  const to = setTimeout(() => fail('Cloudflare did not answer in time. Try again.'), 45000);
+  const read = d => { text = (text + d).slice(-8000); const m = text.match(/https:\/\/(?!api\.)[a-z0-9-]+\.trycloudflare\.com/); if (m) tun.url = m[0]; if (tun.url && !up && /Registered tunnel connection/.test(text)) { up = true; clearTimeout(to); setTimeout(() => { if (tun.p !== p) return; tun.state = 'ready'; say(`Address for Phantom, until you stop PYDEX: ${tun.url}`); }, +process.env.PYDEX_DNS || 5000); } }; // a brand-new name takes a few seconds to exist
+  p.stdout.on('data', read); p.stderr.on('data', read); p.on('error', e => fail(e.code === 'ENOENT' ? 'missing' : e.message)); p.on('exit', () => fail('Cloudflare could not open an address. Check your connection and try again.'));
+}
+process.on('exit', () => tun.p?.kill());
+
 const API = {
+  phantom(b) { if (b.start) tunnel(); return { state: tun.state, url: tun.url, err: tun.err }; },
   take(b) { // a page opens. push: it kept trading while Termux was down, so its account is the newer one
     const was = timer ? since : 0; halt(); if (b.push && valid(b.state)) state = b.state; else if (!state && valid(b.state)) state = b.state; write(); lease = Math.floor(Math.random() * 1e15) + 1; beat = Date.now(); say('The page is trading.'); return { lease, since: was, state };
   },
