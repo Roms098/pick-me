@@ -64,6 +64,7 @@
   const finds = () => { soft(ask('GeckoTerminal', `${GT}/new_pools?page=1`), j => add(mintsOf(j))); };
   function powers() { const S = Sim.S; if (!S.live || H.Solana.q.length) return; const l = S.tokens.filter(t => t.mint == null && Date.now() - (t.mintAt || 0) > 60000).slice(0, 10); if (!l.length) return; l.forEach(t => { t.mintAt = Date.now(); }); const cas = l.map(t => t.ca); soft(ask('Solana', RPC, false, { jsonrpc: '2.0', id: 1, method: 'getMultipleAccounts', params: [cas, { encoding: 'jsonParsed', commitment: 'confirmed' }] }), j => parseMints(j, cas).forEach(([ca, d]) => Sim.info(ca, d))); }
   let li = 0; const lists = () => soft(ask('DexScreener', DS + ['/token-profiles/latest/v1', '/token-boosts/latest/v1', '/token-profiles/latest/v1', '/token-boosts/top/v1'][li++ % 4]), j => add((Array.isArray(j) ? j : []).filter(x => x.chainId === 'solana' && MINT.test(x.tokenAddress)).map(x => x.tokenAddress)));
+  let sw = 0; const swaps = () => { const i = sw++ % 4; soft(ask('GeckoTerminal', `${GT}/dexes/pumpswap/pools?page=${1 + (i >> 1)}&sort=${i % 2 ? 'h24_tx_count_desc' : 'h24_volume_usd_desc'}`), j => add(mintsOf(j))); }; // the busiest PumpSwap coins
   let tr = 0; const trends = () => { soft(ask('GeckoTerminal', `${GT}/trending_pools?duration=${['5m', '1h', '6h'][tr++ % 3]}`), j => add(mintsOf(j))); };
   /* safety report, for the coin you look at, coins you hold, then the ones closest to being bought */
   function reports() {
@@ -100,7 +101,7 @@
   async function search(q) { const g = gen, j = await ask('DexScreener', `${DS}/latest/dex/search?q=${encodeURIComponent(q.slice(0, 60))}`, true); if (!on || g !== gen) return; const l = parsePairs(j.pairs, Sim.S.sol).filter(x => x.liq > 1000).slice(0, 8); add(l.map(x => x.ca)); Sim.feed(l, Date.now()); }
   function start(sim) {
     stop(); Sim = sim; on = true; reset(); want = new Map(); turn = 0; const every = (f, s) => { f(); timers.push(setInterval(f, s)); };
-    timers.push(setInterval(() => { for (const k in H) pump(k); }, 120)); every(sol, 10000); every(finds, 45000); every(trends, 120000); every(lists, 15000); every(prices, 1000); every(powers, 3000); every(facts, 4000); every(reports, 1200); wsN = 0; portal();
+    timers.push(setInterval(() => { for (const k in H) pump(k); }, 120)); every(sol, 10000); every(finds, 45000); every(swaps, 60000); every(trends, 120000); every(lists, 15000); every(prices, 1000); every(powers, 3000); every(facts, 4000); every(reports, 1200); wsN = 0; portal();
   }
   function stop() { on = false; gen++; timers.forEach(clearInterval); timers = []; for (const k in H) H[k].q = []; clearTimeout(wsT); hot.clear(); const s = ws; ws = null; if (s) try { s.close(); } catch { /* not open yet */ } }
   const api = { pins: () => [], start, stop, search, candles, trades, look, tape, keepTape, parseReport, parseNew, parsePairs, parseInfo, parseMints, parseCandles, parseTrades, mintsOf, H, use: f => { get = f; }, get on() { return on; } };
