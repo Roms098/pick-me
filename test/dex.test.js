@@ -136,3 +136,17 @@ test('PumpPortal: a new coin starts with its real price and the creator share', 
   assert.equal(n.it.mc, 3200); assert.ok(Math.abs(n.dev - 10.73) < .01); assert.equal(n.it.v5, 300); assert.equal(n.it.stage, 'new');
   for (const bad of [{}, null, { ...d, mint: '<b>' }, { ...d, pool: 'other' }, { ...d, vTokensInBondingCurve: 0 }, { ...d, txType: 'buy' }]) assert.equal(Live.parseNew(bad, 100), null);
 });
+
+test('a coin that crashed before PYDEX saw it is hidden or flagged', () => {
+  Sim.create({ seed: 1, now: 1.8e12, live: true, cash: 1 });
+  const c = (ca, c60, mc = 3500) => ({ ca, pool: ca, sym: 'X', name: 'X', img: '', price: mc / 1e9, mc, liq: 3000, venue: 'PumpSwap', born: 1.8e12 - 36e5, stage: 'migrated', bond: 100, soc: [], c5: 0, c60, c360: 0, c1440: 0, v5: 100, v60: 1000, v24: 1000, b5: 4, s5: 25, b60: 9, s60: 9 });
+  Sim.feed([c('crash', -.91), c('down', -.82), c('fine', -.4), c('dead', -1)], 1.8e12);
+  assert.ok(Sim.find('crash').rugged); assert.deepEqual(Sim.scamWhy(Sim.find('down')), ['Fell 82% from its high']); assert.ok(!Sim.find('down').rugged);
+  for (const k of ['fine', 'dead']) { assert.ok(!Sim.find(k).rugged); assert.ok(!Sim.isScam(Sim.find(k))); }
+});
+
+test('the Potential view keeps coins with real buying and drops the rest', () => {
+  const g = { stage: 'migrated', b5: 60, s5: 40, r5: .6, v5: 5000, c5: .1, c60: .2, mc: 60000, ath: 70000, liq: 15000 };
+  assert.equal(Sim.weak(g), ''); assert.equal(Sim.weak({ ...g, stage: 'new', b5: 8, s5: 4, v5: 400, mc: 2500, ath: 2500, liq: 0 }), '');
+  for (const x of [{ b5: 2, s5: 2 }, { v5: 50 }, { r5: .1 }, { c5: -.3 }, { c60: -.9 }, { mc: 3500, ath: 4000 }, { liq: 900 }, { ath: 400000 }]) assert.notEqual(Sim.weak({ ...g, ...x }), '');
+});

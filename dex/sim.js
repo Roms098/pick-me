@@ -135,12 +135,18 @@
   function scamWhy(t) {
     const w = [];
     if (t.rc) w.push(...t.rc.danger); // RugCheck's own danger flags
+    if (S?.live && t.mc < t.ath * .2) w.push(`Fell ${Math.floor((1 - t.mc / t.ath) * 100)}% from its high`);
     if (t.dev > 7) w.push('Dev holds ' + t.dev.toFixed(1) + '%');
     if (t.top10 > 40) w.push('Top-10 own ' + t.top10.toFixed(0) + '%');
     if (t.bundle > 20) w.push('Bundled ' + t.bundle.toFixed(0) + '%');
     return w;
   }
   const isScam = t => scamWhy(t).length > 0;
+  function weak(t) { // why a coin is not worth showing in Pulse's "Potential" view; '' when it has real buying behind it
+    const n = t.b5 + t.s5, early = t.stage === 'new', curve = early || t.stage === 'final';
+    if (n < (early ? 10 : 20)) return 'few trades'; if (t.v5 < (early ? 300 : 1000)) return 'little volume'; if (t.r5 < .45) return 'mostly selling'; if (t.c5 < -.2 || t.c60 < -.5) return 'falling';
+    if (!curve && t.mc < 15000) return 'market cap under $15K'; if (!curve && t.liq < 8000) return 'little liquidity'; if (t.mc < t.ath * .4) return 'far below its high'; return '';
+  }
 
   function refresh(t) { // derived numbers, read from running totals so every lookup is O(1)
     t.liq = t.lq * Math.sqrt(t.mc); t.age = (S.now - t.born) / 1000;
@@ -424,7 +430,8 @@
       if (!c || c.t !== sec) t.cs.push({ t: sec, o: prev, h: Math.max(prev, t.mc), l: Math.min(prev, t.mc), c: t.mc, v: 0 }); else { c.c = t.mc; c.h = Math.max(c.h, t.mc); c.l = Math.min(c.l, t.mc); }
       if (t.cs.length > 3600) t.cs.splice(0, 600);
       let i = t.cs.length - 1; while (i > 0 && t.cs[i].t > now - 60000) i--; t.c1 = t.mc / t.cs[i].c - 1;
-      t.ath = Math.max(t.ath, t.mc); t.r5 = t.b5 + t.s5 ? t.b5 / (t.b5 + t.s5) : 0.5;
+      t.ath = Math.max(t.ath, t.mc, ...[t.c5, t.c60, t.c360, t.c1440].filter(c => c > -1).map(c => t.mc / (1 + c))); // also how high it was before PYDEX first saw it
+      t.r5 = t.b5 + t.s5 ? t.b5 / (t.b5 + t.s5) : 0.5;
       t.rugged = t.mc < t.ath * 0.15 || (t.liq < 500 && (t.stage === 'migrated' || t.stage === 'old'));
     }
   }
@@ -491,7 +498,7 @@
     for (const b of S.births) b[1] += ms; S.born += ms;
   }
 
-  const api = { pin, feed, info, fresh, shown, unknown, find: ca => byCa.get(ca), plan, problems, playbook, answer, reason, exitsOf, GAS, VENUE_FEE, create, step, save, load, jump, buy, sell, close, stop, quote, value, posValue, check, rate, bond, isScam, scamWhy, tok, addFunds, usd, pct, age, auto, spent,
+  const api = { pin, feed, info, fresh, shown, unknown, find: ca => byCa.get(ca), plan, problems, playbook, answer, reason, exitsOf, GAS, VENUE_FEE, create, step, save, load, jump, buy, sell, close, stop, quote, value, posValue, check, rate, bond, isScam, scamWhy, weak, tok, addFunds, usd, pct, age, auto, spent,
     on: f => { handler = f; }, get S() { return S; }, CHECKS, PRESETS, BASE, VENUES, SUPPLY, rnd, pick, short };
   if (typeof module !== 'undefined') module.exports = api; else root.Sim = api;
 })(this);
