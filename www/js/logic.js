@@ -252,6 +252,37 @@
   }
   const zoneAt = (m, x, y) => { if (!m.zones) return m.kind; const top = y < DEEP[0] + GAP / 2; for (const z of m.zones) if (top === (z.y === 0) && x < z.x + z.w + GAP / 2) return z.kind; return m.zones[m.zones.length - 1].kind; };
 
+  // What sets the districts apart: neon, tint of the ground, paint of the walls, colour of the air, how misty and wet it is, how much of the open ground is paved over.
+  const THEME = {
+    town:  { name: 'RUST',  neon: ['#ffb02e', '#ff7a3a', '#ff4a5a'], ground: [1.5, 1.04, 0.7],   wall: ['#7a4a30', '#8c5a38', '#63402f'], dark: ['#2e211d', '#372720', '#2a2322'], air: '#8a5a40', sky: '#ffb488', mist: 0.8, wet: 0.35, pave: 0.5 },
+    woods: { name: 'MAST',  neon: ['#8a7bff', '#5f8cff', '#ff4a5a'], ground: [0.74, 0.84, 1.24], wall: ['#4c5470', '#57607e', '#434a66'], dark: ['#1c2038', '#232746', '#1e2230'], air: '#39407c', sky: '#7f86ff', mist: 1.7, wet: 0.5, pave: 0.42 },
+    farm:  { name: 'GREEN', neon: ['#7dff8a', '#c8f060', '#46e8c0'], ground: [0.86, 1.34, 0.74], wall: ['#4f6450', '#5c7058', '#43564a'], dark: ['#1d2c26', '#22352a', '#1f2b2c'], air: '#4a7a58', sky: '#b4f0a0', mist: 0.9, wet: 0.4, pave: 0 },
+    pass:  { name: 'FROST', neon: ['#9ff0ff', '#e8fbff', '#58b8ff'], ground: [0.96, 1.06, 1.2],  wall: ['#7f9db4', '#8fb0c6', '#6e8ca6'], dark: ['#2b3a4a', '#324456', '#283442'], air: '#8fb0d0', sky: '#c4e4ff', mist: 1, wet: 0, pave: 0.64 },
+    city:  { name: 'NEON',  neon: ['#ff58d8', '#46e8f0', '#b05cff'], ground: [0.94, 0.74, 1.3],  wall: ['#2c2746', '#352c54', '#252240'], dark: ['#1b1832', '#241a38', '#161d34'], air: '#5a3a86', sky: '#d08cff', mist: 0.8, wet: 1, pave: 0.64 },
+    lake:  { name: 'WATER', neon: ['#2ee6c8', '#46b8f0', '#9ff0d8'], ground: [0.62, 1.1, 1.14],  wall: ['#3f6a70', '#4a7a80', '#355a62'], dark: ['#15303a', '#1a3a42', '#172a34'], air: '#2f7480', sky: '#7ce8e4', mist: 2.1, wet: 0.95, pave: 0.5 },
+  };
+  // The tint of the ground at a place; one district fades into the next between their walls.
+  function hue(m, x, y) {
+    if (!m.zones) return [1, 1, 1]; let n = 0; const c = [0, 0, 0];
+    for (const z of m.zones) { const d = Math.max(z.x - x, x - z.x - z.w, z.y - y, y - z.y - z.h, 0), w = Math.pow(Math.max(0, 1 - d / (GAP + 1)), 2); if (w <= 0) continue; n += w; for (let i = 0; i < 3; i++) c[i] += THEME[z.kind].ground[i] * w; }
+    return n ? c.map(v => v / n) : [1, 1, 1];
+  }
+  // A wall round every district. Every street keeps a wide open gate, long stretches have a gap someone blew through, and nothing that could be reached before is cut off.
+  function fence(m) {
+    const W = m.W, H = m.H, I = (x, y) => y * W + x, R = rng(m.seed + 9091), lie = new Set(m.items.map(o => I(Math.floor(o.x / T), Math.floor(o.y / T)))), before = flood(m, m.start.cx, m.start.cy), { x: tx, y: ty, w: tw, h: th } = m.truck; m.fence = []; m.gates = []; m.wallAt = new Uint8Array(W * H);
+    const street = c => m.gt[c] === ROAD || m.gt[c] === DIRT;
+    for (const z of m.zones) for (const [v, at, a, b] of [[1, z.x, z.y, z.y + z.h], [1, z.x + z.w - 1, z.y, z.y + z.h], [0, z.y, z.x, z.x + z.w], [0, z.y + z.h - 1, z.x, z.x + z.w]]) {
+      if (at < 2 || at > (v ? W : H) - 3) continue; const cell = i => v ? I(at, i) : I(i, at), open = new Uint8Array((v ? H : W) + 4), lo = Math.max(a, 2), hi = Math.min(b, (v ? H : W) - 2);
+      for (let i = lo; i < hi; i++) if (street(cell(i))) { let j = i; while (j < hi && street(cell(j))) j++; const g0 = Math.max(lo, i - 1), g1 = Math.min(hi, j + 1), last = m.gates[m.gates.length - 1]; if (j - i < 2) { i = j; continue; } if (last && last.zone === z.kind && last.v === v && last.at === at && g0 - last.b < 4) last.b = g1; else m.gates.push({ zone: z.kind, v, at, a: g0, b: g1 }); i = j; }
+      const mine = m.gates.filter(g => g.zone === z.kind && g.v === v && g.at === at); for (const g of mine) for (let i = g.a; i < g.b; i++) open[i] = 1;
+      for (let i = lo, run = 0; i <= hi; i++) { if (i < hi && !open[i]) { run++; continue; } if (run > 24) { const k = i - run + 8 + Math.floor(R() * (run - 17)); open[k] = open[k + 1] = 1; } run = 0; }
+      for (let i = lo; i < hi; i++) { const c = cell(i), x = v ? at : i, y = v ? i : at; if (open[i] || m.g[c] !== FLOOR || m.gt[c] === INDOOR || m.block[c] || lie.has(c) || Math.hypot(x - m.start.cx, y - m.start.cy) < 3 || x >= tx - 2 && x < tx + tw + 2 && y >= ty - 2 && y < ty + th + 2 || [1, -1, W, -W].some(d => m.g[c + d] === DOOR)) continue; if (m.wallAt[c]) continue; m.wallAt[c] = 1; m.g[c] = WALL; m.fence.push({ x, y, v, zone: z.kind }); }
+    }
+    // Whatever the walls closed off opens again, one breach at a time.
+    for (let guard = 0; guard < 400; guard++) { const d = flood(m, m.start.cx, m.start.cy), near = o => { const c = I(o.x, o.y); let on = false, off = false; for (const k of [1, -1, W, -W]) if (m.g[c + k] !== WALL && !m.block[c + k]) { if (d[c + k] >= 0) on = true; else if (before[c + k] >= 0) off = true; } return on && off; }, k = m.fence.findIndex(near); if (k < 0) break; const o = m.fence[k]; m.g[I(o.x, o.y)] = FLOOR; m.wallAt[I(o.x, o.y)] = 0; m.fence.splice(k, 1); }
+    return m;
+  }
+
   const walk = (m, x, y) => x >= 0 && y >= 0 && x < m.W && y < m.H && m.g[y * m.W + x] !== WALL && !m.block[y * m.W + x];
   function flood(m, sx, sy) {
     const d = new Int16Array(m.W * m.H).fill(-1), q = [sy * m.W + sx]; d[q[0]] = 0;
@@ -328,6 +359,6 @@
     return (1 - o.dist / range) * 3 + 0.5;
   }
 
-  const api = { highrise, T, WALL, FLOOR, DOOR, PROPS, MAPS, rng, generateTown, generateWorld, roomy, zoneAt, GROUND: { GRASS, ROAD, WALK, DIRT, INDOOR }, flood, findPath, walk, opaque, los, ray, noticeRate };
+  const api = { highrise, fence, hue, THEME, T, WALL, FLOOR, DOOR, PROPS, MAPS, rng, generateTown, generateWorld, roomy, zoneAt, GROUND: { GRASS, ROAD, WALK, DIRT, INDOOR }, flood, findPath, walk, opaque, los, ray, noticeRate };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Logic = api;
 })(typeof window !== 'undefined' ? window : globalThis);

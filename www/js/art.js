@@ -139,6 +139,7 @@
     const vn = (x, y, s) => { const k = s * 17.3 + m.seed % 9973, X = Math.floor(x), Y = Math.floor(y), u = x - X, v = y - Y, e = u * u * (3 - 2 * u), f = v * v * (3 - 2 * v); return (hash(X, Y, k) * (1 - e) + hash(X + 1, Y, k) * e) * (1 - f) + (hash(X, Y + 1, k) * (1 - e) + hash(X + 1, Y + 1, k) * e) * f; };
     const at = (x, y) => m.gt[I(x, y)], LEAF = ['#8a5a24', '#a8742c', '#6e4420', '#b98a3a'], GR = ['#3b4a26', '#46572b', '#536331', '#617038', '#77733a', '#8a7236'], K = T * 8, ONE = [1, 1, 1], tint = (c, k, w) => { w = w || ONE; return 0xff000000 | Math.min(255, (c >> 16 & 255) * k * w[2]) << 16 | Math.min(255, (c >> 8 & 255) * k * w[1]) << 8 | Math.min(255, (c & 255) * k * w[0]); };
     const X0 = tx * T, CW = CH * T, [sc, sg] = cv(CW, T), strip = sg.createImageData(CW, T), out = new Uint32Array(strip.data.buffer), put = y => { sg.putImageData(strip, 0, 0); g.drawImage(sc, X0, y * T); };
+    const HUE = new Map(), dye = (x, y) => { const k = I(x, y); let c = HUE.get(k); if (!c) { c = m.zones ? Logic.hue(m, x + 0.5, y + 0.5) : ONE; HUE.set(k, c); } return c; }, by = (c, h) => [c[0] * h[0], c[1] * h[1], c[2] * h[2]], pave = (x, y) => m.zones ? Logic.THEME[Logic.zoneAt(m, x, y)].pave : 0.64;
     // First the ground itself, from photographs, one texel to a game pixel. Grass, road and earth trade a few pixels at their edges; floors and walls do not.
     for (let y = ty; y < Math.min(m.H, ty + CH); y++) {
       yield; out.fill(0);
@@ -149,8 +150,8 @@
         if (t === INDOOR) { const r = m.rooms.find(r => cx >= r.x && cx < r.x + r.w && cy >= r.y && cy < r.y + r.h), id = r ? r.id % 4 : 0; tex = wall ? 'g_dirt' : ['g_wood', 'g_tiles', 'g_lam', 'g_lino'][id]; if (id % 2) s2 = 2; if (!wall && cy && m.g[I(cx, cy - 1)] === 0 && b < 6) k *= 0.72; }
         else if (t === ROAD) { tex = vn(X / 70, Y / 70, 42) > 0.6 ? 'g_road2' : 'g_road'; }
         else if (t === WALK) tex = 'g_walk'; else if (t === DIRT) tex = vn(X / 50, Y / 50, 43) > 0.5 ? 'g_mud' : 'g_dirt';
-        else { const v = vn(X / 60, Y / 60, 1) * 0.6 + vn(X / 15, Y / 15, 2) * 0.4; if (m.rail && v <= 0.64) { tex = 'g_walk'; lot = 1; } else tex = v > 0.6 ? 'g_dry' : v > 0.5 ? 'g_grass' : v > 0.3 ? 'g_walk' : 'g_dirt'; if (!lot) lot = v <= 0.5; if (v > 0.485 && v <= 0.5 && !m.rail) k *= 0.6; }
-        const TN = t === INDOOR ? [0.8, 0.86, 1] : t === ROAD ? [0.6, 0.66, 0.84] : t === WALK ? [0.66, 0.72, 0.9] : t === DIRT ? [0.6, 0.58, 0.72]   : lot ? [0.5, 0.56, 0.74] : [0.46, 0.7, 0.74], pud = (t === ROAD || t === WALK) && vn(X / 26, Y / 18, 61) > 0.72; const gl = pud ? vn(X / 9, Y / 40, 62) : 0, PC = [0.5, 1.1, 1.5], PM = [1.0, 0.6, 1.35]; if (pud) k *= 0.55; const P = px[tex]; for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) out[(b + j) * CW + a + i] = tint(P[((Y + j) * s2 % K) * K + (X + i) * s2 % K], k, pud ? gl > 0.66 ? PC : gl < 0.3 ? PM : TN : TN);
+        else { const v = vn(X / 60, Y / 60, 1) * 0.6 + vn(X / 15, Y / 15, 2) * 0.4; if (m.rail && v <= pave(cx, cy)) { tex = 'g_walk'; lot = 1; } else tex = v > 0.6 ? 'g_dry' : v > 0.5 ? 'g_grass' : v > 0.3 ? 'g_walk' : 'g_dirt'; if (!lot) lot = v <= 0.5; if (v > 0.485 && v <= 0.5 && !m.rail) k *= 0.6; }
+        const TN = t === INDOOR ? [0.8, 0.86, 1] : by(t === ROAD ? [0.6, 0.66, 0.84] : t === WALK ? [0.66, 0.72, 0.9] : t === DIRT ? [0.6, 0.58, 0.72]   : lot ? [0.5, 0.56, 0.74] : [0.46, 0.7, 0.74], dye(cx, cy)), pud = (t === ROAD || t === WALK) && vn(X / 26, Y / 18, 61) > 0.72; const gl = pud ? vn(X / 9, Y / 40, 62) : 0, PC = [0.5, 1.1, 1.5], PM = [1.0, 0.6, 1.35]; if (pud) k *= 0.55; const P = px[tex]; for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) out[(b + j) * CW + a + i] = tint(P[((Y + j) * s2 % K) * K + (X + i) * s2 % K], k, pud ? gl > 0.66 ? PC : gl < 0.3 ? PM : TN : TN);
       } put(y);
     }
     // Road markings and cracks.
@@ -158,7 +159,7 @@
     for (let y = Math.max(2, y0); y < Math.min(m.H - 2, y1); y++) for (let x = Math.max(2, x0); x < Math.min(m.W - 2, x1); x++) {
       dice(x, y, 1); const X = x * T, Y = y * T, t = at(x, y);
       // City floor: steel plates two tiles wide, with grates, painted arrows and small lights set into them.
-      if (m.rail && (t === WALK || t === GRASS && !m.tall[I(x, y)]) && m.g[I(x, y)] === 1 && !snowAt(x, y)) {
+      if (m.rail && (t === WALK || t === GRASS && !m.tall[I(x, y)] && hash(x >> 2, y >> 2, 77) < pave(x, y) * 1.5) && m.g[I(x, y)] === 1 && !snowAt(x, y)) {
         const e = x % 2 === 0, f = y % 2 === 0, c = (x >> 1) * 7 + (y >> 1) * 13 + m.seed % 50, k = c % 9; g.globalAlpha = 0.5; box(g, k < 3 ? '#1d2836' : k < 5 ? '#4a5c74' : '#2c3a4c', X, Y, T, T); g.globalAlpha = 1;
         if (e) { box(g, '#0e141d', X, Y, 1, T); box(g, '#5b6c84', X + 1, Y, 1, T); } if (f) { box(g, '#0e141d', X, Y, T, 1); box(g, '#5b6c84', X, Y + 1, T, 1); } if (e && f) box(g, '#8294ac', X + 3, Y + 3, 2, 2); if (!e && !f) box(g, '#131a25', X + 19, Y + 19, 2, 2);
         if (k === 4 && !e) for (let i = 0; i < 5; i++) box(g, '#0b1018', X + 3, Y + 4 + i * 4, 17, 2); if (c % 23 === 5 && e && f) { box(g, '#123c46', X + 9, Y + 9, 10, 6); box(g, '#6af2ff', X + 11, Y + 11, 6, 2); } if (c % 31 === 8 && e && !f) for (let i = 0; i < 4; i++) box(g, '#c9a13a', X + 3 + i * 5, Y + 4, 2, 14); if (rr() < 0.06) { let a = X + q(0, 20), b = Y + q(0, 10); for (let i = 0; i < 12; i++) { box(g, '#10161f', a, b, 1, 1); a += q(-1, 1); b++; } }
@@ -185,7 +186,7 @@
             const l = vn(X / 92, Y / 92, 8) * 0.65 + vn(X / 11, Y / 11, 9) * 0.35; leaf = m.rail ? l > 0.68 ? 0.16 : 0 : l > 0.6 ? Math.min(0.5, (l - 0.6) * 5 + 0.12) : l > 0.5 ? 0.04 : 0;
           }
           if (!tex && !leaf) continue; const P = tex && px[tex], L = px.g_leaves;
-          for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) { const e = ((Y + j) % K) * K + (X + i) % K; let c = P ? tint(P[e], k, snow ? ONE : [0.55, 0.64, 0.74]) : 0; if (leaf) { const q = L[e]; if ((q & 255) / 255 > 1.02 - leaf * 0.48) c = tint(q, 0.6, [0.5, 0.62, 0.85]); } out[(b + j) * CW + (cx - tx) * T + a + i] = c; }
+          for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) { const e = ((Y + j) % K) * K + (X + i) % K; let c = P ? tint(P[e], k, snow ? ONE : by([0.55, 0.64, 0.74], dye(cx, y))) : 0; if (leaf) { const q = L[e]; if ((q & 255) / 255 > 1.02 - leaf * 0.48) c = tint(q, 0.6, [0.5, 0.62, 0.85]); } out[(b + j) * CW + (cx - tx) * T + a + i] = c; }
         }
       } put(y);
     }
