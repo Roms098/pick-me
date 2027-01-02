@@ -959,7 +959,10 @@
   function resize() {
     const r = $('#app').getBoundingClientRect(), s = Math.max(1, Math.min(r.width, r.height) / 250);
     VW = Math.max(200, Math.round(r.width / s)); VH = Math.max(200, Math.round(r.height / s));
-    if (W3) { const q = Math.max(1, Math.min(r.width, r.height) / [440, 390, 330, 280, 230][slow.level]); VW = Math.round(r.width / q); VH = Math.round(r.height / q); WD.size(VW, VH); }
+    if (W3) { const q = Math.max(1, Math.min(r.width, r.height) / [440, 390, 330, 280, 230][slow.level]); VW = Math.round(r.width / q); VH = Math.round(r.height / q); let k = 1;
+      // Smooth: labels keep their size, the picture under them is as sharp as the screen, up to what the phone keeps up with.
+      if (WD.smooth) { const l = Math.min(r.width, r.height), b = l / 440; VW = Math.round(r.width / Math.max(1, b)); VH = Math.round(r.height / Math.max(1, b)); k = Math.max(1, Math.min(l * (window.devicePixelRatio || 1), [1080, 900, 720, 600, 480][slow.level]) / Math.min(VW, VH)); }
+      WD.size(VW, VH, Math.round(VW * k), Math.round(VH * k)); view.width = Math.round(VW * k); view.height = Math.round(VH * k); dark.width = dark.height = 1; ctx.setTransform(view.width / VW, 0, 0, view.height / VH, 0, 0); ctx.imageSmoothingEnabled = false; return; }
     view.width = dark.width = VW; view.height = dark.height = VH; ctx.imageSmoothingEnabled = false;
   }
   const RAYS = 320, poly = new Float32Array(RAYS * 2);
@@ -1180,6 +1183,7 @@ function partIcons() { const f = $('#parts'); f.textContent = ''; for (const k o
     const d = $('#diffs'); d.textContent = ''; for (const k in DIFF) { const b = document.createElement('button'); b.textContent = DIFF[k].name; b.className = k === diff ? 'on' : ''; b.setAttribute('aria-pressed', k === diff); b.onclick = () => { diff = k; store.set('diff', k); drawMenuUi(); }; d.appendChild(b); }
     const t = store.get(bestKey(), 0); $('#best').textContent = { quiet: 'Fewer dead, softer bites. ', hunted: 'They hear well and hit hard. ', rotten: 'Three bullets. Good luck. ' }[diff] + (store.get('wnights.' + level + '.' + diff, 0) ? 'Longest stay: ' + nightsSaid(store.get('wnights.' + level + '.' + diff, 0)) + '. ' : '') + (t ? 'Fastest escape: ' + clock(t) + '.' : 'No one has escaped yet.');
     for (const b of ['#bLook', '#bLook2']) { $(b).textContent = 'Graphics: ' + (WD && WD.full ? 'full' : 'lite'); $(b).hidden = !WD; }
+    for (const b of ['#bStyle', '#bStyle2']) { $(b).textContent = 'Look: ' + (WD && WD.smooth ? 'smooth' : 'pixel'); $(b).hidden = !WD; }
     for (const b of ['#bMute', '#bMute2']) $(b).textContent = 'Sound: ' + (muted ? 'off' : 'on');
   }
   // The menu shows a live, harmless scene from a random map.
@@ -1345,7 +1349,7 @@ function partIcons() { const f = $('#parts'); f.textContent = ''; for (const k o
   $('#whoName').oninput = e => { who.name = e.target.value.trim() || 'Corin Vale'; store.set('who', who); };
   $('#bWhoBack').onclick = () => show('menu'); $('#bPlay').onclick = () => { $('#whoName').value = who.name; drawWho(); show('who'); }; $('#bGo').onclick = begin($('#bGo'), () => { newGame(); $('#bGo').textContent = 'Begin'; }); $('#bAgain').onclick = begin($('#bAgain'), () => newGame()); $('#bCont').onclick = begin($('#bCont'), () => { const o = saved(); if (!o) { menu(); return; } level = o.home; diff = o.diff; newGame(o.seed, false, o); });
   $('#bHow').onclick = () => { const u = $('#howList'); u.textContent = ''; for (const s of HOW()) { const l = document.createElement('li'); l.textContent = s; u.appendChild(l); } show('how'); };
-  $('#bHowBack').onclick = () => show('menu'); $('#bMute').onclick = $('#bMute2').onclick = setMute; $('#bLook').onclick = $('#bLook2').onclick = () => { setLook(!WD.full, true); draw(); }; $('#bResume').onclick = resume; $('#bPause').onclick = $('#mini').onclick = pause;
+  $('#bHowBack').onclick = () => show('menu'); $('#bMute').onclick = $('#bMute2').onclick = setMute; $('#bLook').onclick = $('#bLook2').onclick = () => { setLook(!WD.full, true); draw(); }; $('#bStyle').onclick = $('#bStyle2').onclick = () => { setStyle(WD.smooth ? 'pixel' : 'smooth'); drawMenuUi(); draw(); }; $('#bResume').onclick = resume; $('#bPause').onclick = $('#mini').onclick = pause;
   $('#bQuit').onclick = $('#bMenu').onclick = () => { if (mode === 'pause') save(); Sfx.resume(); menu(); };
   addEventListener('keydown', e => {
     if (e.repeat) { if (mode === 'play') e.preventDefault(); return; }
@@ -1385,14 +1389,20 @@ function partIcons() { const f = $('#parts'); f.textContent = ''; for (const k o
   function demo(dt) { const p = G.p; G.t += dt; p.a += dt * 0.35; p.dir = dirOf(p.a); for (const z of G.zs) { z.see = 0; z.st = 'patrol'; z.flash = 0; z.mark = 0; if (z.wait > 0) z.wait -= dt; else { if (!z.goal) z.goal = wander(hyp(z.x - p.x, z.y - p.y) > 150 ? { x: p.x, y: p.y } : z, 5); if (goTo(z, z.goal.x, z.goal.y, z.k.slow, dt)) { z.goal = null; z.wait = rand(0.3, 2); } } } const wide = VW > VH; if (W3) { const c = Math.cos(yaw), s = Math.sin(yaw), ox = wide ? -96 : 0, oy = wide ? 0 : 96; G.cam.x = p.x + ox * c + oy * s; G.cam.y = p.y + oy * c - ox * s; } else { G.cam.x = p.x - (wide ? VW * 0.22 : 0); G.cam.y = p.y + (wide ? 0 : VH * 0.24); } }
   // Watch the real frame rate and give up detail, a step at a time, if the device cannot keep up.
   // What it settles on is remembered, so the next visit starts smooth.
-  let slow = { n: -30, sum: 0, level: clamp(store.get('slow', 0) | 0, 0, 4), on: null };
-  if (WD) WD.full = store.get('look', { full: slow.level === 0 }).full;
+  let slow = { n: -30, sum: 0, level: 0, on: null };
+  // Smooth or pixel. Each remembers for itself how much this device can take.
+  const slowKey = () => WD && WD.smooth ? 'slow.smooth' : 'slow';
+  function setStyle(v) { store.set('style', v); if (!WD) return; WD.smooth = v !== 'pixel'; document.body.classList.toggle('smooth', WD.smooth); slow.level = clamp(store.get(slowKey(), 0) | 0, 0, 4); slow.n = -30; slow.sum = 0; resize(); }
+  setStyle(store.get('style', 'smooth'));
+  if (WD) WD.full = store.get('look', { full: slow.level === 0 || WD.smooth && slow.level < 3 }).full;
+  const less = () => WD.smooth ? slow.level - 2 : slow.level; // smooth gives up sharpness first, and only then shadows and grass
   function pace(ms) {
     if (!W3 || mode !== 'play' && mode !== 'menu') { slow.n = slow.sum = 0; return; }
-    if (slow.on !== G) { slow.on = G; draw(); for (let i = 1; i <= Math.min(3, slow.level); i++) WD.ease(i); slow.n = -30; slow.sum = 0; }
+    if (slow.on !== G) { slow.on = G; draw(); for (let i = 1; i <= Math.min(3, less()); i++) WD.ease(i); slow.n = -30; slow.sum = 0; }
     if (ms > 250) return; if (++slow.n <= 0) return; slow.sum += ms; if (slow.n < 45) return; const a = slow.sum / slow.n; slow.n = slow.sum = 0;
+    if (a > 23 && WD.smooth && slow.level < 2) { slow.level++; slow.n = -15; store.set(slowKey(), slow.level); resize(); return; }
     if (a > 23 && WD.full && !store.get('look', {}).hand) { slow.n = -15; setLook(false); return; }
-    if (a > 23 && slow.level < 4) { slow.level++; slow.n = -15; store.set('slow', slow.level); if (slow.level < 4) WD.ease(slow.level); resize(); }
+    if (a > 23 && slow.level < 4) { slow.level++; slow.n = -15; store.set(slowKey(), slow.level); if (less() < 4) WD.ease(less()); resize(); }
   }
   function frame(t) {
     if (last) pace(t - last);

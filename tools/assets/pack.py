@@ -35,6 +35,10 @@ for k, a in W_.items(): out[k] = uri(surf(*a), 84)
 G = dict(g_grass=('leafy_grass', .9, 1.25, (92, 102, 48)), g_wild=('sparse_grass', 1, 1.3, (86, 92, 40)), g_dry=('withered_grass', 1, 1.2, (132, 112, 62)), g_road=('asphalt_02', .6, 1.35, (66, 67, 74)), g_road2=('worn_asphalt', .5, 1.5, (76, 72, 72)), g_dirt=('brown_mud_02', 1, 1.25, (104, 80, 56)), g_mud=('forest_ground_04', 1, 1.25, (116, 92, 62)),
   g_soil=('farm_soil', 1, 1.5, (78, 54, 36)), g_leaves=('forest_leaves_03', 1.3, 1.35, (128, 84, 36)), g_walk=('concrete_pavement_02', .7, 1.3, (142, 136, 122)), g_snow=('snow_02', .8, 1.1, (224, 230, 242)), g_wood=('old_wood_floor', 1.1, 1.3, (126, 90, 60)), g_lam=('laminate_floor_02', 1, 1.25, (150, 116, 78)), g_tiles=('floor_tiles_06', .8, 1.15, (122, 128, 130)), g_lino=('old_linoleum_flooring_01', .6, 1.1, (150, 128, 92)))
 for k, a in G.items(): out[k] = uri(surf(a[0], 192, *a[1:]), 84)
+# what the small ground pictures lose, for the smooth look: asphalt, paving and earth one under the other, grey, only the fine part
+def fine(n, g, N=768):
+    a = np.asarray(Image.open('%s/tx/%s/d.jpg' % (W, n)).convert('L').resize((N, N), Image.LANCZOS)).astype('f4') + 4; k = np.fft.fftfreq(N); low = np.fft.ifft2(np.fft.fft2(a) * np.exp(-2 * np.pi ** 2 * 25 * (k[:, None] ** 2 + k[None] ** 2))).real; return (128 + (a / low - 1) * g * 128).clip(0, 255).astype('u1')
+out['detail'] = uri(Image.fromarray(np.vstack([fine('asphalt_02', .9), fine('concrete_pavement_02', 1.1), fine('brown_mud_02', 1.1)])), 62)
 # plants: pieces of scanned trees and tufts, flat-lit colour with a hard edge
 def plant(n, box=None, px=64, gain=1.0, grey=False, thr=.35):
     z = np.load('%s/imp/%s.npz' % (W, n)); d = np.clip(z['d'].astype('f4'), 0, 1); a = np.clip(z['a'].astype('f4'), 0, 1); d = d / np.maximum(a, .05)[..., None] if d[a < .5].mean() < d[a > .5].mean() * .9 else d; d = d * np.clip(z['o'].astype('f4'), .25, 1)[..., None] ** .8

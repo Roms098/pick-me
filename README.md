@@ -56,4 +56,8 @@ node tools/props.js
 
 **Graphics:** the full look (`www/js/looks.js`) adds neon glow, wet ground that mirrors the street, and mist. The lite look leaves them out. The button is on the menu and the pause screen; a slow device goes to lite by itself. `node test/looks.js` checks both.
 
+**Smooth or pixel:** the *Look* button in the menu and on the pause screen. Smooth (the start) draws the city as sharp as the screen, up to 1080 lines, with soft edges, soft textures and scanned asphalt, paving and earth under the painted ground. Pixel is the old chunky look. A slow device gives up sharpness first, then the glow.
+
+**The robot's surface** (`robot.js`, `armour()` in `world.js`): every piece is made of something (steel, porcelain, carbon, cable, brass, skin, hair, cloth, rust, paint, glass), painted once in code and laid on from three sides, and seams are shaded when the robot is built. The Android and the Duelist are sculpted with `form()`.
+
 **Credits:** the 3D view uses [three.js](https://threejs.org) (MIT, `www/js/three-LICENSE.txt`), bundled in `www/js/three.js`. Furniture, tools, rocks, ground, walls and plants are scans from [Poly Haven](https://polyhaven.com) (CC0), reduced for this game. Bodies start from [MakeHuman](http://www.makehumancommunity.org) base data (CC0). Cars, clothes, houses and trees are our own. Sprites are drawn with [Codixel](https://github.com/mankidev/codixel) (MIT, `tools/vendor/`). The font is Jersey 10 (SIL Open Font License, `www/fonts/OFL.txt`).

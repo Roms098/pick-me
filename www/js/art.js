@@ -135,13 +135,16 @@
   const CH = 16, hash = (a, b, s) => { const k = Math.sin(a * 127.1 + b * 311.7 + s) * 43758.5; return k - Math.floor(k); };
   /* Paints one square of ground, a row of tiles per step. Each tile has its own dice, so squares painted apart still meet
      without a seam, and a square thrown away comes back the same. */
-  function* paintTown(g, m, flat, snowAt, tx, ty) {
+  const FINE = { g_road: 0, g_road2: 0, g_walk: 1, g_dirt: 2, g_mud: 2, g_grass: 2, g_wild: 2, g_dry: 2, g_soil: 2 };
+  function* paintTown(g, m, flat, snowAt, tx, ty, made) {
     const x0 = Math.max(0, tx - 2), y0 = Math.max(0, ty - 2), x1 = Math.min(m.W, tx + CH + 2), y1 = Math.min(m.H, ty + CH + 2), I = (x, y) => y * m.W + x; let rr = Logic.rng(m.seed + 5); const dice = (x, y, k) => { rr = Logic.rng(m.seed + 5 + I(x, y) * 8 + k); }, q = (a, b) => a + Math.floor(rr() * (b - a + 1)), { GRASS, ROAD, WALK, DIRT, INDOOR } = Logic.GROUND;
     const vn = (x, y, s) => { const k = s * 17.3 + m.seed % 9973, X = Math.floor(x), Y = Math.floor(y), u = x - X, v = y - Y, e = u * u * (3 - 2 * u), f = v * v * (3 - 2 * v); return (hash(X, Y, k) * (1 - e) + hash(X + 1, Y, k) * e) * (1 - f) + (hash(X, Y + 1, k) * (1 - e) + hash(X + 1, Y + 1, k) * e) * f; };
     const at = (x, y) => m.gt[I(x, y)], LEAF = ['#8a5a24', '#a8742c', '#6e4420', '#b98a3a'], GR = ['#3b4a26', '#46572b', '#536331', '#617038', '#77733a', '#8a7236'], K = T * 8, ONE = [1, 1, 1], tint = (c, k, w) => { w = w || ONE; return 0xff000000 | Math.min(255, (c >> 16 & 255) * k * w[2]) << 16 | Math.min(255, (c >> 8 & 255) * k * w[1]) << 8 | Math.min(255, (c & 255) * k * w[0]); };
     const X0 = tx * T, CW = CH * T, [sc, sg] = cv(CW, T), strip = sg.createImageData(CW, T), out = new Uint32Array(strip.data.buffer), put = y => { sg.putImageData(strip, 0, 0); g.drawImage(sc, X0, y * T); };
     const neon = m.zones && m.zones.find(z => z.kind === 'city'), slushy = (x, y) => !!neon && x >= neon.x && x < neon.x + neon.w && y >= neon.y && y < neon.y + neon.h;
     const HUE = new Map(), dye = (x, y) => { const k = I(x, y); let c = HUE.get(k); if (!c) { c = m.zones ? Logic.hue(m, x + 0.5, y + 0.5) : ONE; HUE.set(k, c); } return c; }, by = (c, h) => [c[0] * h[0], c[1] * h[1], c[2] * h[2]], pave = (x, y) => m.zones ? Logic.THEME[Logic.zoneAt(m, x, y)].pave : 0.64;
+    // What lies where, for the fine grain of the smooth look: asphalt, paving, earth; anything else stays plain.
+    const stuff = (i, j, k) => { const e = (j * CH * 12 + i) * 4, n = FINE[k]; made[e] = made[e + 1] = made[e + 2] = 0; if (n !== undefined) made[e + n] = 255; };
     // First the ground itself, from photographs, one texel to a game pixel. Grass, road and earth trade a few pixels at their edges; floors and walls do not.
     for (let y = ty; y < Math.min(m.H, ty + CH); y++) {
       yield; out.fill(0);
@@ -153,7 +156,7 @@
         else if (t === ROAD) { tex = vn(X / 70, Y / 70, 42) > 0.6 ? 'g_road2' : 'g_road'; }
         else if (t === WALK) tex = 'g_walk'; else if (t === DIRT) tex = vn(X / 50, Y / 50, 43) > 0.5 ? 'g_mud' : 'g_dirt';
         else { const v = vn(X / 60, Y / 60, 1) * 0.6 + vn(X / 15, Y / 15, 2) * 0.4; if (m.rail && v <= pave(cx, cy)) { tex = 'g_walk'; lot = 1; } else tex = v > 0.6 ? 'g_dry' : v > 0.5 ? 'g_grass' : v > 0.3 ? 'g_walk' : 'g_dirt'; if (!lot) lot = v <= 0.5; if (v > 0.485 && v <= 0.5 && !m.rail) k *= 0.6; }
-        const TN = t === INDOOR ? [0.8, 0.86, 1] : by(t === ROAD ? [0.6, 0.66, 0.84] : t === WALK ? [0.66, 0.72, 0.9] : t === DIRT ? [0.6, 0.58, 0.72]   : lot ? [0.5, 0.56, 0.74] : [0.46, 0.7, 0.74], dye(cx, cy)), pud = (t === ROAD || t === WALK) && vn(X / 26, Y / 18, 61) > 0.72; const gl = pud ? vn(X / 9, Y / 40, 62) : 0, PC = [0.5, 1.1, 1.5], PM = [1.0, 0.6, 1.35]; if (pud) k *= 0.55; const P = px[tex]; for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) out[(b + j) * CW + a + i] = tint(P[((Y + j) * s2 % K) * K + (X + i) * s2 % K], k, pud ? gl > 0.66 ? PC : gl < 0.3 ? PM : TN : TN);
+        const TN = t === INDOOR ? [0.8, 0.86, 1] : by(t === ROAD ? [0.6, 0.66, 0.84] : t === WALK ? [0.66, 0.72, 0.9] : t === DIRT ? [0.6, 0.58, 0.72]   : lot ? [0.5, 0.56, 0.74] : [0.46, 0.7, 0.74], dye(cx, cy)), pud = (t === ROAD || t === WALK) && vn(X / 26, Y / 18, 61) > 0.72; const gl = pud ? vn(X / 9, Y / 40, 62) : 0, PC = [0.5, 1.1, 1.5], PM = [1.0, 0.6, 1.35]; if (pud) k *= 0.55; stuff(a >> 1, (y - ty) * 12 + (b >> 1), tex); const P = px[tex]; for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) out[(b + j) * CW + a + i] = tint(P[((Y + j) * s2 % K) * K + (X + i) * s2 % K], k, pud ? gl > 0.66 ? PC : gl < 0.3 ? PM : TN : TN);
       } put(y);
     }
     // Road markings and cracks.
@@ -188,8 +191,8 @@
             const l = vn(X / 92, Y / 92, 8) * 0.65 + vn(X / 11, Y / 11, 9) * 0.35; leaf = m.rail ? l > 0.68 ? 0.16 : 0 : l > 0.6 ? Math.min(0.5, (l - 0.6) * 5 + 0.12) : l > 0.5 ? 0.04 : 0;
           }
           // The Neon District: old snow trodden and driven to slush, with the tyre tracks still in it.
-          let sl = null; if (slushy(cx, y)) { const s = vn(X / 34, Y / 34, 31) * 0.55 + vn(X / 7, Y / 7, 32) * 0.45, row = m.gt[I(cx - 3, y)] === ROAD && m.gt[I(cx + 3, y)] === ROAD, col = m.gt[I(cx, y - 3)] === ROAD && m.gt[I(cx, y + 3)] === ROAD, c = (row ? Y : X) + vn(X / 50, Y / 50, 33) * 16, cut = t === ROAD ? row !== col && (c % 21 < 8) ? 0.66 : 0.46 : t === WALK ? 0.53 : 0.44; if (s > cut) { tex = 'g_snow'; k = s > cut + 0.05 ? 0.66 + s * 0.24 : 0.46; rim = 0; leaf = 0; sl = [0.94, 0.84, 1.08]; } }
-          if (!tex && !leaf) continue; const P = tex && px[tex], L = px.g_leaves;
+          let sl = null; if (slushy(cx, y)) { const s = vn(X / 34, Y / 34, 31) * 0.55 + vn(X / 7, Y / 7, 32) * 0.45, row = m.gt[I(cx - 3, y)] === ROAD && m.gt[I(cx + 3, y)] === ROAD, col = m.gt[I(cx, y - 3)] === ROAD && m.gt[I(cx, y + 3)] === ROAD, c = (row ? Y : X) + vn(X / 50, Y / 50, 33) * 16, cut = t === ROAD ? row !== col && (c % 21 < 8) ? 0.72 : 0.57 : t === WALK ? 0.55 : 0.46; if (s > cut) { tex = 'g_snow'; k = s > cut + 0.05 ? 0.5 + s * 0.24 : 0.38; rim = 0; leaf = 0; sl = [0.94, 0.84, 1.08]; } }
+          if (!tex && !leaf) continue; if (tex) stuff((cx - tx) * 12 + (a >> 1), (y - ty) * 12 + (b >> 1), tex); const P = tex && px[tex], L = px.g_leaves;
           for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) { const e = ((Y + j) % K) * K + (X + i) % K; let c = P ? tint(P[e], k, sl || (snow ? ONE : by([0.55, 0.64, 0.74], dye(cx, y)))) : 0; if (leaf) { const q = L[e]; if ((q & 255) / 255 > 1.02 - leaf * 0.48) c = tint(q, 0.6, [0.5, 0.62, 0.85]); } out[(b + j) * CW + (cx - tx) * T + a + i] = c; }
         }
       } put(y);
@@ -237,7 +240,7 @@
      that exist take the paint. */
   class Ground {
     constructor(m, flat, snowAt) { this.m = m; this.flat = flat; this.snowAt = snowAt; this.map = new Map(); this.todo = []; this.fillStyle = '#000'; this.globalAlpha = 1; this.keep = []; }
-    at(tx, ty, now) { const k = tx + ty * 4096; let c = this.map.get(k); if (!c) { const [e, g] = cv(CH * T, CH * T); g.fillStyle = this.snowAt(tx, ty) ? '#dfe5f0' : '#56652f'; g.fillRect(0, 0, CH * T, CH * T); g.translate(-tx * T, -ty * T); c = { k, tx, ty, c: e, g, job: paintTown(g, this.m, this.flat, this.snowAt, tx, ty), ready: false, dirty: true, used: false }; this.map.set(k, c); this.todo.push(c); } if (now && !c.ready) { while (!c.job.next().done); this.done(c); } return c; }
+    at(tx, ty, now) { const k = tx + ty * 4096; let c = this.map.get(k); if (!c) { const [e, g] = cv(CH * T, CH * T); g.fillStyle = this.snowAt(tx, ty) ? '#dfe5f0' : '#56652f'; g.fillRect(0, 0, CH * T, CH * T); g.translate(-tx * T, -ty * T); const made = new Uint8Array(CH * CH * 576); c = { k, tx, ty, c: e, g, made, job: paintTown(g, this.m, this.flat, this.snowAt, tx, ty, made), ready: false, dirty: true, used: false }; this.map.set(k, c); this.todo.push(c); } if (now && !c.ready) { while (!c.job.next().done); this.done(c); } return c; }
     done(c) { c.ready = true; c.job = null; c.dirty = true; this.todo.splice(this.todo.indexOf(c), 1); if (!this.flat) c.shade = paintShadows(this.m, c.tx, c.ty); }
     // Ask for the squares round a point, nearest first; `first` paints the closest ones at once.
     near(x, y, r, first) { const X = x / T, Y = y / T, a = []; for (let ty = Math.max(0, Math.floor((Y - r) / CH) * CH); ty < Math.min(this.m.H, Y + r); ty += CH) for (let tx = Math.max(0, Math.floor((X - r) / CH) * CH); tx < Math.min(this.m.W, X + r); tx += CH) { const d = Math.hypot(Math.max(tx - X, 0, X - tx - CH), Math.max(ty - Y, 0, Y - ty - CH)); if (d < r) a.push([d, tx, ty]); } for (const [d, tx, ty] of a) this.at(tx, ty, d < (first || 0)); this.todo.sort((p, q) => Math.hypot(p.tx + 8 - X, p.ty + 8 - Y) - Math.hypot(q.tx + 8 - X, q.ty + 8 - Y));
