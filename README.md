@@ -21,6 +21,8 @@ A pixelated 3D zombie survival game for the browser. Find food and water, board 
 node --test test/*.test.js                         # maps, sight, paths
 node test/play.js [parts, e.g. townA,rules]        # bots cross the land and drive out from all six places (needs Playwright)
 node test/world.js                                 # wounds, fever, sleep, skills, making, fire, the truck, saving
+node test/deep.js                                  # jobs and traits, body wounds, power cut, generator, cars to repair
+node test/rig.js                                   # the skeletons, measured: feet hold the ground, joints bend right, handles stay in the hand
 node test/survival.js                              # hunger, thirst, boarded doors, nights and dawn
 node test/home.js                                  # building, storage, garden, fishing, cooking
 node test/bag.js [screenshot folder]                # carrying, wearing and what gear does

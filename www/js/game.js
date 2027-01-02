@@ -69,13 +69,42 @@
     camp:   { name: 'Campfire', need: { wood: 2, rag: 1 }, hp: 60, say: 'Cook, boil water and get warm. Feed it planks.' },
     plot:   { name: 'Garden bed', need: { wood: 2, nails: 1 }, hp: 70, say: 'Grows potatoes and onions. Not in snow.' },
     barrel: { name: 'Rain barrel', need: { wood: 3, scrap: 1 }, hp: 80, say: 'Collects clean water when it rains.' },
+    gen:    { name: 'Generator', need: { scrap: 4, nails: 4, rag: 1 }, hp: 80, say: 'Burns petrol for light and heat, and keeps food cold. Loud.' },
     roll:   { name: 'Bedroll', need: { rag: 4 }, hp: 40, say: 'Sleep anywhere. Put walls round it first.' },
   }, HOLD = 40;
+  /* Who you were before. A job gives you a head start; strengths cost points and weaknesses give them back. */
+  const JOB = {
+    none:   { name: 'Just me', say: 'No training. Two points to spend instead.', pts: 2 },
+    post:   { name: 'Courier', say: 'Running 2 and soft shoes.', xp: { run: 41 }, gear: ['soft'] },
+    wood:   { name: 'Joiner', say: 'Building 2, five planks and eight nails.', xp: { build: 41 }, kit: { wood: 3, nails: 8 } },
+    ward:   { name: 'Ward nurse', say: 'Bandages heal more. Starts with two more and pills.', kit: { bandage: 2, pills: 1 } },
+    soil:   { name: 'Grower', say: 'Farming 2, cooking 1, potatoes and onions.', xp: { farm: 41, cook: 11 }, kit: { potato: 2, onion: 2 } },
+    wrench: { name: 'Mechanic', say: 'Cars need one scrap, not three, and last longer.', kit: { scrap: 2 } },
+    boat:   { name: 'Angler', say: 'Fishing 2 and a rod.', xp: { fish: 41 }, gear: ['rod'] },
+    watch:  { name: 'Night guard', say: 'Fighting 2 and six more bullets.', xp: { fight: 41 }, kit: { ammo: 6 } },
+  };
+  const TRAIT = {
+    lungs: { name: 'Deep lungs', pts: -1, say: 'Running tires you 25% less.' }, tough: { name: 'Hard to hurt', pts: -2, say: 'Every blow does 15% less.' }, hush: { name: 'Light step', pts: -2, say: 'Your steps carry 30% less far.' },
+    little: { name: 'Eats little', pts: -1, say: 'You grow hungry 25% slower.' }, haul: { name: 'Packs well', pts: -2, say: 'Room for 5 more things.' }, gut: { name: 'Iron stomach', pts: -1, say: 'Bad water and raw fish never make you ill.' },
+    knee: { name: 'Old knee', pts: 2, say: 'You run 12% slower.', not: 'lungs' }, frail: { name: 'Bruises easily', pts: 2, say: 'Every blow does 15% more.', not: 'tough' }, clumsy: { name: 'Heavy feet', pts: 1, say: 'Your steps carry 30% further.', not: 'hush' },
+    hungry: { name: 'Always hungry', pts: 1, say: 'You grow hungry 30% faster.', not: 'little' }, shaky: { name: 'Shaky hands', pts: 1, say: 'Searching and building take 30% longer.' }, sleepy: { name: 'Sleepyhead', pts: 1, say: 'You tire out 35% faster.' },
+  };
+  const LOOKS = { body: ['Man', 'Woman'], cut: ['Long coat', 'Parka'], skin: ['#f0c6a0', '#dba27a', '#a86f4a', '#6e452e'], hair: ['#c2ad86', '#3a2417', '#a8662c', '#1d1512', '#8a8a86'], coat: ['#48607c', '#2a2c31', '#e27a2c', '#8c2f2a', '#3f6a72', '#5b6e3a', '#c9a13a'] };
+  // The hero, unless you change them.
+  const ME = () => ({ name: 'Corin Vale', job: 'none', traits: [], look: { body: 0, cut: 0, skin: 0, hair: 0, coat: 0 } });
+  const who = (() => { const a = ME(), b = store.get('who', null); if (!b || typeof b !== 'object') return a; if (JOB[b.job]) a.job = b.job; if (typeof b.name === 'string' && b.name.trim()) a.name = b.name.slice(0, 16); if (Array.isArray(b.traits)) a.traits = b.traits.filter(k => TRAIT[k]); for (const k in LOOKS) if (b.look && LOOKS[k][b.look[k]]) a.look[k] = b.look[k]; if (points(a) < 0) a.traits = []; return a; })();
+  function points(w) { return (JOB[w.job].pts || 0) + w.traits.reduce((n, k) => n + TRAIT[k].pts, 0); }
+  const is = k => G.p.who.job === k, has = k => G.p.who.traits.includes(k);
+  // Where a blow lands, and what it costs you until it heals.
+  const LIMB = { leg: ['Leg', 'You limp.'], arm: ['Arm', 'You hit weaker and slower.'], chest: ['Chest', 'You get your breath back slowly.'], head: ['Head', 'Your ears ring. Aiming is harder.'] };
+  const sore = k => { const w = G.p.hurt[k]; return w ? clamp(w.v / 100, 0, 1) * (w.wrap ? 0.45 : 1) : 0; };
+  // Cars left in the streets. They need work before they run, and every one has a boot.
+  const CAR = { saloon: { name: 'car', type: 0, top: 1.1, tough: 0.85, hold: 15 }, pickup: { name: 'pickup', type: 1, top: 1, tough: 1, hold: 30 }, van: { name: 'van', type: 2, top: 0.82, tough: 1.3, hold: 45 }, truck: { name: 'truck', type: 1, top: 1, tough: 1, hold: 30 } };
   const SKILL = { fight: ['Fighting', 'Hit harder, break weapons less'], sneak: ['Sneaking', 'Harder to notice while crouched'], build: ['Building', 'Stronger boards'], run: ['Running', 'Running tires you less'], farm: ['Farming', 'Bigger harvests'], fish: ['Fishing', 'Lose fewer fish'], cook: ['Cooking', 'Meals fill you more'] };
   const lvl = k => Math.min(5, Math.floor(Math.sqrt(G.p.xp[k] / 10)));
   function learn(k, n) { const a = lvl(k); G.p.xp[k] += n; if (lvl(k) > a) { log(SKILL[k][0] + ' is now level ' + lvl(k) + '.', 'good'); Sfx.play('part'); } }
-  const freeGear = () => Object.keys(GEAR).filter(k => !GEAR[k].made && !G.items.some(i => i.part === k) && !G.p.gear.includes(k) && !wears(k) && !G.built.some(b => b.gear && b.gear.includes(k)));
-  const wears = id => Object.values(G.p.wear).includes(id), room = () => wears('hiker') ? 24 : 14, used = () => { const p = G.p; let n = p.gear.length; for (const k in STUFF) if (!SMALL[k]) n += p[k]; return n; };
+  const freeGear = () => Object.keys(GEAR).filter(k => !GEAR[k].made && !G.items.some(i => i.part === k) && !G.p.gear.includes(k) && !wears(k) && !G.built.concat(G.lot, G.car || []).some(b => b.gear && b.gear.includes(k)));
+  const wears = id => Object.values(G.p.wear).includes(id), room = () => (wears('hiker') ? 24 : 14) + (has('haul') ? 5 : 0), used = () => { const p = G.p; let n = p.gear.length; for (const k in STUFF) if (!SMALL[k]) n += p[k]; return n; };
   // Whatever does not fit is left on the ground beside you.
   function stow(k, n) { const p = G.p; for (let i = 0; i < n; i++) if (SMALL[k] || used() < room()) p[k]++; else spill(k); }
   function spill(type, part) { const p = G.p, a = rand(0, TAU); let x = p.x + Math.cos(a) * 20, y = p.y + Math.sin(a) * 20; if (solid(x, y)) { x = p.x; y = p.y; } G.items.push({ type, part, x, y, rest: 1.5 }); }
@@ -98,12 +127,13 @@
     const wx = old ? old.wx : m.world ? ['clear', 'clear', 'rain'][sd % 3] : ['clear', 'rain', 'clear', 'snow'][sd % 4], sky = forceSky || LV[level].sky || wx, snowAt = (x, y) => forceSky ? forceSky === 'snow' : m.world ? !!LV[Logic.zoneAt(m, x + Math.sin(y * 0.7) * 2.2 + Math.sin(y * 0.23 + 2) * 2.5, y + Math.sin(x * 0.6) * 1.6 + Math.sin(x * 0.19) * 1.8)].sky : sky === 'snow', ground = new A.Ground(m, W3, snowAt);
     G = {
       built: [], plan: null, spot: null, caught: {}, cut: [], L: LV[level], sky, wx, snowAt, ground, fires: [], zone: level, left: {}, car: null, aid: 0, saveT: 20, bolt: 0, horde: 0, camp: campers(m), day: 1, nights: 0, night: false, hunt: 0, cap: Math.round(D.cap * Math.sqrt(size)), warm: 0, wave: 0, roofs: !W3 ? m.houses.map(h => ({ h, c: A.paintRoof(h), a: 1 })) : [], m, D, fg: ground, t: 0, zs: [], fx: [], nums: [], shots: [], rings: [], falls: [], surv: [], turning: [], saved: 0, have: [], items: m.items.slice(), found: 0, power: false, shake: 0, flash: 0, kills: 0, hides: 0, over: false, banner: 0, seen: new Uint8Array(m.W * m.H), siren: 0, goalT: 0, danger: 0,
-      p: { x: m.start.cx * T + 12, y: m.start.cy * T + 12, hp: 100, st: 100, a: Math.PI / 2, dir: 0, step: 0, crouch: false, light: true, hide: null, back: null, inv: 0, cd: 0, swing: 0, swa: 0, ammo: D.ammo, bottle: 2, bandage: 1, food: 1, water: 1, wood: 2, gear: [], wear: { hand: 'axe' }, cond: { axe: 100 }, xp: { fight: 0, sneak: 0, build: 0, run: 0, farm: 0, fish: 0, cook: 0 }, pondw: 0, potato: 0, onion: 0, fish: 0, baked: 0, grill: 0, stew: 0, gas: 0, molo: 0, pills: 0, rag: 0, nails: 0, scrap: 0, bleed: 0, sick: 0, rest: 100, sleep: false, drive: false, fed: 100, wet: 100, busy: null, held: false, stepS: 0, breathT: 0, still: 0, tired: false, loud: 0, moving: false },
+      p: { x: m.start.cx * T + 12, y: m.start.cy * T + 12, hp: 100, st: 100, a: Math.PI / 2, dir: 0, step: 0, crouch: false, light: true, hide: null, back: null, inv: 0, cd: 0, swing: 0, swa: 0, ammo: D.ammo, bottle: 2, bandage: 1, food: 1, water: 1, wood: 2, gear: [], wear: { hand: 'axe' }, cond: { axe: 100 }, xp: { fight: 0, sneak: 0, build: 0, run: 0, farm: 0, fish: 0, cook: 0 }, pondw: 0, potato: 0, onion: 0, fish: 0, baked: 0, grill: 0, stew: 0, gas: 0, molo: 0, pills: 0, rag: 0, nails: 0, scrap: 0, bleed: 0, sick: 0, rest: 100, sleep: false, drive: false, fed: 100, wet: 100, busy: null, who: JSON.parse(JSON.stringify(who)), hurt: {}, held: false, stepS: 0, breathT: 0, still: 0, tired: false, loud: 0, moving: false },
     };
+    G.lot = []; G.cur = null; G.off = 2 + sd % 3; G.dark = false; if (!old) kitOut();
     m.shut = new Uint8Array(m.W * m.H); G.fogC = A.cv(m.W, m.H); G.fogI = G.fogC[1].createImageData(m.W, m.H);
     for (let i = 0; i < m.W * m.H; i++) G.fogI.data[i * 4 + 3] = 255;
     G.cam = { x: G.p.x, y: G.p.y }; resize(); if (m.world) for (const z of m.zones) G.left[z.kind] = Math.round(crowd(z.kind) * 2.4);
-    if (old) restore(old); else { if (W3 || m.world) scavengers(); for (let i = 0; i < Math.round(D.walkers * 1.7 * size); i++) spawn('walker', 16); dropGear(m.world ? 8 : 2 + Math.round(m.houses.length / 2)); spawn('runner', 20); spawn('listener', 20); pantry(); } G.base = m.world ? crowd(G.zone) + 2 : G.zs.length;
+    if (m.world) parkCars(m); if (old) restore(old); else { if (W3 || m.world) scavengers(); for (let i = 0; i < Math.round(D.walkers * 1.7 * size); i++) spawn('walker', 16); dropGear(m.world ? 8 : 2 + Math.round(m.houses.length / 2)); spawn('runner', 20); spawn('listener', 20); pantry(); } G.base = m.world ? crowd(G.zone) + 2 : G.zs.length;
     $('#log').textContent = '';
     partIcons(); if (old) { log('You pick up where you left off.'); banner('Day ' + (G.nights + 1)); } else { log(G.L.wake); banner(pickOf(G.L.open)); }
     setHud(true); tips(); mode = 'play'; show(null);
@@ -117,14 +147,27 @@
     if (G.zs.length < crowd(k) && G.left[k] > 0) { const q = Math.random(), z = spawn(q < 0.1 ? 'runner' : q < 0.18 ? 'listener' : 'walker', 30); if (z) G.left[k]--; }
   }
   /* A life is kept as the seed of its land and what changed since. */
-  const KEEP = ['hp', 'st', 'x', 'y', 'a', 'crouch', 'light', 'ammo', 'bottle', 'bandage', 'food', 'water', 'wood', 'gear', 'wear', 'cond', 'xp', 'gas', 'molo', 'pills', 'rag', 'nails', 'scrap', 'bleed', 'sick', 'rest', 'fed', 'wet', 'pondw', 'potato', 'onion', 'fish', 'baked', 'grill', 'stew'], KEEPG = ['caught', 'cut', 't', 'nights', 'night', 'found', 'have', 'power', 'warm', 'kills', 'hides', 'left', 'wx', 'horde', 'aid', 'zone'];
+  const KEEP = ['hp', 'st', 'x', 'y', 'a', 'crouch', 'light', 'ammo', 'bottle', 'bandage', 'food', 'water', 'wood', 'gear', 'wear', 'cond', 'xp', 'gas', 'molo', 'pills', 'rag', 'nails', 'scrap', 'bleed', 'sick', 'rest', 'fed', 'wet', 'pondw', 'potato', 'onion', 'fish', 'baked', 'grill', 'stew', 'who', 'hurt'], KEEPG = ['dark', 'caught', 'cut', 't', 'nights', 'night', 'found', 'have', 'power', 'warm', 'kills', 'hides', 'left', 'wx', 'horde', 'aid', 'zone'];
   function save() {
-    if (!G || !G.m.world || G.over || mode === 'menu') return; const o = { v: 1, built: G.built, seed: G.m.seed, home: G.m.kind, diff, p: {}, g: {}, items: G.items.map(i => [i.type, i.part, i.x | 0, i.y | 0]), done: G.m.props.filter(q => q.search && q.done).map(q => q.id), boards: G.m.doors.map((d, i) => [i, Math.round(d.board || 0)]).filter(q => q[1] > 0), surv: G.surv.map(q => ({ who: q.who, name: q.name, x: q.x, y: q.y, hp: q.hp, st: q.st, met: q.met, loot: q.loot })), car: G.car && { x: G.car.x, y: G.car.y, a: G.car.a, fuel: G.car.fuel, hp: G.car.hp } };
+    if (!G || !G.m.world || G.over || mode === 'menu') return; const o = { v: 1, built: G.built, seed: G.m.seed, home: G.m.kind, diff, p: {}, g: {}, items: G.items.map(i => [i.type, i.part, i.x | 0, i.y | 0]), done: G.m.props.filter(q => q.search && q.done).map(q => q.id), boards: G.m.doors.map((d, i) => [i, Math.round(d.board || 0)]).filter(q => q[1] > 0), surv: G.surv.map(q => ({ who: q.who, name: q.name, x: q.x, y: q.y, hp: q.hp, st: q.st, met: q.met, loot: q.loot })), car: G.car && tin(G.car), lot: G.lot.map(tin), cur: G.p.drive ? G.lot.indexOf(G.cur) : -1 };
     for (const k of KEEP) o.p[k] = G.p[k]; if (G.p.hide) { o.p.x = G.p.back.x; o.p.y = G.p.back.y; } if (G.p.drive) o.p.drive = true; for (const k of KEEPG) o.g[k] = G[k]; o.wx = G.wx; store.set('save', o);
   }
+  const tin = c => ({ x: c.x, y: c.y, a: c.a, fuel: c.fuel, hp: c.hp, runs: c.runs, store: c.store, gear: c.gear });
+  // The start your old life gives you.
+  function kitOut() { const p = G.p, j = JOB[p.who.job]; Object.assign(p.xp, j.xp); for (const k in j.kit || {}) p[k] += j.kit[k]; for (const id of j.gear || []) { const g = GEAR[id]; if (g.slot === 'hand') { p.cond[id] = 100; p.gear.push(id); } else p.wear[g.slot] = id; } }
+  // Some of the wrecks are not wrecks. The same ones every time for the same land.
+  function parkCars(m) {
+    const n = {}; for (const o of m.props) { if (o.type !== 'wreck') continue; const z = Logic.zoneAt(m, o.x, o.y), k = (o.id * 7 + m.seed) % 11; if (k > 4 || (n[z] || 0) > 1) continue;
+      let free = false; for (const d of [3, -5]) { let ok = true; for (let i = 0; i < 5 && ok; i++) for (let j = 0; j < 2; j++) if (!walk(m, o.x + d + i - (d < 0 ? 0 : 0), o.y + j)) { ok = false; break; } if (ok) free = d > 0 ? 1 : -1; } if (!free) continue; n[z] = (n[z] || 0) + 1;
+      o.type = 'gone'; o.hide = o.search = undefined; const kind = ['saloon', 'van', 'pickup'][(o.id + m.seed) % 3], c = centre(o);
+      G.lot.push({ spot: [o.x, o.y, o.w, o.h], kind, paint: (o.id + m.seed) % 5, x: c.x, y: c.y, a: free > 0 ? 0 : Math.PI, v: 0, fuel: 8 + (o.id * 13 + m.seed) % 30, hp: 25 + (o.id * 17 + m.seed) % 30, runs: false, run: false, n: 0, store: k === 1 ? { food: 2, water: 1 } : k === 2 ? { wood: 3, nails: 4 } : k === 3 ? { gas: 1, rag: 2 } : {}, gear: [] }); }
+  }
+  // A parked car is in everyone's way, route-finding included, until somebody drives it off.
+  function unpark(c) { if (!c || !c.spot) return; const [x, y, w, h] = c.spot, m = G.m; c.spot = null; for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) m.block[(y + j) * m.W + x + i] = 0; }
+  const spec = c => CAR[c.kind || 'truck'], autos = () => G.car ? [G.car].concat(G.lot) : G.lot;
   function restore(o) {
-    const xp = G.p.xp; Object.assign(G.p, o.p); G.p.xp = Object.assign(xp, o.p.xp); Object.assign(G, o.g); for (const b of o.built || []) setUp(b); G.items = o.items.map(([type, part, x, y]) => ({ type, part: part || undefined, x, y })); for (const id of o.done) G.m.props[id].done = true; for (const [i, v] of o.boards) G.m.doors[i].board = v;
-    G.surv = o.surv.map((s, i) => Object.assign({ k: { r: 6 }, a: 0, path: null, pi: 0, think: 0, wait: 1, step: 0, ph: i, cd: 0, swing: 0, hurt: 0, say: '', sayT: 0, goal: null }, s)); if (o.car) { rollOut(); Object.assign(G.car, o.car); } G.cam = { x: G.p.x, y: G.p.y }; if (G.p.drive) G.car.run = true;
+    const xp = G.p.xp; Object.assign(G.p, o.p); G.p.xp = Object.assign(xp, o.p.xp); G.p.who = G.p.who || ME(); G.p.hurt = G.p.hurt || {}; Object.assign(G, o.g); (o.lot || []).forEach((c, i) => { if (!G.lot[i]) return; if (!c.spot) unpark(G.lot[i]); Object.assign(G.lot[i], c); }); for (const b of o.built || []) setUp(b); G.items = o.items.map(([type, part, x, y]) => ({ type, part: part || undefined, x, y })); for (const id of o.done) G.m.props[id].done = true; for (const [i, v] of o.boards) G.m.doors[i].board = v;
+    G.surv = o.surv.map((s, i) => Object.assign({ k: { r: 6 }, a: 0, path: null, pi: 0, think: 0, wait: 1, step: 0, ph: i, cd: 0, swing: 0, hurt: 0, say: '', sayT: 0, goal: null }, s)); if (o.car) { rollOut(); Object.assign(G.car, o.car); } G.cam = { x: G.p.x, y: G.p.y }; if (G.p.drive) { G.cur = o.cur >= 0 && G.lot[o.cur] || G.car; if (G.cur) G.cur.run = true; else G.p.drive = false; } if (G.dark) for (const h of G.m.houses) h.lit = 0;
     for (let i = 0; i < crowd(G.zone) * 0.7; i++) if (G.left[G.zone] > 0 && spawn('walker', 22)) G.left[G.zone]--;
   }
   const saved = () => { const o = store.get('save', null); return o && o.v === 1 && LV[o.home] && DIFF[o.diff] ? o : null; };
@@ -229,11 +272,12 @@
   }
   function hurtP(dmg, a, why) {
     const p = G.p; if (p.inv > 0 || G.over) return; p.sleep = false;
-    if (p.drive) { const c = G.car; c.hp -= dmg * 0.5; p.inv = 0.5; G.shake = calm ? 0 : 4; Sfx.play('bang'); if (c.hp <= 0) { c.hp = 0; c.v = 0; getOut(); log('The truck is wrecked. Scrap metal will mend it.', 'bad'); } return; }
-    dmg = Math.round(dmg * G.D.dmg * (wears('helmet') ? 0.85 : 1) * (wears('leather') ? 0.75 : 1)); p.hp -= dmg; p.inv = 0.7; p.busy = null; G.flash = 1; G.stop = 0.08; G.shake = calm ? 0 : 6;
+    if (p.drive) { const c = G.cur; c.hp -= dmg * 0.5 / spec(c).tough * (is('wrench') ? 0.8 : 1); p.inv = 0.5; G.shake = calm ? 0 : 4; Sfx.play('bang'); if (c.hp <= 0) { c.hp = 0; c.v = 0; getOut(); log('The ' + spec(c).name + ' is wrecked. Scrap metal will mend it.', 'bad'); } return; }
+    dmg = Math.round(dmg * G.D.dmg * (wears('helmet') ? 0.85 : 1) * (wears('leather') ? 0.75 : 1) * (has('tough') ? 0.85 : has('frail') ? 1.15 : 1)); p.hp -= dmg; p.inv = 0.7; p.busy = null; G.flash = 1; G.stop = 0.08; G.shake = calm ? 0 : 6;
     gore(p.x, p.y, 12, a); Sfx.play('hurt'); num(p.x, p.y - 30, '-' + dmg, '#ff6a6a'); push(p, Math.cos(a) * 7, Math.sin(a) * 7, 6);
     if (navigator.vibrate) try { navigator.vibrate(60); } catch (e) { /* not allowed here */ }
     if (p.hp <= 0) { die(p, a, why); return; }
+    { const q = Math.random(), k = why === 'Burned' ? q < 0.5 ? 'leg' : 'arm' : q < 0.34 ? 'arm' : q < 0.6 ? 'leg' : q < 0.88 ? 'chest' : 'head', was = sore(k), w = p.hurt[k] || (p.hurt[k] = { v: 0, wrap: false }); w.v = Math.min(100, w.v + dmg * (k === 'head' && wears('helmet') ? 0.8 : 1.7)); w.wrap = false; if (was <= 0.12 && sore(k) > 0.12) log('Your ' + LIMB[k][0].toLowerCase() + ' is hurt. ' + LIMB[k][1], 'bad'); }
     if (why !== 'Burned' && Math.random() < (wears('leather') ? 0.16 : 0.34)) { p.bleed = Math.min(3, p.bleed + 1); if (p.bleed === 1) log('You are bleeding. Bandage it.', 'bad'); }
     if (/Eaten|Run down|Listener/.test(why) && !p.sick && G.t > 60 && Math.random() < (wears('leather') ? 0.04 : 0.1) * G.D.dmg) { p.sick = 1; log('That bite feels hot. Find pills before the fever takes you.', 'bad'); }
   }
@@ -257,30 +301,31 @@
   /* ================= the truck ================= */
   // Once it runs it is no longer part of the map: it has a place, a heading and a speed of its own.
   const carAt = () => G.car || centre(G.m.truck);
-  function rollOut() { const m = G.m, o = m.truck, c = centre(o); for (let j = 0; j < o.h; j++) for (let i = 0; i < o.w; i++) m.block[(o.y + j) * m.W + o.x + i] = 0; m.props.splice(m.props.indexOf(o), 1); G.power = false; G.warm = 0; G.car = { x: c.x, y: c.y, a: 0, v: 0, fuel: 70, hp: 100, run: false, n: 0 }; }
-  function getIn() {
-    const p = G.p, c = G.car; if (c.hp <= 0) { log('It will not start. Mend it with scrap metal.', 'bad'); return; } if (c.fuel <= 0) { log('The tank is dry. Find a petrol can.', 'bad'); return; }
-    p.drive = true; p.crouch = false; p.busy = null; p.x = c.x; p.y = c.y; c.run = true; c.v = 0; Sfx.play('power'); for (const s of G.surv) if (s.st === 'follow' && hyp(s.x - p.x, s.y - p.y) < 190) s.ride = true; if (!G.drove) { G.drove = true; log(touch ? 'Steer with the stick. Both ends of the main road lead out.' : 'Steer with WASD. Both ends of the main road lead out.', 'good'); }
+  function rollOut() { const m = G.m, o = m.truck, c = centre(o); for (let j = 0; j < o.h; j++) for (let i = 0; i < o.w; i++) m.block[(o.y + j) * m.W + o.x + i] = 0; m.props.splice(m.props.indexOf(o), 1); G.power = false; G.warm = 0; G.car = { x: c.x, y: c.y, a: 0, v: 0, fuel: 70, hp: 100, run: false, runs: true, n: 0, store: {}, gear: [] }; }
+  function getIn(c) { unpark(c);
+    const p = G.p; c = c || G.car; if (c.hp <= 0) { log('It will not start. Mend it with scrap metal.', 'bad'); return; } if (c.fuel <= 0) { log('The tank is dry. Find a petrol can.', 'bad'); return; }
+    G.cur = c; p.drive = true; p.crouch = false; p.busy = null; p.x = c.x; p.y = c.y; c.run = true; c.v = 0; Sfx.play('power'); for (const s of G.surv) if (s.st === 'follow' && hyp(s.x - p.x, s.y - p.y) < 190) s.ride = true; if (!G.drove) { G.drove = true; log(touch ? 'Steer with the stick. Both ends of the main road lead out.' : 'Steer with WASD. Both ends of the main road lead out.', 'good'); }
   }
   function getOut() {
-    const p = G.p, c = G.car; c.run = false; c.v = 0; p.drive = false; for (const [l, f] of [[32, 0], [-32, 0], [32, -30], [-32, -30], [0, -56], [0, 56]]) { const x = c.x - Math.sin(c.a) * l + Math.cos(c.a) * f, y = c.y + Math.cos(c.a) * l + Math.sin(c.a) * f; if (![[-6, -4], [6, -4], [-6, 4], [6, 4]].some(d => solid(x + d[0], y + d[1]))) { p.x = x; p.y = y; break; } }
+    const p = G.p, c = G.cur; c.run = false; c.v = 0; p.drive = false; for (const [l, f] of [[32, 0], [-32, 0], [32, -30], [-32, -30], [0, -56], [0, 56]]) { const x = c.x - Math.sin(c.a) * l + Math.cos(c.a) * f, y = c.y + Math.cos(c.a) * l + Math.sin(c.a) * f; if (![[-6, -4], [6, -4], [-6, 4], [6, 4]].some(d => solid(x + d[0], y + d[1]))) { p.x = x; p.y = y; break; } }
     for (const s of G.surv) if (s.ride) { s.ride = false; const q = wander(p, 2); s.x = q.x; s.y = q.y; s.path = null; } Sfx.play('locker');
   }
-  const carHits = (x, y, a) => { const c = Math.cos(a), s = Math.sin(a); for (const f of [-32, -16, 0, 16, 32]) for (const l of [-15, 15]) if (solid(x + c * f - s * l, y + s * f + c * l)) return true; return false; };
+  const carHits = (x, y, a) => { const c = Math.cos(a), s = Math.sin(a); for (const f of [-32, -16, 0, 16, 32]) for (const l of [-15, 15]) if (solid(x + c * f - s * l, y + s * f + c * l)) return true; for (const o of autos()) if (o !== G.cur) { const d = hyp(o.x - x, o.y - y); if (d < 44 && d < hyp(o.x - G.cur.x, o.y - G.cur.y)) return true; } return false; };
   // Nobody walks through a parked truck.
-  function offCar(o, r) { const c = G.car; if (!c) return; const dx = o.x - c.x, dy = o.y - c.y; if (dx * dx + dy * dy > 3600) return; const C = Math.cos(c.a), S = Math.sin(c.a), f = dx * C + dy * S, l = -dx * S + dy * C, a = 35 + r - Math.abs(f), b = 18 + r - Math.abs(l); if (a <= 0 || b <= 0) return; if (a < b) { const k = a * (f < 0 ? -1 : 1); push(o, C * k, S * k, 5); } else { const k = b * (l < 0 ? -1 : 1); push(o, -S * k, C * k, 5); } }
+  function offCar(o, r) { for (const c of autos()) shove(o, r, c); }
+  function shove(o, r, c) { const dx = o.x - c.x, dy = o.y - c.y; if (dx * dx + dy * dy > 3600) return; const C = Math.cos(c.a), S = Math.sin(c.a), f = dx * C + dy * S, l = -dx * S + dy * C, a = 35 + r - Math.abs(f), b = 18 + r - Math.abs(l); if (a <= 0 || b <= 0) return; if (a < b) { const k = a * (f < 0 ? -1 : 1); push(o, C * k, S * k, 5); } else { const k = b * (l < 0 ? -1 : 1); push(o, -S * k, C * k, 5); } }
   function drive(dt, mx, my, mag) {
-    const p = G.p, c = G.car, m = G.m; let gas = 0;
+    const p = G.p, c = G.cur, m = G.m, car = spec(c); let gas = 0;
     if (mag > 0.15 && c.fuel > 0) { const w = Math.atan2(my, mx), d = angd(w, c.a), back = Math.abs(d) > 2 && (c.v < 30 || c.back); c.back = back; gas = back ? -0.5 : Math.max(0.25, Math.cos(d)); const t = back ? -angd(w + Math.PI, c.a) : d, na = c.a + (back ? -1 : 1) * clamp(t, -1, 1) * Math.min(1, Math.abs(c.v) / 70) * 2.6 * dt; if (!carHits(c.x, c.y, na)) c.a = na; else for (const r of [3, 6, 10]) { const q = [0, 1, 2, 3, 4, 5, 6, 7].map(k => [c.x + Math.cos(k * TAU / 8) * r, c.y + Math.sin(k * TAU / 8) * r]).find(q => !carHits(q[0], q[1], na)); if (q) { c.x = q[0]; c.y = q[1]; c.a = na; break; } } } else c.back = false;
-    const gt = m.gt[Math.floor(c.y / T) * m.W + Math.floor(c.x / T)], top = gt === 0 ? 125 : gt === 3 ? 165 : 215; c.v += gas * 150 * dt; if (!gas) c.v *= Math.pow(0.25, dt); c.v = clamp(c.v, -60, 215); if (c.v > top) c.v = Math.max(top, c.v - 260 * dt);
+    const gt = m.gt[Math.floor(c.y / T) * m.W + Math.floor(c.x / T)], top = (gt === 0 ? c === G.car ? 125 : 105 : gt === 3 ? 165 : 215) * car.top; c.v += gas * 150 * dt; if (!gas) c.v *= Math.pow(0.25, dt); c.v = clamp(c.v, -60, 215 * car.top); if (c.v > top) c.v = Math.max(top, c.v - 260 * dt);
     const sp = Math.abs(c.v), n = Math.max(1, Math.ceil(sp * dt / 5)); for (let i = 0; i < n; i++) { const x = c.x + Math.cos(c.a) * c.v * dt / n, y = c.y + Math.sin(c.a) * c.v * dt / n; if (!carHits(x, y, c.a)) { c.x = x; c.y = y; continue; } const sx = Math.abs(x - c.x), sy = Math.abs(y - c.y); if (sx > sy * 0.6 && !carHits(x, c.y, c.a)) { c.x = x; c.v *= 1 - 1.5 * dt / n; continue; } if (sy > sx * 0.6 && !carHits(c.x, y, c.a)) { c.y = y; c.v *= 1 - 1.5 * dt / n; continue; }
       // Caught by a corner: ease sideways round it.
       { const nx = -Math.sin(c.a), ny = Math.cos(c.a), k = [5, -5, 10, -10, 14, -14].find(k => !carHits(x + nx * k, y + ny * k, c.a)); if (k && !carHits(c.x + nx * Math.sign(k), c.y + ny * Math.sign(k), c.a)) { c.x += nx * Math.sign(k); c.y += ny * Math.sign(k); c.v = Math.sign(c.v) * Math.max(25, Math.abs(c.v) * (1 - 3 * dt / n)); continue; } }
-      if (sp > 60) { c.hp -= sp * 0.05; Sfx.play('bang'); noise(c.x, c.y, 260, true); G.shake = calm ? 0 : sp / 30; if (c.hp <= 0) { c.hp = 0; getOut(); log('The truck is wrecked. Scrap metal will mend it.', 'bad'); return; } } c.v *= -0.2; break; }
+      if (sp > 60) { c.hp -= sp * 0.05 / car.tough * (is('wrench') ? 0.8 : 1); Sfx.play('bang'); noise(c.x, c.y, 260, true); G.shake = calm ? 0 : sp / 30; if (c.hp <= 0) { c.hp = 0; getOut(); log('The ' + spec(c).name + ' is wrecked. Scrap metal will mend it.', 'bad'); return; } } c.v *= -0.2; break; }
     c.fuel = Math.max(0, c.fuel - sp * dt * 0.0055); if (c.fuel <= 0 && !c.dry) { c.dry = true; log('Out of petrol.', 'bad'); } if (c.fuel > 0) c.dry = false; if (c.run && (c.n -= dt) < 0) { c.n = 0.42; if (c.fuel > 0) Sfx.play('engine', 0.5); noise(c.x, c.y, 240, true); }
     for (const z of G.zs.slice()) { const dx = z.x - c.x, dy = z.y - c.y; if (dx * dx + dy * dy > 3000) continue; const f = dx * Math.cos(c.a) + dy * Math.sin(c.a), l = -dx * Math.sin(c.a) + dy * Math.cos(c.a); if (Math.abs(f) < 42 && Math.abs(l) < 24 && Math.abs(c.v) > 70 && !(z.rolled > G.t)) { z.rolled = G.t + 0.5; c.v *= z.kind === 'butcher' ? 0.3 : 0.9; c.hp -= z.kind === 'butcher' ? 12 : 1.2; hurtZ(z, sp * 0.75, Math.atan2(dy, dx), false); } }
     p.x = c.x; p.y = c.y; p.a = c.a; p.loud = 2; p.moving = false; p.st = Math.min(100, p.st + dt * 20);
-    if (m.exits && m.exits.some(e => Math.abs(e.y * T + 12 - c.y) < 6 * T && Math.abs(e.x * T - c.x) < 4 * T)) { G.saved = G.surv.filter(s => s.ride).length; G.over = 'won'; G.endT = 0.9; store.set('save', null); }
+    if (m.exits && m.exits.some(e => Math.abs(e.y * T + 12 - c.y) < 6 * T && Math.abs(e.x * T - c.x) < 4 * T)) { if (c !== G.car) { c.v = -40; if (!(G.stuck > G.t)) { G.stuck = G.t + 6; log('The way out is buried in rubble. Only the red truck could climb it.', 'bad'); } return; } G.saved = G.surv.filter(s => s.ride).length; G.over = 'won'; G.endT = 0.9; store.set('save', null); }
   }
   function fires(dt) {
     for (let i = G.fires.length - 1; i >= 0; i--) { const f = G.fires[i]; f.t -= dt; f.n -= dt; if (f.n < 0) { f.n = 0.4; play('heal', f.x, f.y, 0.5); for (const z of G.zs.slice()) if (hyp(z.x - f.x, z.y - f.y) < 42) hurtZ(z, 15, rand(0, TAU), false, { fire: 1, name: 'The fire', x: f.x, y: f.y }); if (!G.p.drive && hyp(G.p.x - f.x, G.p.y - f.y) < 34) { G.p.inv = 0; hurtP(7, 0, 'Burned'); } } if (f.t <= 0) G.fires.splice(i, 1); }
@@ -291,7 +336,14 @@
     const p = G.p, m = G.m; let best = null, bd = 34;
     if (G.plan) { const q = G.spot, u = G.plan === 'undo'; return { kind: 'place', label: q && q.why || (u ? 'Take it apart' : 'Place ' + BUILD[G.plan].name.toLowerCase()), icon: G.plan, off: !q || !!q.why }; }
     if (p.hide) return { kind: 'leave', label: 'Get out', icon: 'hide' }; if (p.drive) return { kind: 'park', label: 'Get out', icon: 'exit' }; if (p.sleep) return { kind: 'wake', label: 'Wake up', icon: 'exit' };
-    const c0 = G.car; if (c0 && hyp(c0.x - p.x, c0.y - p.y) < 62) { if (c0.fuel < 60 && p.gas) return { kind: 'fuel', label: 'Refuel', icon: 'gas', o: c0 }; if (c0.hp < 50 && p.scrap) return { kind: 'mend', label: 'Mend truck', icon: 'scrap', o: c0 }; return { kind: 'ride', label: 'Drive', icon: 'exit', o: c0 }; }
+    let c0 = null, cd = 62; for (const c of autos()) { const d = hyp(c.x - p.x, c.y - p.y); if (d < cd) { cd = d; c0 = c; } }
+    // The red truck still waiting for its parts always comes first, whatever is parked beside it.
+    if (!G.car && G.m.truck) { const t = G.m.truck, dx = p.x - clamp(p.x, t.x * T, (t.x + t.w) * T), dy = p.y - clamp(p.y, t.y * T, (t.y + t.h) * T); if (Math.hypot(dx, dy) < 25) c0 = null; }
+    if (c0) {
+      const n = spec(c0).name, f = (p.x - c0.x) * Math.cos(c0.a) + (p.y - c0.y) * Math.sin(c0.a), cost = is('wrench') ? 1 : 3; if (f < -18) return { kind: 'open', o: c0, label: c0.kind === 'saloon' ? 'Open boot' : 'Open the back', icon: 'box' };
+      if (!c0.runs) return { kind: 'wire', o: c0, label: p.scrap < cost ? 'Needs ' + cost + ' scrap' : 'Repair the ' + n, icon: 'scrap', off: p.scrap < cost, say: 'This ' + n + ' might run again. It needs ' + cost + ' scrap metal and a few loud seconds.' };
+      if (c0.fuel < 60 && p.gas) return { kind: 'fuel', label: 'Refuel', icon: 'gas', o: c0 }; if (c0.hp < 50 && p.scrap) return { kind: 'mend', label: 'Mend ' + n, icon: 'scrap', o: c0 }; return { kind: 'ride', label: 'Drive', icon: 'exit', o: c0 };
+    }
     for (const o of m.props) {
       if (Math.abs(o.x * T - p.x) > 200 || Math.abs(o.y * T - p.y) > 130) continue; if (!o.hide && !o.search && !o.drink && o !== m.truck) continue;
       if (o.search && o.done) continue;
@@ -315,7 +367,7 @@
     if (t.kind === 'place') { place(); return; } if (t.kind === 'open') { openBag('box', t.o); return; } if (t.kind === 'cook') { openBag('cook'); return; }
     if (t.kind === 'fish') { cast(t.o); return; }
     if (t.kind === 'leave') { p.x = p.back.x; p.y = p.back.y; p.hide = null; p.held = false; Sfx.play('locker'); noise(p.x, p.y, 34, true); return; }
-    if (t.kind === 'talk') { talk(t.o); return; } if (t.kind === 'ride') { getIn(); return; } if (t.kind === 'park') { getOut(); return; } if (t.kind === 'wake') { p.sleep = false; return; }
+    if (t.kind === 'talk') { talk(t.o); return; } if (t.kind === 'ride') { getIn(t.o); return; } if (t.kind === 'park') { getOut(); return; } if (t.kind === 'wake') { p.sleep = false; return; }
     if (t.kind === 'sleep') { p.sleep = true; p.crouch = false; log('You lie down. Anything close will wake you.'); return; }
     if (t.kind === 'hide') {
       for (const z of G.zs) z.sawHide = z.st === 'chase' && !z.k.blind && z.lost < 0.35 && los(G.m, z.x, z.y, p.x, p.y);
@@ -325,7 +377,7 @@
     }
     if (t.off && t.say) { log(t.say); return; }
     if (t.off) { log(t.kind === 'power' ? 'Still missing ' + (G.L.need - G.found) + '.' : 'Not yet. Hold them off.'); Sfx.play('click'); return; }
-    p.busy = { kind: t.kind, o: t.o, t: 0, need: { search: 1.3, power: 3, sip: 2, fill: 1.6, fuel: 2.2, mend: 3, unboard: 1.4, chop: 3.2, patch: 1.8, plant: 1.6, pour: 1.2, pick: 1.8, feed: 0.8, tap: 1.4 }[t.kind] || 0.7, n: 0 };
+    p.busy = { kind: t.kind, o: t.o, t: 0, need: ({ search: 1.3, power: 3, sip: 2, fill: 1.6, fuel: 2.2, mend: 3, unboard: 1.4, chop: 3.2, patch: 1.8, plant: 1.6, pour: 1.2, pick: 1.8, feed: 0.8, tap: 1.4, wire: 5, fuelup: 1.6 }[t.kind] || 0.7) * (has('shaky') ? 1.3 : 1), n: 0 };
   }
   function finishBusy(b) {
     const p = G.p;
@@ -335,7 +387,7 @@
       if (rare && rare.length && used() < room()) gain(pickOf(rare));
       else if (t === 'sink') { if (G.nights > 2) log('The taps are dry. Ponds and bottles only now.'); else if (r < 0.85) give('water', 1, 'a bottle of clean water.'); else log('The tap coughs up rust.'); }
       else if (t === 'cabinet' && r < 0.16) give('pills', 1, 'a strip of pills.');
-      else if (t === 'fridge') { if (r < 0.5) give('food', 1, 'something still sealed.'); else if (r < 0.7) give('water', 1, 'a bottle of water.'); else if (r < 0.82) give('potato', 2, 'two potatoes, sprouting.'); else if (r < 0.92) give('onion', 2, 'two onions.'); else log('Everything in here has legs now.'); }
+      else if (t === 'fridge' && G.dark && r > 0.38) log(pickOf(['Warm and green. Nothing you would put in your mouth.', 'The smell tells you not to look further.'])); else if (t === 'fridge') { if (r < 0.5) give('food', 1, 'something still sealed.'); else if (r < 0.7) give('water', 1, 'a bottle of water.'); else if (r < 0.82) give('potato', 2, 'two potatoes, sprouting.'); else if (r < 0.92) give('onion', 2, 'two onions.'); else log('Everything in here has legs now.'); }
       else if (r < 0.3) { const n = Math.random() < 0.4 ? 2 : 1; give('ammo', n, n + (n > 1 ? ' bullets.' : ' bullet.')); }
       else if (r < 0.4) give('bandage', 1, 'a bandage.'); else if (r < 0.48) give('bottle', 1, 'an empty bottle.'); else if (r < 0.62) give('wood', 2, 'two good planks.'); else if (r < 0.7) give('food', 1, 'a dented can of food.'); else if (r < 0.79) give('rag', 2, 'some clean cloth.'); else if (r < 0.86) give('nails', 4, 'a tin of nails.'); else if (r < 0.92) give('scrap', 1, 'scrap metal.');
       else log(pickOf(['Nothing but teeth.', 'Empty. Someone was here first.', 'Just stained paperwork.']));
@@ -344,7 +396,8 @@
     } else if (b.kind === 'sip') { p.wet = Math.min(100, p.wet + 45); ill(0.12); num(p.x, p.y - 30, 'Refreshed', '#8fc4dc');
     } else if (b.kind === 'fill') { p.bottle--; stow('pondw', 1); log('You fill a bottle. Boil it before you drink it.', 'good');
     } else if (b.kind === 'fuel') { p.gas--; b.o.fuel = Math.min(100, b.o.fuel + 40); b.o.dry = false; log('Tank at ' + Math.round(b.o.fuel) + '%.', 'good');
-    } else if (b.kind === 'mend') { p.scrap--; b.o.hp = Math.min(100, b.o.hp + 40); learn('build', 5); log('The truck holds together. Just.', 'good');
+    } else if (b.kind === 'mend') { p.scrap--; b.o.hp = Math.min(100, b.o.hp + 40); learn('build', 5); log('The ' + spec(b.o).name + ' holds together. Just.', 'good');
+    } else if (b.kind === 'wire') { const n = is('wrench') ? 1 : 3; if (p.scrap < n) return; p.scrap -= n; b.o.runs = true; b.o.hp = Math.max(b.o.hp, is('wrench') ? 80 : 55); learn('build', 8); Sfx.play('power'); noise(b.o.x, b.o.y, 380, true); log('The ' + spec(b.o).name + ' coughs and catches. ' + Math.round(b.o.fuel) + '% petrol.', 'good');
     } else if (b.kind === 'pills') { p.pills--; p.sick = Math.max(0, p.sick - 70); num(p.x, p.y - 30, p.sick ? 'Better' : 'Cured', '#9cc47e'); if (!p.sick) log('The fever breaks.', 'good');
     } else if (b.kind === 'make') { const q = b.o; for (const k in q.need) if (k === 'bat') { const i = p.gear.indexOf('bat'); if (i >= 0) p.gear.splice(i, 1); else p.wear.hand = 'fists'; } else p[k] -= q.need[k]; if (!q.fire) learn('build', 4); if (q.id === 'mendw') { p.cond[p.wear.hand] = Math.min(100, p.cond[p.wear.hand] + 45); log('Good as it will get.', 'good'); } else if (GEAR[q.id]) { p.cond[q.id] = 100; gain(q.id); } else if (q.fire) { stow(q.id, 1); learn('cook', 5); if (q.id === 'stew') p.bottle++; log(q.id === 'water' ? 'Boiled. Safe to drink.' : 'It smells like home. ' + STUFF[q.id][0] + '.', 'good'); } else { stow(q.id, q.n || 1); log('Made: ' + STUFF[q.id][0].toLowerCase() + '.', 'good'); }
     } else if (homeDone(b)) { /* what you build and grow */
@@ -370,12 +423,12 @@
     const p = G.p; if (p.cd > 0 || p.hide || G.over || p.drive) return; p.sleep = false;
     const arm = GEAR[p.wear.hand]; if (p.st < arm.st) { num(p.x, p.y - 30, 'Tired', '#d8a93a'); return; }
     if (!usingMouse()) { const z = nearest(46 + (arm.far || 0), 2.6); if (z) p.a = Math.atan2(z.y - p.y, z.x - p.x); }
-    p.busy = null; p.st -= arm.st; p.cd = arm.cd; p.swing = 0.2; p.swung = true; p.swa = p.a; Sfx.play('swing'); let any = false;
+    p.busy = null; p.st -= arm.st; p.cd = arm.cd * (1 + sore('arm') * 0.5); p.swing = 0.2; p.swung = true; p.swa = p.a; Sfx.play('swing'); let any = false;
     for (const z of G.zs.slice()) {
       const d = hyp(z.x - p.x, z.y - p.y), a = Math.atan2(z.y - p.y, z.x - p.x);
       if (d > 32 + z.k.r + (arm.far || 0) || Math.abs(angd(a, p.a)) > 1 || !los(G.m, p.x, p.y, z.x, z.y)) continue;
       const sneak = z.kind !== 'butcher' && z.st !== 'chase' && z.see < 0.6 && (z.k.blind || Math.abs(angd(z.a, a)) < 1.25);
-      hurtZ(z, sneak ? 999 : rand(...arm.dmg) * (1 + lvl('fight') * 0.08), a, sneak); any = true; learn(sneak ? 'sneak' : 'fight', sneak ? 4 : 1); if (!sneak) noise(p.x, p.y, arm.loud, true);
+      hurtZ(z, sneak ? 999 : rand(...arm.dmg) * (1 + lvl('fight') * 0.08) * (1 - sore('arm') * 0.4), a, sneak); any = true; learn(sneak ? 'sneak' : 'fight', sneak ? 4 : 1); if (!sneak) noise(p.x, p.y, arm.loud, true);
     }
     if (any) { G.shake = Math.max(G.shake, 2.5); G.stop = 0.06; const id = p.wear.hand; if (arm.wear) { const was = p.cond[id]; p.cond[id] = was - arm.wear * (1 - lvl('fight') * 0.1); if (was > 20 && p.cond[id] <= 20) log('Your ' + arm.name.toLowerCase() + ' is about to break.', 'bad');
       if (p.cond[id] <= 0) { delete p.cond[id]; const i = p.gear.findIndex(k => GEAR[k].slot === 'hand'); p.wear.hand = i < 0 ? 'fists' : p.gear.splice(i, 1)[0]; Sfx.play('crack'); log('Your ' + arm.name.toLowerCase() + ' breaks. ' + (i < 0 ? 'Bare hands now.' : 'You grab the ' + GEAR[p.wear.hand].name.toLowerCase() + '.'), 'bad'); } } }
@@ -385,7 +438,7 @@
     if (!p.ammo) { Sfx.play('click'); p.cd = 0.3; num(p.x, p.y - 30, 'Empty', '#aaa'); return; }
     if (!usingMouse()) { const z = nearest(200, 2.2); if (z) p.a = Math.atan2(z.y - p.y, z.x - p.x); }
     p.busy = null; p.ammo--; p.cd = 0.5; p.aim = 0.34; Sfx.play('shot'); G.shake = calm ? 0 : 5; G.muzzle = 0.09;
-    const a = p.a, max = ray(G.m, p.x, p.y, a, 260); let hit = null, hd = max;
+    const a = p.a + rand(-1, 1) * (sore('head') * 0.3 + sore('arm') * 0.12), max = ray(G.m, p.x, p.y, a, 260); let hit = null, hd = max;
     for (const z of G.zs) { const dx = z.x - p.x, dy = z.y - p.y, f = dx * Math.cos(a) + dy * Math.sin(a), s = Math.abs(-dx * Math.sin(a) + dy * Math.cos(a)); if (f > 0 && f < hd && s < z.k.r + 5) { hd = f; hit = z; } }
     G.shots.push({ x: p.x, y: p.y - 14, x2: p.x + Math.cos(a) * hd, y2: p.y - 14 + Math.sin(a) * hd, t: 0 });
     if (hit) hurtZ(hit, 80, a, false);
@@ -396,8 +449,10 @@
     p.busy = null; if (hot) { p.molo--; if (!usingMouse()) { const z = nearest(190, 2.2); if (z) p.a = Math.atan2(z.y - p.y, z.x - p.x); } } else p.bottle--; p.cd = 0.4; const mw = W3 ? WD.pick(mouse.x, mouse.y) : null, want = usingMouse() ? clamp(mw ? hyp(mw[0] - p.x, mw[1] - p.y) : hyp(mouse.x - sx(p.x), mouse.y - sy(p.y)), 30, 170) : 150, d = Math.min(want, ray(G.m, p.x, p.y, p.a, want) - 5);
     G.fx.push({ bottle: 1, hot, x: p.x, y: p.y, x0: p.x, y0: p.y, x1: p.x + Math.cos(p.a) * d, y1: p.y + Math.sin(p.a) * d, t: 0, dur: 0.25 + d / 320 }); Sfx.play('swing'); hud();
   }
+  // The worst wound that has no bandage on it yet.
+  const worst = () => Object.keys(G.p.hurt).filter(k => !G.p.hurt[k].wrap && G.p.hurt[k].v > 12).sort((a, b) => G.p.hurt[b].v - G.p.hurt[a].v)[0];
   function heal() {
-    const p = G.p; if (!p.bandage || p.hp >= 100 && !p.bleed || p.busy || p.drive || G.over) return;
+    const p = G.p; if (!p.bandage || p.hp >= 100 && !p.bleed && !worst() || p.busy || p.drive || G.over) return;
     p.busy = { kind: 'heal', t: 0, need: 1.5, n: 0 };
   }
   function pills() { const p = G.p; if (!p.pills || !p.sick || p.busy || p.hide || G.over) return; p.busy = { kind: 'pills', t: 0, need: 1.2, n: 0 }; }
@@ -416,11 +471,12 @@
 
   // Food lasts a little over a day, water a little less. Empty means you are dying; well fed means you slowly mend.
   function needs(p, dt, hard) {
-    if (G.over) return; const was = [p.fed, p.wet], k = (G.m.world ? 0.75 : 1) * (hard ? 1.5 : 1) * (diff === 'quiet' ? 0.8 : diff === 'rotten' ? 1.2 : 1) * (p.sleep ? 0.45 : 1), cold = G.sky === 'snow' && !byFire() && !wears('leather') && !wears('camo') ? 1.4 : 1; p.cold = cold > 1; p.fed = Math.max(0, p.fed - dt * 0.33 * k * cold * (wears('cap') ? 0.85 : 1)); p.wet = Math.max(0, p.wet - dt * 0.42 * k);
+    if (G.over) return; const was = [p.fed, p.wet], k = (G.m.world ? 0.75 : 1) * (hard ? 1.5 : 1) * (diff === 'quiet' ? 0.8 : diff === 'rotten' ? 1.2 : 1) * (p.sleep ? 0.45 : 1), cold = G.sky === 'snow' && !warmBy() && !wears('leather') && !wears('camo') ? 1.4 : 1; p.cold = cold > 1; p.fed = Math.max(0, p.fed - dt * 0.33 * k * cold * (wears('cap') ? 0.85 : 1) * (has('little') ? 0.75 : has('hungry') ? 1.3 : 1)); p.wet = Math.max(0, p.wet - dt * 0.42 * k);
     for (const [i, v, low, out] of [[0, p.fed, 'Your stomach is cramping. Eat something.', 'You are starving.'], [1, p.wet, 'Your mouth is dust. Drink something.', 'You are dying of thirst.']]) { if (was[i] >= 25 && v < 25) log(low, 'bad'); if (was[i] > 0 && v <= 0) { log(out, 'bad'); Sfx.play('hurt'); } }
-    const r0 = p.rest; if (!p.sleep) p.rest = Math.max(0, p.rest - dt * 0.27 * (diff === 'quiet' ? 0.85 : 1)); if (r0 >= 25 && p.rest < 25) log('You can barely keep your eyes open. Find a bed.', 'bad');
+    const r0 = p.rest; if (!p.sleep) p.rest = Math.max(0, p.rest - dt * 0.27 * (has('sleepy') ? 1.35 : 1) * (diff === 'quiet' ? 0.85 : 1)); if (r0 >= 25 && p.rest < 25) log('You can barely keep your eyes open. Find a bed.', 'bad');
     if (p.bleed > 0) { p.bleed = Math.max(0, p.bleed - dt / 50); p.hp -= dt * 0.5 * Math.ceil(p.bleed); if ((p.drip = (p.drip || 0) - dt) < 0) { p.drip = 0.9; A.splat(G.fg, p.x, p.y, 0.25, 0.9, G.m); } if (p.hp <= 0) { die(p, p.a, 'Bled out'); return; } }
     if (p.sick > 0) { const w = p.sick; p.sick = Math.min(100, p.sick + dt * 0.17 * (p.sleep ? 0.5 : 1)); if (w < 50 && p.sick >= 50) log('The fever is getting worse. You need pills.', 'bad'); if (p.sick >= 100) { p.hp -= dt * 2; if (p.hp <= 0) { die(p, p.a, 'The fever took you'); return; } } }
+    for (const k in p.hurt) { const w = p.hurt[k]; w.v -= dt * (w.wrap ? 0.34 : 0.1) * (p.sleep ? 2 : 1) * (p.fed > 25 ? 1 : 0.4) * (is('ward') ? 1.4 : 1); if (w.v <= 0) { delete p.hurt[k]; log('Your ' + LIMB[k][0].toLowerCase() + ' feels right again.', 'good'); } }
     const bad = (p.fed <= 0 ? 0.9 : 0) + (p.wet <= 0 ? 1.3 : 0); if (bad) { p.hp -= dt * bad; if (p.hp <= 0) die(p, p.a, p.wet <= 0 ? 'Died of thirst' : 'Starved'); }
     else if (p.fed > 50 && p.wet > 50 && p.hp < 100 && G.danger < 0.3 && !p.bleed && p.sick < 50) p.hp = Math.min(100, p.hp + dt * (p.sleep ? 1 : 0.5));
   }
@@ -443,14 +499,14 @@
       if (p.busy && p.busy.t > 0.12) p.busy = null;
       if (run && p.crouch && stick.id === null) p.crouch = false;
       run = run && !p.crouch && !p.tired && p.st > 0;
-      const sp = p.crouch ? 36 : run ? 112 : 64, k = Math.min(1, mag) / mag; const ox = p.x, oy = p.y;
+      const sp = (p.crouch ? 36 : run ? 112 * (has('knee') ? 0.88 : 1) : 52) * (1 - sore('leg') * (run ? 0.42 : 0.28)), k = Math.min(1, mag) / mag; const ox = p.x, oy = p.y;
       push(p, mx * k * sp * dt, my * k * sp * dt, 6); const went = hyp(p.x - ox, p.y - oy); p.moving = went > 0.05;
-      if (run && p.moving) { p.st -= dt * 8 * (1 - lvl('run') * 0.08); p.xp.run += dt * 0.12; if (p.st <= 0) { p.st = 0; p.tired = true; } }
+      if (run && p.moving) { p.st -= dt * 8 * (1 - lvl('run') * 0.08) * (has('lungs') ? 0.75 : 1); p.xp.run += dt * 0.12; if (p.st <= 0) { p.st = 0; p.tired = true; } }
       if (!usingMouse()) p.a += angd(Math.atan2(my, mx), p.a) * Math.min(1, dt * 12);
-      p.step += went / 9; p.stepS += went; if (p.stepS > (run ? 30 : 22)) { p.stepS = 0; Sfx.play('step', p.crouch ? 0.15 : run ? 1 : 0.5); const r = (p.crouch ? 0 : run ? 180 : 58) * (wears('soft') ? 0.65 : 1) * (G.sky === 'rain' ? 0.65 : G.sky === 'snow' ? 1.15 : 1); if (G.sky === 'snow' && W3 && G.m.gt[Math.floor(p.y / T) * G.m.W + Math.floor(p.x / T)] !== 4) { G.fg.fillStyle = '#a3adc4'; const s = (G.foot = -(G.foot || 1)) * 3; G.fg.fillRect(Math.round(p.x - Math.sin(p.a) * s) - 1, Math.round(p.y + Math.cos(p.a) * s) - 1, 3, 2); G.floorDirty = true; } if (r) noise(p.x, p.y, r, true); }
+      p.step += went / 9; p.stepS += went; if (p.stepS > (run ? 30 : 22)) { p.stepS = 0; Sfx.play('step', p.crouch ? 0.15 : run ? 1 : 0.5); const r = (p.crouch ? 0 : run ? 180 : 58) * (wears('soft') ? 0.65 : 1) * (has('hush') ? 0.7 : has('clumsy') ? 1.3 : 1) * (G.sky === 'rain' ? 0.65 : G.sky === 'snow' ? 1.15 : 1); if (G.sky === 'snow' && W3 && G.m.gt[Math.floor(p.y / T) * G.m.W + Math.floor(p.x / T)] !== 4) { G.fg.fillStyle = '#a3adc4'; const s = (G.foot = -(G.foot || 1)) * 3; G.fg.fillRect(Math.round(p.x - Math.sin(p.a) * s) - 1, Math.round(p.y + Math.cos(p.a) * s) - 1, 3, 2); G.floorDirty = true; } if (r) noise(p.x, p.y, r, true); }
       p.loud = p.crouch ? 0 : run ? 2 : 1;
     }
-    if (!(run && p.moving)) p.st = Math.min(100, p.st + dt * (p.moving ? 16 : 28) * (Math.min(p.fed, p.wet, p.rest) < 15 || p.sick > 50 ? 0.45 : 1)); offCar(p, 6);
+    if (!(run && p.moving)) p.st = Math.min(100, p.st + dt * (p.moving ? 16 : 28) * (Math.min(p.fed, p.wet, p.rest) < 15 || p.sick > 50 ? 0.45 : 1) * (1 - sore('chest') * 0.6)); offCar(p, 6);
     if (p.st > 18) p.tired = false;
     if (usingMouse()) { if (W3) { const w = WD.pick(mouse.x, mouse.y); p.a = Math.atan2(w[1] - p.y, w[0] - p.x); } else p.a = Math.atan2(mouse.y - sy(p.y - 12), mouse.x - sx(p.x)); }
     p.dir = dirOf(p.a);
@@ -458,7 +514,7 @@
       const b = p.busy; b.t += dt; b.n -= dt;
       if (b.n < 0) { b.n = 0.4; if (b.kind === 'search') { Sfx.play('rummage'); noise(p.x, p.y, 42, true); } if (/board|mend|raise|undo|patch|chop/.test(b.kind) || b.kind === 'make' && !b.o.fire) { Sfx.play('hammer'); noise(p.x, p.y, 120, true); } if (b.kind === 'heal') Sfx.play('heal'); if (b.kind === 'eat' || b.kind === 'pills') Sfx.play('eat', 0.7); if (/drink|sip|fill|fuel|pour|tap/.test(b.kind)) Sfx.play('gulp'); if (/plant|pick|feed/.test(b.kind)) Sfx.play('rummage'); if (b.kind === 'make' && b.o.fire) Sfx.play('heal', 0.6); }
       if (b.kind === 'fish') bites(b, dt);
-      if (b.t >= b.need) { p.busy = null; if (b.kind === 'heal') { p.bandage--; p.hp = Math.min(100, p.hp + 45); p.bleed = 0; num(p.x, p.y - 30, '+45', '#9cc47e'); } else finishBusy(b); }
+      if (b.t >= b.need) { p.busy = null; if (b.kind === 'heal') { const n = is('ward') ? 65 : 45; p.bandage--; p.hp = Math.min(100, p.hp + n); p.bleed = 0; num(p.x, p.y - 30, '+' + n, '#9cc47e'); const k = worst(); if (k) { p.hurt[k].wrap = true; log('You bind your ' + LIMB[k][0].toLowerCase() + '. It will heal now.', 'good'); } } else finishBusy(b); }
     }
     for (let i = G.items.length - 1; i >= 0 && !p.drive; i--) {
       const o = G.items[i]; if (o.rest > 0) { o.rest -= dt; continue; } if (hyp(o.x - p.x, o.y - p.y) > 16) continue;
@@ -559,14 +615,15 @@
 
   /* ================= home: building, growing, fishing, cooking ================= */
   // Everything you build fills one tile. m.shut marks it; the dead go round it if they can and through it if they cannot.
-  const builtAt = (x, y) => G.built.find(b => b.x === x && b.y === y) || null, byFire = () => (G.m.fires || []).concat(G.m.fire || []).some(f => hyp(f.x * T + 12 - G.p.x, f.y * T + 12 - G.p.y) < 62), afford = k => Object.keys(BUILD[k].need).every(n => G.p[n] >= BUILD[k].need[n]);
+  const running = (x, y, r) => G.built.some(b => b.kind === 'gen' && b.fuel > 0 && hyp(b.x * T + 12 - x, b.y * T + 12 - y) < r), warmBy = () => byFire() || running(G.p.x, G.p.y, 90);
+  const builtAt = (x, y) => G.built.find(b => b.x === x && b.y === y) || null, byFire = () => running(G.p.x, G.p.y, 46) || (G.m.fires || []).concat(G.m.fire || []).some(f => hyp(f.x * T + 12 - G.p.x, f.y * T + 12 - G.p.y) < 62), afford = k => Object.keys(BUILD[k].need).every(n => G.p[n] >= BUILD[k].need[n]);
   for (const q of COOK) q.fire = 1;
-  function ill(chance) { const p = G.p; if (p.sick || Math.random() > chance) return; p.sick = 1; log('That was not clean. You start to feel hot.', 'bad'); }
-  function setUp(b) { const m = G.m, i = b.y * m.W + b.x; G.built.push(b); m.shut[i] = 1; if (m.tall) m.tall[i] = 0; if (/wall|gate/.test(b.kind)) m.opq[i] = 1; if (b.kind === 'camp' && b.fuel > 0) light(b); return b; }
+  function ill(chance) { const p = G.p; if (p.sick || has('gut') || Math.random() > chance) return; p.sick = 1; log('That was not clean. You start to feel hot.', 'bad'); }
+  function setUp(b) { const m = G.m, i = b.y * m.W + b.x; G.built.push(b); if (b.kind === 'gen') m.lamps.push({ x: b.x, y: b.y, ph: 0, gen: b }); m.shut[i] = 1; if (m.tall) m.tall[i] = 0; if (/wall|gate/.test(b.kind)) m.opq[i] = 1; if (b.kind === 'camp' && b.fuel > 0) light(b); return b; }
   function light(b) { const m = G.m; if (!m.fires || !m.fires.length) m.fires = [m.fire].filter(Boolean); m.fires.push({ x: b.x, y: b.y, w: 1, h: 1, b }); }
   function douse(b) { const m = G.m; m.fires = (m.fires || []).filter(f => f.b !== b); if (m.fire && m.fire.b === b) m.fire = m.fires[0]; }
   function takeDown(b, broken) {
-    const m = G.m, i = b.y * m.W + b.x; G.built.splice(G.built.indexOf(b), 1); m.shut[i] = 0; if (/wall|gate/.test(b.kind)) m.opq[i] = 0; if (b.kind === 'camp') douse(b);
+    const m = G.m, i = b.y * m.W + b.x; G.built.splice(G.built.indexOf(b), 1); m.shut[i] = 0; if (/wall|gate/.test(b.kind)) m.opq[i] = 0; if (b.kind === 'camp') douse(b); if (b.kind === 'gen') m.lamps = m.lamps.filter(l => l.gen !== b);
     const out = (type, part) => G.items.push({ type, part, x: b.x * T + rand(3, 21), y: b.y * T + rand(3, 21), rest: 0.6 }); if (broken && b.store) { for (const k in b.store) for (let n = b.store[k]; n--;) out(k); for (const id of b.gear) out('gear', id); }
   }
   function startPlan(k) { const p = G.p; if (p.drive || p.hide || G.over) return; G.plan = k; G.spot = null; aimSpot(); if (!G.planned) { G.planned = true; log(touch ? 'Face a free spot and press the yellow button. The plank button stops.' : 'Point at a free spot and click, or press E. Right click or B stops.', 'good'); } hud(); }
@@ -578,8 +635,8 @@
   }
   function noSpot(k, x, y) {
     const m = G.m, i = y * m.W + x, cx = x * T + 12, cy = y * T + 12, inside = m.gt[i] === 4; if (!afford(k)) return 'Not enough to build with'; if (x < 3 || y < 3 || x > m.W - 4 || y > m.H - 4 || m.g[i] !== 1 || m.block[i] || m.shut[i]) return 'No room there';
-    if (/camp|plot|barrel/.test(k) && inside) return 'Only outdoors'; if (k === 'plot' && m.gt[i] !== 0 && m.gt[i] !== 3) return 'Needs soft ground'; if (k === 'plot' && G.snowAt(x, y)) return 'Too cold to grow here';
-    if ((m.exits || []).some(e => Math.abs(e.x - x) < 3 && Math.abs(e.y - y) < 5)) return 'Keep the road open'; if (G.car && hyp(G.car.x - cx, G.car.y - cy) < 52) return 'The truck is in the way'; if ([G.p].concat(G.zs, G.surv, G.camp).some(o => Math.abs(o.x - cx) < 18 && Math.abs(o.y - cy) < 16)) return 'Someone is in the way'; return '';
+    if (/camp|plot|barrel|gen/.test(k) && inside) return 'Only outdoors'; if (k === 'plot' && m.gt[i] !== 0 && m.gt[i] !== 3) return 'Needs soft ground'; if (k === 'plot' && G.snowAt(x, y)) return 'Too cold to grow here';
+    if ((m.exits || []).some(e => Math.abs(e.x - x) < 3 && Math.abs(e.y - y) < 5)) return 'Keep the road open'; if (autos().some(c => hyp(c.x - cx, c.y - cy) < 52)) return 'A car is in the way'; if ([G.p].concat(G.zs, G.surv, G.camp).some(o => Math.abs(o.x - cx) < 18 && Math.abs(o.y - cy) < 16)) return 'Someone is in the way'; return '';
   }
   function place() { const p = G.p; aimSpot(); const q = G.spot; if (p.busy || !q) return; if (q.why) { Sfx.play('click'); num(p.x, p.y - 30, q.why, '#e0a860'); return; } p.a = Math.atan2(q.y * T + 12 - p.y, q.x * T + 12 - p.x); p.busy = { kind: G.plan === 'undo' ? 'undo' : 'raise', o: q, t: 0, need: G.plan === 'undo' ? 1.2 : 1.5, n: 0 }; }
   // What the nearest thing you built, or the nearest fire, offers.
@@ -589,6 +646,7 @@
     if (b) {
       if (b.kind === 'box') return { kind: 'open', o: b, label: 'Open box', icon: 'box' }; if (b.kind === 'roll') return { kind: 'sleep', o: b, label: 'Sleep', icon: 'roll', off: p.rest >= 70 || G.danger >= 0.3, say: p.rest >= 70 ? 'You are not tired yet.' : 'Not with them so close.' };
       if (b.kind === 'camp') return b.fuel < 90 && p.wood ? { kind: 'feed', o: b, label: b.fuel > 0 ? 'Add a plank' : 'Light the fire', icon: 'wood' } : b.fuel > 0 ? { kind: 'cook', o: b, label: 'Cook', icon: 'camp' } : { kind: 'feed', o: b, label: 'Needs a plank', icon: 'wood', off: true, say: 'The fire is out. It needs a plank.' };
+      if (b.kind === 'gen') return p.gas && b.fuel < 60 ? { kind: 'fuelup', o: b, label: b.fuel > 0 ? 'Add petrol' : 'Start it', icon: 'gas' } : b.fuel > 0 ? { kind: 'cook', o: b, label: 'Cook', icon: 'gen' } : { kind: 'fuelup', o: b, label: 'Needs petrol', icon: 'gas', off: true, say: 'It needs a can of petrol. Cars and garages have some.' };
       if (b.kind === 'barrel') return b.water < 1 ? { kind: 'tap', o: b, label: 'Barrel is empty', icon: 'barrel', off: true, say: 'It fills when it rains.' } : p.wet < 75 ? { kind: 'tap', o: b, label: 'Drink', icon: 'water' } : p.bottle ? { kind: 'tap', o: b, fill: true, label: 'Fill a bottle', icon: 'water' } : { kind: 'tap', o: b, label: Math.floor(b.water) + ' bottles left', icon: 'barrel', off: true, say: 'You have no empty bottle.' };
       if (b.kind === 'plot') {
         if (!b.crop) { const k = p.potato >= p.onion ? 'potato' : 'onion'; return p[k] ? { kind: 'plant', o: b, crop: k, label: k === 'potato' ? 'Plant a potato' : 'Plant an onion', icon: k } : { kind: 'plant', o: b, label: 'Nothing to plant', icon: 'plot', off: true, say: 'Find a potato or an onion to plant. Fridges and the farm have them.' }; }
@@ -601,11 +659,12 @@
   }
   function woodcut() { const p = G.p; if (!/axe|machete/.test(p.wear.hand) || p.crouch) return null; for (const o of G.m.props) if (o.type === 'tree' && Math.abs(o.x * T + 12 - p.x) < 34 && Math.abs(o.y * T + 12 - p.y) < 34 && !G.cut.includes(o.id)) return { kind: 'chop', o, label: 'Cut branches', icon: 'wood' }; return null; }
   function homeDone(b) {
-    const p = G.p, o = b.o; if (b.kind === 'raise') { if (noSpot(o.kind, o.x, o.y)) return true; const q = BUILD[o.kind]; for (const n in q.need) p[n] -= q.need[n]; const max = Math.round(q.hp * (1 + lvl('build') * 0.15)), n = { kind: o.kind, x: o.x, y: o.y, v: o.v, board: max, max }; if (o.kind === 'box') { n.store = {}; n.gear = []; } if (o.kind === 'camp') n.fuel = 200; if (o.kind === 'barrel') n.water = 0; if (o.kind === 'plot') { n.crop = ''; n.g = 0; n.wet = 0.3; } setUp(n); learn('build', 5); Sfx.play('door'); if (!afford(o.kind)) { stopPlan(); log(q.name + ' built. You are out of materials.', 'good'); } return true; }
+    const p = G.p, o = b.o; if (b.kind === 'raise') { if (noSpot(o.kind, o.x, o.y)) return true; const q = BUILD[o.kind]; for (const n in q.need) p[n] -= q.need[n]; const max = Math.round(q.hp * (1 + lvl('build') * 0.15)), n = { kind: o.kind, x: o.x, y: o.y, v: o.v, board: max, max }; if (o.kind === 'box') { n.store = {}; n.gear = []; } if (o.kind === 'camp') n.fuel = 200; if (o.kind === 'gen') n.fuel = 0; if (o.kind === 'barrel') n.water = 0; if (o.kind === 'plot') { n.crop = ''; n.g = 0; n.wet = 0.3; } setUp(n); learn('build', 5); Sfx.play('door'); if (!afford(o.kind)) { stopPlan(); log(q.name + ' built. You are out of materials.', 'good'); } return true; }
     if (b.kind === 'undo') { const d = builtAt(o.x, o.y); if (!d) return true; const q = BUILD[d.kind]; takeDown(d); for (const n in q.need) stow(n, Math.ceil(q.need[n] / 2)); Sfx.play('door'); if (!G.built.length) stopPlan(); return true; }
     if (b.kind === 'patch') { p.wood--; o.board = o.max; learn('build', 3); num(p.x, p.y - 30, 'Mended', '#9cc47e'); return true; }
     if (b.kind === 'chop') { G.cut.push(o.id); stow('wood', 2); p.cond[p.wear.hand] = Math.max(1, p.cond[p.wear.hand] - 1.5); log('Two rough planks. That was loud.', 'good'); return true; }
     if (b.kind === 'feed') { p.wood--; const was = o.fuel; o.fuel = Math.min(420, Math.max(0, o.fuel) + 130); if (was <= 0) light(o); return true; }
+    if (b.kind === 'fuelup') { if (!p.gas) return true; p.gas--; o.fuel = Math.min(100, o.fuel + 50); Sfx.play('power'); log('It rattles to life. Light, heat, and a noise they will hear.', 'good'); return true; }
     if (b.kind === 'tap') { o.water--; if (p.wet < 75) { p.wet = Math.min(100, p.wet + 50); num(p.x, p.y - 30, 'Refreshed', '#8fc4dc'); } else { p.bottle--; stow('water', 1); log('You fill a bottle with rain water.', 'good'); } return true; }
     if (b.kind === 'plant') { const k = p.potato >= p.onion ? 'potato' : 'onion'; p[k]--; o.crop = k; o.g = 0; learn('farm', 3); log('Planted. Keep it watered.', 'good'); return true; }
     if (b.kind === 'pour') { const k = p.pondw ? 'pondw' : 'water'; if (!p[k]) return true; p[k]--; p.bottle++; o.wet = 1; learn('farm', 2); num(p.x, p.y - 30, 'Watered', '#8fc4dc'); return true; }
@@ -624,6 +683,7 @@
     const p = G.p, m = G.m; if (G.plan) { if (p.drive || p.hide || p.sleep || G.over) stopPlan(); else if (!p.busy) aimSpot(); } if (!G.built.length) return;
     for (const b of G.built) {
       if (b.kind === 'camp') { if (b.fuel > 0 && (b.fuel -= dt) <= 0) { b.fuel = 0; douse(b); if (hyp(b.x * T - p.x, b.y * T - p.y) < 500) log('Your fire has burned out.'); } }
+      else if (b.kind === 'gen') { if (b.fuel > 0) { b.fuel -= dt / 7; if (b.fuel <= 0) { b.fuel = 0; if (hyp(b.x * T - p.x, b.y * T - p.y) < 500) log('The generator runs dry.', 'bad'); } if ((b.n = (b.n || 0) - dt) < 0) { b.n = 0.9; play('engine', b.x * T, b.y * T, 0.35); if ((b.k = (b.k || 0) + 1) % 5 === 0) noise(b.x * T + 12, b.y * T + 12, 170, true); } } }
       else if (b.kind === 'barrel') { if (G.sky !== 'clear') b.water = Math.min(8, b.water + dt / (G.sky === 'rain' ? 25 : 60)); }
       else if (b.kind === 'plot') { b.wet = G.sky === 'rain' ? 1 : Math.max(0, b.wet - dt / 220); if (b.crop && b.g < 1) { b.g = Math.min(1, b.g + dt / 400 * (b.wet > 0 ? 1 : 0.12)); if (b.g >= 1) log('Something in your garden is ready.', 'good'); } }
       else if (b.kind === 'gate') { const cx = b.x * T + 12, cy = b.y * T + 12, near = [p].concat(G.surv).some(o => !o.hide && Math.abs(o.x - cx) < 23 && Math.abs(o.y - cy) < 23); if (near && !b.near) play('door', cx, cy, 0.6); b.near = near; b.open = clamp((b.open || 0) + (near ? dt * 6 : -dt * 4), 0, 1); }
@@ -635,14 +695,14 @@
     const m = G.m; if (!m.world) return; for (const z of m.zones) { const r = m.rooms.filter(q => Logic.zoneAt(m, q.cx, q.cy) === z.kind), n = z.kind === 'farm' ? 9 : 3; if (!r.length) continue; for (let i = 0; i < n; i++) { const q = pickOf(r), w = wander({ x: q.cx * T + 12, y: q.cy * T + 12 }, i % 3 ? 2 : 7); G.items.push({ type: i % 2 ? 'onion' : 'potato', x: w.x, y: w.y }); } for (let i = 0; i < 4; i++) { const q = pickOf(r), w = wander({ x: q.cx * T + 12, y: q.cy * T + 12 }, 2); G.items.push({ type: i % 2 ? 'nails' : 'wood', x: w.x, y: w.y }); } }
   }
   // The flat fallback view draws what you built with plain boxes.
-  function flatHome() { for (const b of G.built.concat(G.spot && G.plan ? G.spot : [])) { const x = sx(b.x * T), y = sy(b.y * T), c = { wall: '#9a7446', gate: '#b08850', box: '#7a5a34', camp: '#c8702a', plot: '#4a3424', barrel: '#4f86a0', roll: '#6f8f62', undo: '#d0222f' }[b.kind]; ctx.globalAlpha = b === G.spot ? b.why ? 0.25 : 0.6 : 1; A.box(ctx, '#1a1410', x + 1, y + 1, 22, 22); A.box(ctx, c, x + 2, y + 2, 20, 18); if (b.crop) A.box(ctx, '#7fa04a', x + 6, y + 14 - b.g * 9, 12, 2 + b.g * 9); ctx.globalAlpha = 1; } }
+  function flatHome() { for (const b of G.built.concat(G.spot && G.plan ? G.spot : [])) { const x = sx(b.x * T), y = sy(b.y * T), c = { wall: '#9a7446', gate: '#b08850', box: '#7a5a34', camp: '#c8702a', plot: '#4a3424', barrel: '#4f86a0', gen: '#b0402e', roll: '#6f8f62', undo: '#d0222f' }[b.kind]; ctx.globalAlpha = b === G.spot ? b.why ? 0.25 : 0.6 : 1; A.box(ctx, '#1a1410', x + 1, y + 1, 22, 22); A.box(ctx, c, x + 2, y + 2, 20, 18); if (b.crop) A.box(ctx, '#7fa04a', x + 6, y + 14 - b.g * 9, 12, 2 + b.g * 9); ctx.globalAlpha = 1; } }
 
   /* ================= step ================= */
   function update(dt) {
     G.t += dt; const p = G.p;
     if (G.over) { G.endT -= dt; if (G.endT <= 0) { end(); return; } }
     if (G.over !== 'dead') updP(dt); if (G.over === 'dead' && G.p.drive) G.p.drive = false; if (G.m.world && !G.over) { if ((G.streamT = (G.streamT || 0) - dt) < 0) { G.streamT = 0.8; stream(); } if ((G.saveT -= dt) < 0) { G.saveT = 20; save(); } } fires(dt); home(dt);
-    if (G.over !== 'won') for (const z of G.zs.slice()) { updZ(z, dt); if (G.car) offCar(z, z.k.r); }
+    if (G.over !== 'won') for (const z of G.zs.slice()) { updZ(z, dt); offCar(z, z.k.r); }
     for (let i = 0; i < G.zs.length; i++) for (let j = i + 1; j < G.zs.length; j++) { const a = G.zs[i], b = G.zs[j], dx = b.x - a.x, dy = b.y - a.y, d = hyp(dx, dy), r = a.k.r + b.k.r + 2; if (d < r && d > 0.01) { const f = (r - d) * 0.25 / d; push(a, -dx * f, -dy * f, 6); push(b, dx * f, dy * f, 6); } }
     let dng = 0; for (const z of G.zs) { const d = hyp(z.x - p.x, z.y - p.y); dng = Math.max(dng, clamp(1 - d / (z.st === 'chase' ? 300 : 130), 0, 1) * (z.st === 'chase' ? 1 : z.st === 'look' ? 0.75 : 0.5)); }
     G.danger += (dng - G.danger) * Math.min(1, dt * 4); Sfx.pulse(dt, G.over ? 0 : G.danger);
@@ -666,7 +726,7 @@
         G.wave -= dt; if (G.wave < 0) { G.wave = 4.5; if (G.zs.length < G.cap + 5) { const z = spawn(Math.random() < 0.3 ? 'runner' : 'walker', 14); if (z) { z.st = z.k.blind ? 'chase' : 'look'; z.sus = 20; z.last = { x: c.x, y: c.y + 30 }; } } }
       }
     }
-    const look = p.hide ? 0 : p.drive ? 40 + Math.max(0, G.car.v) * 0.35 : W3 ? 34 : 26; G.cam.x += (p.x + Math.cos(p.a) * look - G.cam.x) * Math.min(1, dt * 4); G.cam.y += (p.y - 8 + Math.sin(p.a) * look - G.cam.y) * Math.min(1, dt * 4);
+    const look = p.hide ? 0 : p.drive ? 40 + Math.max(0, G.cur.v) * 0.35 : W3 ? 34 : 26; G.cam.x += (p.x + Math.cos(p.a) * look - G.cam.x) * Math.min(1, dt * 4); G.cam.y += (p.y - 8 + Math.sin(p.a) * look - G.cam.y) * Math.min(1, dt * 4);
     G.goalT -= dt; if (G.goalT < 0) { G.goalT = 0.25; goal(); }
     hud();
   }
@@ -675,12 +735,19 @@
   function calendar(dt) {
     const p = G.p, c = G.t % DAY;
     if (!G.night && c > DUSK && c < DAWN) { G.night = true; G.hunt = 6; banner('Night ' + (G.nights + 1)); log('They hunt at night. Get inside and board the door.', 'bad'); }
+    if (G.night && !G.dark && G.m.world && G.nights + 1 >= G.off && c > DUSK + 14) blackout();
     if (G.night && c < DAWN && (G.hunt -= dt) < 0) { G.hunt = Math.max(4, 13 - G.nights * 2); if (G.zs.length < G.cap + 4 + G.nights * 3) { const z = spawn(Math.random() < 0.15 + G.nights * 0.07 ? 'runner' : 'walker', 14); if (z) { z.st = 'look'; z.sus = 25; z.wait = 0; z.last = { x: p.x, y: p.y }; } } }
     if (G.night && c >= DAWN) {
-      G.night = false; G.nights++; G.caught = {}; G.horde = 0; for (const z of G.zs.slice()) if (G.zs.length > G.base + G.nights && z.st !== 'chase' && hyp(z.x - p.x, z.y - p.y) > 330) G.zs.splice(G.zs.indexOf(z), 1);
+      G.night = false; G.nights++; spoil(); G.caught = {}; G.horde = 0; for (const z of G.zs.slice()) if (G.zs.length > G.base + G.nights && z.st !== 'chase' && hyp(z.x - p.x, z.y - p.y) > 330) G.zs.splice(G.zs.indexOf(z), 1);
       for (const k in G.left) G.left[k] = Math.min(Math.round(crowd(k) * 2.4), G.left[k] + Math.round(crowd(k) * 0.7)); if (G.m.world) { G.wx = Math.random() < 0.3 ? 'rain' : 'clear'; if (G.nights === 3) log('The taps have run dry. Ponds and bottles only now.', 'bad'); } for (const o of G.m.props) if (o.search && o.done && Math.random() < 0.5) o.done = false; let n = 3 + Math.round(G.m.houses.length / 2); while (n--) { const r = pickOf(G.m.rooms), q = wander({ x: r.cx * T + 12, y: r.cy * T + 12 }, 2); G.items.push({ type: pickOf(['food', 'food', 'water', 'water', 'wood', 'wood', 'bandage', 'rag', 'nails', 'nails', 'pills', 'scrap', 'potato', 'onion']), x: q.x, y: q.y }); }
       dropGear(1); for (const q of G.camp) if (q.who === 'guardA') q.ammo = 10; banner('Day ' + (G.nights + 1)); log('You made it through the night. Time to look for supplies.', 'good'); save(); const k = 'wnights.' + level + '.' + diff; if (G.nights > store.get(k, 0)) store.set(k, G.nights);
     }
+  }
+  // One night the grid fails for good: no street lamps, no lit windows, and nothing keeps in the heat but what you fuel.
+  function blackout() { G.dark = true; for (const h of G.m.houses) h.lit = 0; banner('The power is out'); log('Every light goes at once. Fridges are warming up. A generator would help.', 'bad'); Sfx.play('power'); }
+  function spoil() {
+    if (!G.dark) return; const p = G.p, cold = (x, y) => running(x, y, 170), rot = o => { let n = 0; for (const k of ['fish', 'grill', 'stew']) if (o[k]) { const q = Math.ceil(o[k] / 2); o[k] -= q; n += q; if (o !== p && !o[k]) delete o[k]; } return n; }; let n = cold(p.x, p.y) ? 0 : rot(p);
+    for (const b of G.built) if (b.store && !cold(b.x * T + 12, b.y * T + 12)) n += rot(b.store); for (const c of autos()) if (!cold(c.x, c.y)) n += rot(c.store); if (n) log('Some of your fish and cooked food went bad overnight.', 'bad');
   }
   function townLife(dt) {
     const p = G.p, m = G.m, f = m.fire ? centre(m.fire) : { x: -1e4, y: -1e4 }, near = hyp(p.x - f.x, p.y - f.y);
@@ -819,7 +886,7 @@
     for (const d of m.doors) if (on(d.x * T, d.y * T, T, T)) L.push([d.vert ? d.y * T + 6 : (d.y + 1) * T - 4, 3, d]);
     for (const o of G.items) if (on(o.x - 12, o.y - 12, 24, 24)) L.push([o.y - 4, 1, o]);
     for (const z of G.zs) if (on(z.x - 24, z.y - 50, 48, 60)) { z.vis = los(m, p.x, p.y, z.x, z.y); if (z.vis) L.push([z.y, 2, z]); } else z.vis = false;
-    if (!p.hide && !p.drive && G.over !== 'dead') L.push([p.y, 4, p]); if (G.car) L.push([G.car.y + 14, 8, G.car]); for (const f of G.fires) L.push([f.y, 9, f]);
+    if (!p.hide && !p.drive && G.over !== 'dead') L.push([p.y, 4, p]); for (const c of autos()) L.push([c.y + 14, 8, c]); for (const f of G.fires) L.push([f.y, 9, f]);
     for (const f of G.falls) L.push([f.y, 5, f]);
     L.sort((a, b) => a[0] - b[0]);
     for (const [key, t, o, gy] of L) {
@@ -881,7 +948,7 @@
     dg.save(); polyPath(dg); dg.clip(); dg.fillStyle = 'rgba(0,0,0,' + out / (amb + out) + ')'; dg.fillRect(0, 0, VW, VH); glow(dg, px, py, 88, 0.75, '0,0,0');
     if (torch) { cone(dg, px, py, p.a, 0.62, 205, 0.5 * fl, '0,0,0'); cone(dg, px, py, p.a, 0.46, 225, 0.95 * fl, '0,0,0'); }
     if (G.muzzle > 0) glow(dg, px, py, 230, 1, '0,0,0'); dg.restore();
-    const lit = []; if (night > 0.3) for (const l of m.lamps) { if (l.ph > 6.8) continue; const x = sx(l.x * T + 12), y = sy(l.y * T + 10); if (x < -130 || y < -130 || x > VW + 130 || y > VH + 130) continue; const f = (!calm && l.ph > 4.5 && Math.sin(G.t * 23 + l.ph) > 0.7 ? 0.2 : 0.9) * clamp((night - 0.3) * 4, 0, 1); lit.push([x, y, 105, f, '255,206,130', l]); }
+    const lit = []; if (night > 0.3) for (const l of m.lamps) { if (l.ph > 6.8 || (l.gen ? l.gen.fuel <= 0 : G.dark)) continue; const x = sx(l.x * T + 12), y = sy(l.y * T + 10); if (x < -130 || y < -130 || x > VW + 130 || y > VH + 130) continue; const f = (!calm && l.ph > 4.5 && Math.sin(G.t * 23 + l.ph) > 0.7 ? 0.2 : 0.9) * clamp((night - 0.3) * 4, 0, 1); lit.push([x, y, 105, f, '255,206,130', l]); }
     if (m.fire) lit.push([sx(m.fire.x * T + 12), sy(m.fire.y * T + 12), 130 + Math.sin(G.t * 9) * 4, 0.95, '255,130,50']);
     for (const [x, y, r, f] of lit) glow(dg, x, y, r, f, '0,0,0');
     const car = G.power ? [sx((m.truck.x + 3) * T), sy((m.truck.y + 1.5) * T)] : null; if (car) cone(dg, car[0], car[1], 0.05, 0.4, 230, 0.95, '0,0,0');
@@ -904,13 +971,13 @@
 function partIcons() { const f = $('#parts'); f.textContent = ''; for (const k of G.L.icons) { const c = document.createElement('canvas'); c.width = c.height = 18; c.getContext('2d').drawImage(A.icons[k], (18 - A.icons[k].width) >> 1, (18 - A.icons[k].height) >> 1); f.appendChild(c); } }
   let hudKey = '';
   function hud() {
-    const p = G.p, t = p.busy ? p.busy.kind === 'fish' ? { label: p.busy.on ? 'Pull!' : 'Reel in', icon: 'rod' } : null : target(), eats = READY.reduce((n, k) => n + p[k], 0), key = [eats, p.pondw, G.plan, t && t.icon, t && t.off, p.hp | 0, p.st | 0, G.found, p.ammo, p.bottle, p.bandage, p.food, p.water, p.wood, p.fed | 0, p.wet | 0, p.crouch, p.light, p.wear.hand, p.cond[p.wear.hand] | 0, p.bleed > 0, p.sick | 0, p.rest < 25, p.cold, p.drive && G.car.fuel | 0, p.drive && G.car.hp | 0, t && t.label, !!p.hide, p.tired].join(); if (key === hudKey) return; hudKey = key;
+    const p = G.p, t = p.busy ? p.busy.kind === 'fish' ? { label: p.busy.on ? 'Pull!' : 'Reel in', icon: 'rod' } : null : target(), eats = READY.reduce((n, k) => n + p[k], 0), key = [eats, p.pondw, G.plan, t && t.icon, t && t.off, p.hp | 0, p.st | 0, G.found, p.ammo, p.bottle, p.bandage, p.food, p.water, p.wood, p.fed | 0, p.wet | 0, p.crouch, p.light, p.wear.hand, p.cond[p.wear.hand] | 0, p.bleed > 0, p.sick | 0, p.rest < 25, p.cold, p.drive && G.cur.fuel | 0, p.drive && G.cur.hp | 0, Object.keys(LIMB).map(k => Math.ceil(sore(k) * 4)), G.dark, t && t.label, !!p.hide, p.tired].join(); if (key === hudKey) return; hudKey = key;
     $('.hp i').style.width = p.hp + '%'; $('.hp b').textContent = 'HP ' + Math.ceil(p.hp);
-    { const M = []; if (p.drive) M.push([G.car.hp < 35, 'Truck ' + Math.ceil(G.car.hp) + '%']); if (p.bleed > 0) M.push([1, 'Bleeding']); if (p.sick > 0) M.push([p.sick >= 50, p.sick >= 50 ? 'High fever' : 'Fever']); if (p.rest < 25) M.push([p.rest < 8, 'Tired']); if (p.cold) M.push([0, 'Cold']); const w = GEAR[p.wear.hand]; if (w.wear && p.cond[p.wear.hand] <= 20) M.push([0, 'Weapon worn']); const e = $('#moods'); e.textContent = ''; for (const [bad, x] of M) { const q = document.createElement('span'); q.textContent = x; if (bad) q.className = 'bad'; e.appendChild(q); } } $('.st i').style.width = (p.drive ? G.car.fuel : p.st) + '%'; $('.st b').textContent = p.drive ? 'Fuel ' + Math.ceil(G.car.fuel) : p.hide ? 'Breath ' + Math.ceil(p.st) : 'ST ' + Math.ceil(p.st);
+    { const M = []; if (p.drive) M.push([G.cur.hp < 35, spec(G.cur).name.replace(/^./, c => c.toUpperCase()) + ' ' + Math.ceil(G.cur.hp) + '%']); for (const k in LIMB) if (sore(k) > 0.12) M.push([sore(k) > 0.5, LIMB[k][0] + ' hurt']); if (p.bleed > 0) M.push([1, 'Bleeding']); if (p.sick > 0) M.push([p.sick >= 50, p.sick >= 50 ? 'High fever' : 'Fever']); if (p.rest < 25) M.push([p.rest < 8, 'Tired']); if (p.cold) M.push([0, 'Cold']); const w = GEAR[p.wear.hand]; if (w.wear && p.cond[p.wear.hand] <= 20) M.push([0, 'Weapon worn']); const e = $('#moods'); e.textContent = ''; for (const [bad, x] of M) { const q = document.createElement('span'); q.textContent = x; if (bad) q.className = 'bad'; e.appendChild(q); } } $('.st i').style.width = (p.drive ? G.cur.fuel : p.st) + '%'; $('.st b').textContent = p.drive ? 'Fuel ' + Math.ceil(G.cur.fuel) : p.hide ? 'Breath ' + Math.ceil(p.st) : 'ST ' + Math.ceil(p.st);
     for (const [c, v, n] of [['.fd', p.fed, 'Food'], ['.wt', p.wet, 'Water']]) { $(c + ' i').style.width = v + '%'; $(c + ' b').textContent = n + ' ' + Math.ceil(v); $(c).classList.toggle('low', v < 25); }
     [...$('#parts').children].forEach((c, i) => c.classList.toggle('on', G.have.includes(G.L.icons[i])));
     btn.shoot.n.textContent = p.ammo; btn.throw.n.textContent = p.bottle; btn.heal.n.textContent = p.bandage; btn.eat.n.textContent = eats; btn.drink.n.textContent = p.water + p.pondw; btn.board.n.textContent = p.wood;
-    btn.shoot.b.classList.toggle('off', !p.ammo); btn.throw.b.classList.toggle('off', !p.bottle); btn.heal.b.classList.toggle('off', !p.bandage || p.hp >= 100 && !p.bleed); btn.eat.b.classList.toggle('off', !eats || p.fed > 92); btn.drink.b.classList.toggle('off', !p.water && !p.pondw || p.wet > 92); btn.board.b.classList.toggle('on', !!G.plan);
+    btn.shoot.b.classList.toggle('off', !p.ammo); btn.throw.b.classList.toggle('off', !p.bottle); btn.heal.b.classList.toggle('off', !p.bandage || p.hp >= 100 && !p.bleed && !worst()); btn.eat.b.classList.toggle('off', !eats || p.fed > 92); btn.drink.b.classList.toggle('off', !p.water && !p.pondw || p.wet > 92); btn.board.b.classList.toggle('on', !!G.plan);
     btn.crouch.b.classList.toggle('on', p.crouch); btn.light.b.classList.toggle('on', p.light); 
     const hb = btn.melee.b.querySelector('canvas').getContext('2d'); hb.clearRect(0, 0, 16, 16); hb.drawImage(A.icons[p.hide ? 'breath' : p.wear.hand === 'axe' ? 'pipe' : p.wear.hand], 0, 0); btn.melee.b.setAttribute('aria-label', p.hide ? 'Hold breath' : 'Attack'); btn.melee.b.querySelector('u').textContent = p.hide ? 'Q' : 'J'; btn.melee.b.classList.toggle('on', !!p.hide && !p.tired);
     const b = $('#bAct'); b.style.display = t ? 'flex' : 'none'; if (t) { b.querySelector('span').textContent = t.label; const g = b.querySelector('canvas').getContext('2d'); g.clearRect(0, 0, 16, 16); g.drawImage(A.icons[t.icon], 0, 0); b.style.opacity = t.off ? 0.6 : 1; }
@@ -918,7 +985,7 @@ function partIcons() { const f = $('#parts'); f.textContent = ''; for (const k o
   function setHud(on) { $('#hud').hidden = !on; hudKey = ''; }
 
   /* ================= screens ================= */
-  function show(id) { for (const s of ['menu', 'how', 'pause', 'bag', 'end']) $('#' + s).hidden = s !== id; if (id) { const b = $('#' + id + ' .big'); if (b && !touch) b.focus(); } }
+  function show(id) { for (const s of ['menu', 'who', 'how', 'pause', 'bag', 'end']) $('#' + s).hidden = s !== id; if (id) { const b = $('#' + id + ' .big'); if (b && !touch) b.focus(); } }
   const clock = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
   function menu() { mode = 'menu'; setHud(false); $('#hurt').style.opacity = 0; show('menu'); drawMenuUi(); attract(); }
   const bestKey = () => 'wbest.' + level + '.' + diff, nightsSaid = n => n + (n === 1 ? ' night' : ' nights');
@@ -934,7 +1001,7 @@ function partIcons() { const f = $('#parts'); f.textContent = ''; for (const k o
   function end() {
     const won = G.over === 'won'; mode = 'end'; setHud(false); tipTimers.forEach(clearTimeout); store.set('runs', store.get('runs', 0) + 1);
     const k = bestKey(), old = store.get(k, 0), rec = won && (!old || G.t < old); if (rec) store.set(k, Math.round(G.t));
-    $('#endT').textContent = won ? 'You got out' : 'You are one of them'; $('#endP').textContent = won ? (rec ? 'A new best escape.' : G.L.won) : G.why + '.';
+    $('#endT').textContent = won ? 'You got out' : 'You are one of them'; $('#endP').textContent = won ? (rec ? 'A new best escape.' : G.L.won) : G.p.who.name + '. ' + G.why + '.';
     const s = [['Time', clock(G.t)], ['Nights survived', G.nights], ['Parts', G.found + ' of ' + G.L.need], ['Put down', G.kills], ['Times hidden', G.hides], ['Survivors saved', G.saved]], dl = $('#endS'); dl.textContent = ''; for (const [a, b] of s) { const x = document.createElement('dt'), y = document.createElement('dd'); x.textContent = a; y.textContent = b; dl.append(x, y); }
     $('#bAgain').textContent = won ? 'Go back in' : 'Try again'; show('end');
   }
@@ -942,9 +1009,9 @@ function partIcons() { const f = $('#parts'); f.textContent = ''; for (const k o
     if (mode !== 'play' || G.over) return; mode = 'pause'; letGo(); Sfx.suspend(); show('pause');
     const m = G.m, c = $('#map'), s = m.world ? 4 : 6; save(); c.width = m.W * s; c.height = m.H * s; const g = c.getContext('2d'); A.box(g, '#cdbb92', 0, 0, c.width, c.height);
     for (let y = 0; y < m.H; y++) for (let x = 0; x < m.W; x++) { const i = y * m.W + x; if (m.gt[i] !== 4) { A.box(g, m.g[i] === 0 ? '#6d6a3e' : ['#b9b07a', '#8d8674', '#d9ccaa', '#c4a272'][m.gt[i]], x * s, y * s, s, s); if (m.block[i]) A.box(g, '#7d7a48', x * s + 1, y * s + 1, s - 2, s - 2); continue; } A.box(g, m.g[i] === 0 ? '#4a3a24' : m.g[i] === 2 ? '#8a5a2a' : '#e6d8b2', x * s, y * s, s, s); if (m.block[i]) A.box(g, '#b09a6c', x * s + 1, y * s + 1, s - 2, s - 2); }
-    for (const q of m.ponds) A.box(g, '#4f86a0', q.x * s, q.y * s, q.w * s, q.h * s); for (const q of G.built) A.box(g, /wall|gate/.test(q.kind) ? '#3a2a1a' : '#6f8f44', q.x * s, q.y * s, s, s); for (const f of m.fires || [m.fire]) A.box(g, '#c8702a', f.x * s - 2, f.y * s - 2, s + 4, s + 4); { const t = carAt(); A.box(g, '#b3262b', t.x / T * s - 9, t.y / T * s - 6, 18, 12); }
+    for (const q of m.ponds) A.box(g, '#4f86a0', q.x * s, q.y * s, q.w * s, q.h * s); for (const q of G.built) A.box(g, /wall|gate/.test(q.kind) ? '#3a2a1a' : '#6f8f44', q.x * s, q.y * s, s, s); for (const f of m.fires || [m.fire]) A.box(g, '#c8702a', f.x * s - 2, f.y * s - 2, s + 4, s + 4); for (const c of G.lot) if (c.runs) A.box(g, '#4f6a8a', c.x / T * s - 7, c.y / T * s - 5, 14, 10); { const t = carAt(); A.box(g, '#b3262b', t.x / T * s - 9, t.y / T * s - 6, 18, 12); }
     const x = G.p.x / T * s, y = G.p.y / T * s; A.box(g, '#000', x - 5, y - 5, 10, 10); A.box(g, '#fff', x - 3, y - 3, 6, 6);
-    if (yaw) { const src = A.cv(c.width, c.height)[0], co = Math.cos(yaw), si = Math.sin(yaw), w = c.width, h = c.height; src.getContext('2d').drawImage(c, 0, 0); c.width = Math.ceil(w * co + h * si); c.height = Math.ceil(w * si + h * co); g.imageSmoothingEnabled = false; g.translate(c.width / 2, c.height / 2); g.rotate(yaw); g.drawImage(src, -w / 2, -h / 2); } if (m.world) { g.setTransform(1, 0, 0, 1, 0, 0); const co = Math.cos(yaw), si = Math.sin(yaw), w = m.W * s / 2, h = m.H * s / 2; g.font = '52px Jersey, monospace'; g.textAlign = 'center'; g.lineWidth = 7; g.strokeStyle = 'rgba(12,11,10,.85)'; for (const z of m.zones) { const a = (z.x + z.w / 2) * s - w, b = (z.y + z.h / 2) * s - h, X = c.width / 2 + a * co - b * si, Y = c.height / 2 + a * si + b * co; g.strokeText(LV[z.kind].name, X, Y); g.fillStyle = z.kind === G.zone ? '#f0c050' : '#efe6cc'; g.fillText(LV[z.kind].name, X, Y); } } c.style.background = yaw ? 'none' : ''; c.style.borderColor = yaw ? 'transparent' : ''; $('#mapKey').textContent = 'White: you. Red: the truck. Orange: fires. Blue: water. Brown and green: what you built.' + (m.world ? ' One truck part lies in each of four places.' : ' Supplies and parts are inside the houses.');
+    if (yaw) { const src = A.cv(c.width, c.height)[0], co = Math.cos(yaw), si = Math.sin(yaw), w = c.width, h = c.height; src.getContext('2d').drawImage(c, 0, 0); c.width = Math.ceil(w * co + h * si); c.height = Math.ceil(w * si + h * co); g.imageSmoothingEnabled = false; g.translate(c.width / 2, c.height / 2); g.rotate(yaw); g.drawImage(src, -w / 2, -h / 2); } if (m.world) { g.setTransform(1, 0, 0, 1, 0, 0); const co = Math.cos(yaw), si = Math.sin(yaw), w = m.W * s / 2, h = m.H * s / 2; g.font = '52px Jersey, monospace'; g.textAlign = 'center'; g.lineWidth = 7; g.strokeStyle = 'rgba(12,11,10,.85)'; for (const z of m.zones) { const a = (z.x + z.w / 2) * s - w, b = (z.y + z.h / 2) * s - h, X = c.width / 2 + a * co - b * si, Y = c.height / 2 + a * si + b * co; g.strokeText(LV[z.kind].name, X, Y); g.fillStyle = z.kind === G.zone ? '#f0c050' : '#efe6cc'; g.fillText(LV[z.kind].name, X, Y); } } c.style.background = yaw ? 'none' : ''; c.style.borderColor = yaw ? 'transparent' : ''; $('#mapKey').textContent = 'White: you. Red: the truck. Dark blue: cars you fixed. Orange: fires. Blue: water. Brown and green: what you built.' + (m.world ? ' One truck part lies in each of four places.' : ' Supplies and parts are inside the houses.');
   }
   /* ---------- the bag: time stops while you look through it ---------- */
   let held = null, tab = 'bag', chest = null;
@@ -962,10 +1029,10 @@ function partIcons() { const f = $('#parts'); f.textContent = ''; for (const k o
     p.gear.forEach((id, i) => { const b = tile(id, GEAR[id].name, cond(id), 'g' + i); b.onclick = () => { held = { key: 'g' + i, id, i }; drawBag(); }; L.appendChild(b); }); if (!L.children.length) L.textContent = 'Empty. Search the houses.'; L.scrollTop = at;
     const h = held, say = $('#bagSay'), go = $('#bagGo'), drop = $('#bagDrop'); go.hidden = drop.hidden = true; drop.textContent = 'Drop';
     if (!h) { say.textContent = 'Tap a thing to see what it does.'; return; }
-    if (h.k) { const q = STUFF[h.k]; say.textContent = q[1]; drop.hidden = false; if (q[2]) { go.hidden = false; go.textContent = q[3]; go.disabled = { eat: p.fed > 92, drink: p.wet > 92, heal: p.hp >= 100 && !p.bleed, pills: !p.sick, burn: false }[q[2]]; go.onclick = () => { shutBag(); if (q[2] === 'eat') eat(h.k); else if (q[2] === 'drink') drink(h.k); else fire(q[2]); }; } drop.onclick = () => { p[h.k]--; spill(h.k); if (!p[h.k]) held = null; drawBag(); }; return; }
+    if (h.k) { const q = STUFF[h.k]; say.textContent = q[1]; drop.hidden = false; if (q[2]) { go.hidden = false; go.textContent = q[3]; go.disabled = { eat: p.fed > 92, drink: p.wet > 92, heal: p.hp >= 100 && !p.bleed && !worst(), pills: !p.sick, burn: false }[q[2]]; go.onclick = () => { shutBag(); if (q[2] === 'eat') eat(h.k); else if (q[2] === 'drink') drink(h.k); else fire(q[2]); }; } drop.onclick = () => { p[h.k]--; spill(h.k); if (!p[h.k]) held = null; drawBag(); }; return; }
     const g = GEAR[h.id]; say.textContent = g.say;
     if (h.slot === 'hand') { if (h.id !== 'fists') say.textContent += ' ' + Math.ceil(p.cond[h.id]) + '% left.'; return; }
-    if (h.slot) { go.hidden = false; go.disabled = false; go.textContent = 'Take off'; go.onclick = () => { if (h.id === 'hiker' ? used() + 1 > 14 : used() >= room()) { say.textContent = 'No room in the bag for it. Drop something first.'; return; } p.wear[h.slot] = undefined; p.gear.push(h.id); held = null; drawBag(); draw(); }; return; }
+    if (h.slot) { go.hidden = false; go.disabled = false; go.textContent = 'Take off'; go.onclick = () => { if (h.id === 'hiker' ? used() + 1 > room() - 10 : used() >= room()) { say.textContent = 'No room in the bag for it. Drop something first.'; return; } p.wear[h.slot] = undefined; p.gear.push(h.id); held = null; drawBag(); draw(); }; return; }
     drop.hidden = false; go.hidden = false; go.disabled = false; go.textContent = g.slot === 'hand' ? 'Hold' : 'Wear'; go.onclick = () => { const old = p.wear[g.slot]; p.gear.splice(h.i, 1); if (old && old !== 'fists') p.gear.push(old); p.wear[g.slot] = h.id; held = null; Sfx.play('locker'); drawBag(); draw(); };
     drop.onclick = () => { p.gear.splice(h.i, 1); spill('gear', h.id); held = null; drawBag(); };
   }
@@ -979,17 +1046,17 @@ function partIcons() { const f = $('#parts'); f.textContent = ''; for (const k o
     }
     if (tab === 'make' || tab === 'cook') { const hot = byFire(); $('#bagN').textContent = tab === 'cook' ? 'What the fire can do for you.' : 'Making takes a moment and some noise.'; for (const q of tab === 'cook' ? COOK : MAKE.concat(COOK)) { const need = Object.keys(q.need).map(k => (k === 'bat' ? '1 baseball bat' : many(q.need[k], k)) + ' (' + (k === 'bat' ? +(wears('bat') || p.gear.includes('bat')) : p[k]) + ')').join(', ') + (q.fire && !hot ? ', and a fire' : ''), b = row(q.name || (GEAR[q.id] ? GEAR[q.id].name : STUFF[q.id][0]), need + '. ' + q.say, () => { shutBag(); make(q); }); b.disabled = !canMake(q); if (q.id !== 'mendw') b.prepend(pic(q.id)); else b.prepend(pic('scrap')); } return; }
     $('#bagN').textContent = 'Skills grow as you use them.'; for (const k in SKILL) { const d = row(SKILL[k][0] + ' ' + lvl(k), SKILL[k][1]), i = document.createElement('i'), n = lvl(k); i.style.width = (n > 4 ? 100 : (p.xp[k] - 10 * n * n) / (10 * (2 * n + 1)) * 100) + '%'; d.appendChild(i); }
-    row('Rest ' + Math.ceil(p.rest) + '%', p.rest < 25 ? 'You need a bed. Sleep in any house.' : 'Sleep in a bed when it drops below 70.'); row(p.sick ? 'Fever ' + Math.ceil(p.sick) + '%' : 'No fever', p.sick ? 'At 100% it kills you. Pills bring it down.' : 'Some bites bring one on.'); row(p.bleed > 0 ? 'Bleeding' : 'No open wounds', p.bleed > 0 ? 'A bandage stops it at once.' : 'Bites and blows can open one.');
+    row('Rest ' + Math.ceil(p.rest) + '%', p.rest < 25 ? 'You need a bed. Sleep in any house.' : 'Sleep in a bed when it drops below 70.'); row(p.sick ? 'Fever ' + Math.ceil(p.sick) + '%' : 'No fever', p.sick ? 'At 100% it kills you. Pills bring it down.' : 'Some bites bring one on.'); for (const k in LIMB) { const w = p.hurt[k]; if (w) { const d = row(LIMB[k][0] + (w.wrap ? ', bandaged' : ', not bandaged'), LIMB[k][1] + (w.wrap ? ' Healing.' : ' A bandage makes it heal three times as fast.')), i = document.createElement('i'); i.className = 'bad'; i.style.width = w.v + '%'; d.appendChild(i); } } { const w = p.who; row(w.name + ', ' + JOB[w.job].name.toLowerCase(), w.traits.map(k => TRAIT[k].name).join(', ') || 'No marked strengths or weaknesses.'); } row(p.bleed > 0 ? 'Bleeding' : 'No open wounds', p.bleed > 0 ? 'A bandage stops it at once.' : 'Bites and blows can open one.');
   }
   // A storage box: tap a thing to move it across.
-  const inBox = b => b.gear.length + Object.keys(b.store).reduce((n, k) => n + (SMALL[k] ? 0 : b.store[k]), 0);
+  const spec0 = b => b.kind === 'box' ? HOLD : spec(b).hold, inBox = b => b.gear.length + Object.keys(b.store).reduce((n, k) => n + (SMALL[k] ? 0 : b.store[k]), 0);
   function boxes(tile) {
-    const p = G.p, b = chest, S = $('#store'), L = $('#stuff'), say = $('#bagSay'), put = k => { if (!SMALL[k] && inBox(b) >= HOLD) return false; p[k]--; b.store[k] = (b.store[k] || 0) + 1; return true; }, take = k => { if (!SMALL[k] && used() >= room()) return false; p[k]++; if (!--b.store[k]) delete b.store[k]; return true; }, cond = id => p.cond[id] === undefined ? '' : Math.ceil(p.cond[id]) + '%';
-    const redo = ok => { Sfx.play(ok ? 'pick' : 'click'); drawBag(); if (!ok) say.textContent = 'No room for more.'; }, at = [S.scrollTop, L.scrollTop]; S.textContent = L.textContent = ''; $('#bagN').textContent = 'In the box: ' + inBox(b) + ' of ' + HOLD + '. In your bag: ' + used() + ' of ' + room() + '.'; say.textContent = 'Above is the box, below your bag. Tap to move one.';
+    const p = G.p, b = chest, S = $('#store'), L = $('#stuff'), say = $('#bagSay'), put = k => { if (!SMALL[k] && inBox(b) >= spec0(b)) return false; p[k]--; b.store[k] = (b.store[k] || 0) + 1; return true; }, take = k => { if (!SMALL[k] && used() >= room()) return false; p[k]++; if (!--b.store[k]) delete b.store[k]; return true; }, cond = id => p.cond[id] === undefined ? '' : Math.ceil(p.cond[id]) + '%';
+    const redo = ok => { Sfx.play(ok ? 'pick' : 'click'); drawBag(); if (!ok) say.textContent = 'No room for more.'; }, at = [S.scrollTop, L.scrollTop]; S.textContent = L.textContent = ''; $('#bagN').textContent = (b.kind === 'box' ? 'In the box: ' : 'In the ' + spec(b).name + ': ') + inBox(b) + ' of ' + spec0(b) + '. In your bag: ' + used() + ' of ' + room() + '.'; say.textContent = 'Above is the box, below your bag. Tap to move one.';
     for (const k in STUFF) { if (b.store[k]) { const q = tile(k, STUFF[k][0], 'x' + b.store[k]); q.onclick = () => redo(take(k)); S.appendChild(q); } if (p[k]) { const q = tile(k, STUFF[k][0], 'x' + p[k]); q.onclick = () => redo(put(k)); L.appendChild(q); } }
-    b.gear.forEach((id, i) => { const q = tile(id, GEAR[id].name, cond(id)); q.onclick = () => { const ok = used() < room(); if (ok) { b.gear.splice(i, 1); p.gear.push(id); } redo(ok); }; S.appendChild(q); }); p.gear.forEach((id, i) => { const q = tile(id, GEAR[id].name, cond(id)); q.onclick = () => { const ok = inBox(b) < HOLD; if (ok) { p.gear.splice(i, 1); b.gear.push(id); } redo(ok); }; L.appendChild(q); });
-    if (!S.children.length) S.textContent = 'The box is empty.'; if (!L.children.length) L.textContent = 'Your bag is empty.'; [S.scrollTop, L.scrollTop] = at; const go = $('#bagGo'), drop = $('#bagDrop'); go.hidden = drop.hidden = false; go.textContent = 'Store all'; go.disabled = false; drop.textContent = 'Take all';
-    go.onclick = () => { let ok = true; for (const k in STUFF) while (p[k] && (ok = put(k))); while (p.gear.length && inBox(b) < HOLD) b.gear.push(p.gear.pop()); redo(ok); }; drop.onclick = () => { let ok = true; for (const k of Object.keys(b.store)) while (b.store[k] && take(k)); while (b.gear.length && used() < room()) p.gear.push(b.gear.pop()); ok = !b.gear.length && !Object.keys(b.store).length; redo(ok); };
+    b.gear.forEach((id, i) => { const q = tile(id, GEAR[id].name, cond(id)); q.onclick = () => { const ok = used() < room(); if (ok) { b.gear.splice(i, 1); p.gear.push(id); } redo(ok); }; S.appendChild(q); }); p.gear.forEach((id, i) => { const q = tile(id, GEAR[id].name, cond(id)); q.onclick = () => { const ok = inBox(b) < spec0(b); if (ok) { p.gear.splice(i, 1); b.gear.push(id); } redo(ok); }; L.appendChild(q); });
+    if (!S.children.length) S.textContent = 'Nothing in here.'; if (!L.children.length) L.textContent = 'Your bag is empty.'; [S.scrollTop, L.scrollTop] = at; const go = $('#bagGo'), drop = $('#bagDrop'); go.hidden = drop.hidden = false; go.textContent = 'Store all'; go.disabled = false; drop.textContent = 'Take all';
+    go.onclick = () => { let ok = true; for (const k in STUFF) while (p[k] && (ok = put(k))); while (p.gear.length && inBox(b) < spec0(b)) b.gear.push(p.gear.pop()); redo(ok); }; drop.onclick = () => { let ok = true; for (const k of Object.keys(b.store)) while (b.store[k] && take(k)); while (b.gear.length && used() < room()) p.gear.push(b.gear.pop()); ok = !b.gear.length && !Object.keys(b.store).length; redo(ok); };
   }
   for (const k in WHERE) $(WHERE[k]).onclick = () => { tab = k; held = null; drawBag(); };
   $('#bBag canvas').getContext('2d').drawImage(A.icons.bag, 0, 0);
@@ -999,9 +1066,19 @@ function partIcons() { const f = $('#parts'); f.textContent = ''; for (const k o
   function setMute() { muted = !muted; store.set('muted', muted); Sfx.mute(muted); drawMenuUi(); }
 
   /* ================= input ================= */
-  const HOW = () => ['Stay alive. Watch food and water: when either runs out, you start to die. Keep both above half and you slowly heal.', 'Search houses for food, water, planks and bullets. Fridges and sinks are your best bet. Supplies come back at dawn.', 'Nights get worse each time. Go inside, stand by the door and board it up (' + (touch ? 'the plank button' : 'B') + '). They will pound on it until it breaks.', 'The bag holds 14 things, and small things are free. Use, drop or wear what you find. Its other pages let you make things and show your skills.', 'Bleeding drains you until you use a bandage. A bite can bring a fever: take pills before it reaches 100%.', 'You get tired. Sleep in a bed, behind a boarded door. Time runs fast while you sleep, and anything close wakes you.', 'Weapons wear out. Mend them with scrap metal, or make a spear from a plank and cloth.', 'The truck needs a battery, fuel, keys and a wheel, each in a different place. Fix it, hold out while it warms up, then it is yours to drive.', 'Drive off either end of the main road to escape, or keep the truck and stay. It burns petrol and takes damage.', 'The game saves by itself. Dying ends that life for good.', 'Everything hunts by sight and sound. Running is loud. Crouching is silent, and makes you harder to see.', 'The yellow bar over a zombie is how close it is to noticing you. Red means run.', 'Hide in lockers and under beds, but not while one is watching. Hold your breath (' + (touch ? 'the first button' : 'Q or Space') + ') if it searches nearby.', 'Crouch in tall grass and they will walk right past.', 'Build a home: open the bag, then Build. Walls, a gate, a storage box, a garden, a fire and a bed. Planks come from houses, or from trees if you hold an axe.', 'Plant potatoes or onions in a garden bed and keep it watered. They are ready in about a day and a half.', 'Make a fishing rod, hold it beside a pond, and pull when the float goes under.', 'Cook on a fire. Pond water and raw fish can make you ill, so boil the one and grill the other.'].concat(['Scavengers search the houses. Ask one to join you: they fight at your side, and you can drive them out.', 'Rest by the campfire to heal. The campers shoot what comes close, while their bullets last.'], [ 'Hit one from behind before it notices and it dies silently.', 'The bandaged ones are blind. Crouch past them, or throw a bottle.', 'A gunshot wakes everything near.']).concat(touch ? [] : ['WASD move, Shift run, C crouch, E use, left click or J pipe, right click or 1 pistol, 2 bottle, 3 bandage, 4 eat, 5 drink, 6 fire bottle, B board a door, V build, I bag, F torch, Esc map.']);
+  const HOW = () => ['Stay alive. Watch food and water: when either runs out, you start to die. Keep both above half and you slowly heal.', 'Search houses for food, water, planks and bullets. Fridges and sinks are your best bet. Supplies come back at dawn.', 'Nights get worse each time. Go inside, stand by the door and board it up (' + (touch ? 'the plank button' : 'B') + '). They will pound on it until it breaks.', 'The bag holds 14 things, and small things are free. Use, drop or wear what you find. Its other pages let you make things and show your skills.', 'Bleeding drains you until you use a bandage. A bite can bring a fever: take pills before it reaches 100%.', 'You get tired. Sleep in a bed, behind a boarded door. Time runs fast while you sleep, and anything close wakes you.', 'Weapons wear out. Mend them with scrap metal, or make a spear from a plank and cloth.', 'The truck needs a battery, fuel, keys and a wheel, each in a different place. Fix it, hold out while it warms up, then it is yours to drive.', 'Some cars in the streets still work once you repair them with scrap metal. Every car has a boot for your things, but only the red truck can leave.', 'Blows hurt a leg, an arm, your chest or your head. A bandage makes the worst one heal. Until then you limp, hit weaker or tire faster.', 'After a few nights the power fails for good. Street lights die and food spoils. A generator gives light, heat and a cold store, but it burns petrol and makes noise.', 'Drive off either end of the main road to escape, or keep the truck and stay. It burns petrol and takes damage.', 'The game saves by itself. Dying ends that life for good.', 'Everything hunts by sight and sound. Running is loud. Crouching is silent, and makes you harder to see.', 'The yellow bar over a zombie is how close it is to noticing you. Red means run.', 'Hide in lockers and under beds, but not while one is watching. Hold your breath (' + (touch ? 'the first button' : 'Q or Space') + ') if it searches nearby.', 'Crouch in tall grass and they will walk right past.', 'Build a home: open the bag, then Build. Walls, a gate, a storage box, a garden, a fire and a bed. Planks come from houses, or from trees if you hold an axe.', 'Plant potatoes or onions in a garden bed and keep it watered. They are ready in about a day and a half.', 'Make a fishing rod, hold it beside a pond, and pull when the float goes under.', 'Cook on a fire. Pond water and raw fish can make you ill, so boil the one and grill the other.'].concat(['Scavengers search the houses. Ask one to join you: they fight at your side, and you can drive them out.', 'Rest by the campfire to heal. The campers shoot what comes close, while their bullets last.'], [ 'Hit one from behind before it notices and it dies silently.', 'The bandaged ones are blind. Crouch past them, or throw a bottle.', 'A gunshot wakes everything near.']).concat(touch ? [] : ['WASD move, Shift run, C crouch, E use, left click or J pipe, right click or 1 pistol, 2 bottle, 3 bandage, 4 eat, 5 drink, 6 fire bottle, B board a door, V build, I bag, F torch, Esc map.']);
   const begin = (b, f) => () => { Sfx.start(); Sfx.mute(muted); b.textContent = 'Building the land…'; b.disabled = true; setTimeout(() => { f(); b.disabled = false; }, 40); };
-  $('#bPlay').onclick = begin($('#bPlay'), () => newGame()); $('#bAgain').onclick = begin($('#bAgain'), () => newGame()); $('#bCont').onclick = begin($('#bCont'), () => { const o = saved(); if (!o) { menu(); return; } level = o.home; diff = o.diff; newGame(o.seed, false, o); });
+  /* ---------- who you are ---------- */
+  function drawWho() {
+    const L = $('#whoList'), at = L.scrollTop, left = points(who); L.textContent = ''; const head = t => { const h = document.createElement('h3'); h.textContent = t; L.appendChild(h); }, grid = c => { const d = document.createElement('div'); d.className = c; L.appendChild(d); return d; }, redo = () => { store.set('who', who); if (G) G.p.who = JSON.parse(JSON.stringify(who)); drawWho(); };
+    head('Your look'); const g0 = grid('looks'); for (const k in LOOKS) { const r = document.createElement('div'), t = document.createElement('span'); t.textContent = { body: 'Body', cut: 'Wears', skin: 'Skin', hair: 'Hair', coat: 'Coat' }[k]; r.appendChild(t); LOOKS[k].forEach((c, i) => { const b = document.createElement('button'), on = who.look[k] === i; if (k === 'body' || k === 'cut') b.textContent = c; else { b.style.background = c; b.className = 'dot'; b.setAttribute('aria-label', t.textContent + ' ' + (i + 1)); } if (on) b.classList.add('on'); b.setAttribute('aria-pressed', on); b.onclick = () => { who.look[k] = i; redo(); }; r.appendChild(b); }); g0.appendChild(r); }
+    const card = (d, name, sub, tag, on, off, f) => { const b = document.createElement('button'), x = document.createElement('strong'), y = document.createElement('span'); x.textContent = name; y.textContent = sub; b.append(x, y); if (tag) { const n = document.createElement('b'); n.textContent = tag; b.appendChild(n); } b.className = on ? 'on' : ''; b.disabled = off; b.setAttribute('aria-pressed', on); b.onclick = f; d.appendChild(b); };
+    head('What you did before'); const g1 = grid('cards'); for (const k in JOB) card(g1, JOB[k].name, JOB[k].say, '', who.job === k, false, () => { who.job = k; while (points(who) < 0) { const i = who.traits.findIndex(t => TRAIT[t].pts < 0); who.traits.splice(i, 1); } redo(); });
+    for (const good of [true, false]) { head(good ? 'Strengths cost points' : 'Weaknesses give points'); const g2 = grid('cards'); for (const k in TRAIT) { const t = TRAIT[k]; if (t.pts < 0 !== good) continue; const on = who.traits.includes(k), clash = who.traits.some(q => TRAIT[q].not === k || t.not === q); card(g2, t.name, t.say, (t.pts > 0 ? '+' : '') + t.pts, on, !on && (clash || good && left + t.pts < 0) || on && !good && left - t.pts < 0, () => { if (on) who.traits.splice(who.traits.indexOf(k), 1); else who.traits.push(k); redo(); }); } }
+    $('#whoN').textContent = left + (left === 1 ? ' point left' : ' points left'); L.scrollTop = at;
+  }
+  $('#whoName').oninput = e => { who.name = e.target.value.trim() || 'Corin Vale'; store.set('who', who); };
+  $('#bWhoBack').onclick = () => show('menu'); $('#bPlay').onclick = () => { $('#whoName').value = who.name; drawWho(); show('who'); }; $('#bGo').onclick = begin($('#bGo'), () => { newGame(); $('#bGo').textContent = 'Begin'; }); $('#bAgain').onclick = begin($('#bAgain'), () => newGame()); $('#bCont').onclick = begin($('#bCont'), () => { const o = saved(); if (!o) { menu(); return; } level = o.home; diff = o.diff; newGame(o.seed, false, o); });
   $('#bHow').onclick = () => { const u = $('#howList'); u.textContent = ''; for (const s of HOW()) { const l = document.createElement('li'); l.textContent = s; u.appendChild(l); } show('how'); };
   $('#bHowBack').onclick = () => show('menu'); $('#bMute').onclick = $('#bMute2').onclick = setMute; $('#bResume').onclick = resume; $('#bPause').onclick = pause;
   $('#bQuit').onclick = $('#bMenu').onclick = () => { if (mode === 'pause') save(); Sfx.resume(); menu(); };
@@ -1036,7 +1113,7 @@ function partIcons() { const f = $('#parts'); f.textContent = ''; for (const k o
   document.addEventListener('visibilitychange', () => { if (document.hidden) { if (mode === 'play') pause(); else Sfx.suspend(); } else if (mode !== 'pause') Sfx.resume(); });
   addEventListener('blur', () => { for (const k in keys) keys[k] = false; }); addEventListener('resize', resize);
   // Android back button: true means the game dealt with it.
-  window.rotwardBack = () => { if (mode === 'play' && G.plan) { stopPlan(); hud(); return true; } if (mode === 'play') { pause(); return true; } if (mode === 'pause') { resume(); return true; } if (mode === 'bag') { shutBag(); return true; } if (mode === 'end' || !$('#how').hidden) { if (mode === 'end') menu(); else show('menu'); return true; } return false; };
+  window.rotwardBack = () => { if (mode === 'play' && G.plan) { stopPlan(); hud(); return true; } if (mode === 'play') { pause(); return true; } if (mode === 'pause') { resume(); return true; } if (mode === 'bag') { shutBag(); return true; } if (mode === 'end' || !$('#how').hidden || !$('#who').hidden) { if (mode === 'end') menu(); else show('menu'); return true; } return false; };
 
   /* ================= loop ================= */
   let last = 0;
@@ -1053,9 +1130,9 @@ function partIcons() { const f = $('#parts'); f.textContent = ''; for (const k o
     if (last) pace(t - last);
     requestAnimationFrame(frame); let dt = last ? Math.min(0.1, (t - last) / 1000) : 0.016; last = t; if (!G) return;
     if (mode === 'play') { if (G.stop > 0) { G.stop -= dt; dt = 0; } if (G.p.sleep) for (let i = 0; i < 9 && G.p.sleep && mode === 'play'; i++) update(1 / 25); while (dt > 0 && mode === 'play') { const s = Math.min(dt, 1 / 40); update(s); dt -= s; } draw(); }
-    else if (mode === 'menu') { demo(Math.min(dt, 0.05)); G.aimAt = null; draw(); }
+    else if (mode === 'menu') { demo(Math.min(dt, 0.05)); G.aimAt = null; if (W3 && !$('#who').hidden) WD.portrait($('#me'), who, t / 1000); draw(); }
     else if (mode === 'end') draw();
   }
   A.ready.then(() => { resize(); Sfx.mute(muted); menu(); requestAnimationFrame(frame); });
-  window.Rotward = { setLevel(k) { level = k; }, set solo(v) { solo = v; }, save, saved, GEAR, MAKE, COOK, BUILD, STUFF, make, getOut, eat, drink, startPlan, place, setUp, takeDown, target, openBag, shutBag, set yaw(v) { yaw = v; }, set flat(v) { use3d = !v; }, set sky(v) { forceSky = v; }, get G() { return G; }, get mode() { return mode; }, newGame, update, draw, fire, hurtZ, keys, spawn, DIFF };
+  window.Rotward = { who, JOB, TRAIT, hurtP, blackout, spoil, home, autos, getIn, heal, setLevel(k) { level = k; }, set solo(v) { solo = v; }, save, saved, GEAR, MAKE, COOK, BUILD, STUFF, make, getOut, eat, drink, startPlan, place, setUp, takeDown, target, openBag, shutBag, set yaw(v) { yaw = v; }, set flat(v) { use3d = !v; }, set sky(v) { forceSky = v; }, get G() { return G; }, get mode() { return mode; }, newGame, update, draw, fire, hurtZ, keys, spawn, DIFF };
 })();

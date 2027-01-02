@@ -41,6 +41,16 @@ Names, art and sound here are original; nothing is taken from either game.
 - Fires cook and boil. Pond water and raw fish can bring a fever. A fire burns planks and goes out.
 - Farming, fishing and cooking are skills like the others.
 
+**Who you are**
+- The hero is Corin Vale, our own character: wind-swept pale hair, long slate coat, ochre scarf, satchel, axe. Name, body, coat and colours can be changed.
+- One of eight jobs, and strengths paid for with weaknesses. Points can never go below zero.
+
+**Deeper survival**
+- Wounds sit on leg, arm, chest or head. A leg slows you and makes you limp, an arm weakens blows, chest and head spoil breath and aim. A bandage binds the worst one.
+- The power fails for good on the second, third or fourth night, set by the seed. House lights die and food spoils at dawn. A generator, fed with petrol, gives light, heat and a cold store, and noise.
+- Some wrecks can be repaired with scrap and driven. They have a boot for storage. Only the red truck can leave the land. A parked car blocks its tiles until someone drives it off, and never hides the red truck's own prompt.
+- Seeded lists are shuffled by our own code, never by the browser's sort, which can change its order of questions once warm and give another land for the same seed.
+
 **Approach chosen:** real-time canvas 2D with no runtime dependencies, wrapped in a small offline Android WebView app.
 Turn-based (closer to Gorehide) was rejected because being hunted in real time suits hiding better.
 First-person 3D was rejected once the owner's recording showed the top-down style.
@@ -54,7 +64,7 @@ First-person 3D was rejected once the owner's recording showed the top-down styl
 - The look: real shapes and scanned surfaces, drawn small and enlarged so the pixels stay, like the Unfallen trailer. Shapes come from `models.js`, pictures from `surfaces.js`, both made by `tools/assets`.
 - One grid tile is one 3D unit. The picture is rendered small and enlarged. The camera is turned 0.6 rad, and movement input is turned to match.
 - A house's roof and upper walls vanish when you are inside but still cast shadows. Trees and walls dissolve where they would cover you.
-- People share one 13-joint skeleton, posed in code. Feet are placed first and the hips and knees solved from real leg lengths, with stride length taken from the distance actually moved, so planted feet do not slide. Hips shift, tilt and turn over the standing leg, shoulders and arms counter them a beat late, and the body leans into starts, stops and corners.
+- People share one 14-joint skeleton (the right wrist has its own, and carries whatever is held), posed in code. Feet are placed first and the hips and knees solved from real leg lengths, with stride length taken from the distance actually moved, so planted feet do not slide. Hips shift, tilt and turn over the standing leg, shoulders and arms counter them a beat late, and the body leans into starts, stops and corners.
 - Detail drops by itself when frames take longer than 30 ms: smaller shadows, then no torch shadows, then fewer pixels.
 - Weather comes from the seed: clear, rain (hides footsteps) or snow (crunches).
 - Scavengers: three people search houses. They fight one zombie, flee from more, follow if asked, and rise again if killed. Anyone near the truck when you leave is saved.

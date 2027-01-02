@@ -3,6 +3,12 @@
   'use strict';
   const T = 24, WALL = 0, FLOOR = 1, DOOR = 2;
 
+  // Mix a short list. Written out because a browser's own sort may ask its questions in another order once it warms up,
+  // and then the same seed would give another land. The steps are those of the sort the first saved games were made with.
+  function shuffle(a, R) {
+    const n = a.length; if (n < 2) return a; let run = 2; const down = R() < 0.5; while (run < n && R() < 0.5 === down) run++; if (down) a.splice(0, run, ...a.slice(0, run).reverse());
+    for (let i = run; i < n; i++) { const v = a[i]; let lo = 0, hi = i; while (lo < hi) { const m = (lo + hi) >> 1; if (R() < 0.5) hi = m; else lo = m + 1; } a.splice(i, 1); a.splice(lo, 0, v); } return a;
+  }
   function rng(seed) {
     let a = seed >>> 0;
     return function () {
@@ -117,7 +123,7 @@
     for (const [x0, x1] of xs) for (const [y0, y1] of ys) blocks.push({ x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1 });
     const camp = blocks.splice(ri(0, blocks.length - 1), 1)[0];
     const yard = blocks[ri(0, blocks.length - 1)]; yard.grave = 1;
-    const wild = blocks.filter(b => !b.grave).sort(() => R() - 0.5).slice(C.max || 99); for (const b of wild) b.wild = 1;
+    const wild = shuffle(blocks.filter(b => !b.grave), R).slice(C.max || 99); for (const b of wild) b.wild = 1;
     for (const b of blocks) {
       if (b.grave || b.wild) continue;
       const w = Math.min(ri(11, 14), b.w - 3), h = ri(8, 10), x = b.x + ri(1, b.w - w - 1), y = b.y + ri(1, Math.max(1, b.h - h - 4)), ho = { x, y, w, h, id: houses.length, style: C.style(houses.length + seed) };
@@ -156,7 +162,7 @@
     for (let y = 2; y < H - 2; y++) for (let x = 2; x < W - 2; x++) if (gt[I(x, y)] === GRASS && !map.block[I(x, y)] && Math.sin(x * 0.45 + s1) + Math.sin(y * 0.52 + s2) + Math.sin((x + y) * 0.31 + s1) + R() * 0.8 > 0.75 - (C.wild || 0) * 2) tall[I(x, y)] = 1;
     const free = r => { const a = []; for (let j = r.y; j < r.y + r.h; j++) for (let i = r.x; i < r.x + r.w; i++) if (isFloor(i, j) && !taken[I(i, j)]) a.push([i, j]); return a; };
     const drop = (r, type, part) => { const f = free(r); if (!f.length) return false; const [x, y] = f[ri(0, f.length - 1)]; taken[I(x, y)] = 1; map.items.push({ type, part, x: x * T + 12, y: y * T + 12 }); return true; };
-    const hs = houses.slice().sort(() => R() - 0.5);
+    const hs = shuffle(houses.slice(), R);
     for (const [i, part] of ['battery', 'fuel', 'keys', 'wheel'].entries()) if (!drop(rooms.filter(r => r.house === hs[i].id)[ri(0, 1)], 'part', part)) return null;
     for (const r of rooms) if (R() < 0.55) drop(r, R() < 0.6 ? 'bottle' : 'bandage');
     for (const r of rooms) if (R() < 0.45) drop(r, R() < 0.5 ? 'food' : 'water');
