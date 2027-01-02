@@ -60,6 +60,10 @@ for a, b in (((424, 400), (566, 566)), ((600, 400), (458, 566))): g.line([a, b],
 g.shape([(484, 462), (540, 462), (540, 506), (484, 506)], (120, 76, 50), 4); g.line([(380, 700), (512, 712), (644, 700)], INK, 5); g.line([(372, 742), (512, 754), (652, 742)], INK, 5); g.line([(512, 756), (512, 930)], INK, 4)
 for x in (430, 594): g.shape([(x - 44, 790), (x + 44, 790), (x + 40, 872), (x, 890), (x - 40, 872)], (190, 102, 58), 4)
 bb = g.done(); bb.putalpha(alpha(body)); bb = ringed(bb, 5); g = Pen(); g.shape([(420, 396), (440, 362), (584, 362), (604, 396), (592, 424), (512, 438), (432, 424)], YEL, 6); g.line([(440, 392), (512, 406), (584, 392)], (184, 130, 58), 7); g.shape([(560, 400), (604, 392), (668, 440), (640, 452), (590, 430)], YEL, 5); bb.alpha_composite(g.done())
+def satchel(x, strap):                      # a shoulder bag: its strap, then the bag on the hip
+    g = Pen(); g.line(strap, INK, 34); g.line(strap, (112, 74, 52), 24); g.shape([(x - 88, 790), (x + 88, 790), (x + 98, 930), (x + 70, 972), (x - 70, 972), (x - 98, 930)], (138, 90, 58), 7)
+    g.shape([(x - 94, 782), (x + 94, 782), (x + 92, 868), (x, 892), (x - 92, 868)], (164, 108, 68), 6); g.shape([(x - 18, 850), (x + 18, 850), (x + 18, 906), (x - 18, 906)], (226, 190, 110), 5); g.shape([(x + 34, 800), (x + 72, 800), (x + 72, 838), (x + 34, 838)], TEAL, 4); return g.done()
+BAG = {'front': satchel(420, [(618, 412), (560, 560), (440, 790)]), 'back': satchel(604, [(406, 412), (470, 560), (584, 790)]), 'side': satchel(512, [(540, 410), (530, 600), (512, 790)])}
 LF = leg_front(); LM = LF.transpose(Image.FLIP_LEFT_RIGHT); LB = leg_front(0); LC = LB.transpose(Image.FLIP_LEFT_RIGHT); TH, SH, THd, SHd = leg_side('thigh'), leg_side('shin'), leg_side('thigh', .8), leg_side('shin', .8)
 # ---------- moving the pieces
 I = np.eye(3)
@@ -84,17 +88,17 @@ def frame(view, n):
         Q = B @ sc(.76, 1, 512, 500); hip = lambda a, b, d: (T(0, bob + drop) @ rot(a, 512, 870), T(0, bob + drop) @ rot(a, 512, 870) @ rot(b, 512, 1105)); far, near = (-sw * 27, max(0, math.cos(ph)) * 44 if walk else 4), (sw * 27, max(0, -math.cos(ph)) * 44 if walk else 4)
         if rest: far, near = (-88, 96), (-80, 104)
         a, b = hip(far[0], far[1], 1); f.put(SHd, b); f.put(THd, a); farA = -44 if fix else 24 * sw + 9 if walk else 7; f.put(armL, B @ T(-92, 14) @ rot(farA, 642, 430) @ sc(.9, .84 if fix else 1, 642, 430))
-        h = head(f, view, HM @ sc(.95, 1, 512, 352), blink, cast, 26); a, b = hip(near[0], near[1], 1); f.put(body, Q); f.put(SH, b); f.put(TH, a); h(); A = B @ T(96, 20) @ rot((-92 if cast else (-58, -72)[n - 13] if fix else -24 * sw - 9 if walk else -6), 378, 430) @ sc(.92, .74 if cast else .86 if fix else 1, 378, 430); f.put(armR, A)
+        h = head(f, view, HM @ sc(.95, 1, 512, 352), blink, cast, 26); a, b = hip(near[0], near[1], 1); f.put(body, Q); f.put(SH, b); f.put(TH, a); f.put(BAG[view], Q); h(); A = B @ T(96, 20) @ rot((-92 if cast else (-58, -72)[n - 13] if fix else -24 * sw - 9 if walk else -6), 378, 430) @ sc(.92, .74 if cast else .86 if fix else 1, 378, 430); f.put(armR, A)
         if cast: f.spark(A, 285, 975)
         return f.done()
     lift = (max(0, math.sin(ph)), max(0, -math.sin(ph))) if walk else (0, 0); back = view == 'back'
     for im, l, sx in ((LB if back else LF, lift[0], -1), (LC if back else LM, lift[1], 1)): f.put(im, T(0, bob + drop * (.0 if rest else 1)) @ T(0, 330 if rest else 0) @ sc(1, .42 if rest else 1 - l * .17, 512, 880))
     ar = (118 if cast else -16 if fix else 0) + (4 if walk else lean); al = (16 if fix else 0) - (4 if walk else lean); fy = (1 - .1 * max(0, sw), 1 - .1 * max(0, -sw)) if walk else (.82 + .05 * (n - 13),) * 2 if fix else (1, 1); A = B @ rot(ar, 374, 417) @ sc(1, .62 if cast else fy[0], 374, 417); AL = B @ rot(al, 650, 417) @ sc(1, fy[1], 650, 417)
     if back:
-        f.put(armL.transpose(Image.FLIP_LEFT_RIGHT), A); f.put(armR.transpose(Image.FLIP_LEFT_RIGHT), AL); f.put(bb, B)
+        f.put(armL.transpose(Image.FLIP_LEFT_RIGHT), A); f.put(armR.transpose(Image.FLIP_LEFT_RIGHT), AL); f.put(bb, B); f.put(BAG[view], B)
         if cast: f.spark(A, 285, 975)
         f.put(bh, HM); return f.done()
-    h = head(f, view, HM, blink, cast, 9); f.put(body, B); f.put(armR, A); f.put(armL, AL)
+    h = head(f, view, HM, blink, cast, 9); f.put(body, B); f.put(BAG[view], B); f.put(armR, A); f.put(armL, AL)
     if cast: f.spark(A, 285, 975)
     h(); return f.done()
 sheet = Image.new('RGBA', (CW * 8, CH * 6))
