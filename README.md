@@ -48,6 +48,8 @@ node tools/props.js
 
 **The Neon District** is a safe trading city: walled, two guards on every gate, no dead inside. Its stalls sell more than the other markets and buy anything you carry, worn gear included.
 
+**Small map:** the round map shows streets, stalls (gold), people (green), fires (orange), the hauler (red square) and your next goal. The dead appear on it only while you can see them or they are after you. Tap it for the whole map. Hold the big attack button to keep swinging.
+
 **Ferro and Overdrive:** Ferro stands beside the first market and gives five ranks. The first brings the rail blade and Overdrive (`X`), later ones bending shots and a longer, faster Overdrive.
 
 **Graphics:** the full look (`www/js/looks.js`) adds neon glow, wet ground that mirrors the street, and mist. The lite look leaves them out. The button is on the menu and the pause screen; a slow device goes to lite by itself. `node test/looks.js` checks both.

@@ -268,8 +268,10 @@
   let limp = 0; // how badly the one being posed favours the right leg
   const level = P => { P.hx = (P.hx || 0) - ((P.sx || 0) + (P.px || 0)) * 0.72; P.hy = (P.hy || 0) - ((P.sy || 0) + (P.py || 0)) * 0.9; P.hz = (P.hz || 0) - ((P.sz || 0) + (P.pr || 0)) * 0.8; };
   // kind, action, how far through the action, time, a number that makes each person differ, 2 = hunting, stride phase, speed
+  // Everybody who still breathes, or never did, walks upright. Only the rest shuffle.
+  const LIVING = /^(player|mate|guard|folk|sentry|ferro)/;
   function poseOf(kind, a, q, t, ph, mv, u, sp) {
-    const P = {}, zed = kind !== 'player' && !kind.startsWith('guard'), br = S(t * 1.7 + ph); u = u || 0; sp = sp || 0;
+    const P = {}, zed = !LIVING.test(kind), br = S(t * 1.7 + ph); u = u || 0; sp = sp || 0;
     if (!zed) {
       if (a === 'idle') { // weight rests on one leg, then the other; the eyes wander
         const w = S(t * 0.42 + ph) * 1.6, k = clamp(w, -1, 1), lk = S(t * 0.31 + ph * 3) * S(t * 0.83 + ph); P.y = -0.025 + br * 0.004; P.x = 0.03 * k; P.pr = 0.045 * k; P.sz = -0.07 * k; P.py = 0.06 * k; P.sx = 0.03 + br * 0.018; P.hy = lk * 0.55; P.hx = -0.02 - br * 0.01; P.aL = 0.03 + br * 0.02; P.aR = -0.05 + br * 0.02; P.azL = 0.13 + br * 0.015; P.azR = -0.13 - br * 0.015; P.eL = -0.22; P.eR = -0.3; P.wr = 1.2; stand(P, 0.03 - 0.05 * k, -0.03 + 0.05 * k); return P;
@@ -313,7 +315,7 @@
     const o = r.o, k = o.scale.x, x = o.position.x, z = o.position.z, yw = o.rotation.y, L = r.live || (r.live = { x, z, yw, v: 0, lean: 0, bank: 0, rel: 0, u: ph % 1, a, since: 1 }); if (dt <= 0) { if (!r.age) r.pose(poseOf(kind, a, q, t, ph, mv, L.u, 0), 1); r.age = 1; return; } r.age = 1;
     let dx = x - L.x, dz = z - L.z, d = Math.hypot(dx, dz); if (d > 1.5) { d = dx = dz = 0; } L.x = x; L.z = z;
     const moving = a === 'walk' || a === 'run' || a === 'sneak' && mv, v0 = L.v, e = Math.min(1, dt * 9); L.v = lerp(L.v, d / dt / k, e); let rel = 0, back = 1;
-    if (moving && d > 0.002) { rel = (Math.atan2(dx, dz) - yw) % TAU; if (rel > Math.PI) rel -= TAU; if (rel < -Math.PI) rel += TAU; if (Math.abs(rel) > 1.9) { back = -1; rel -= Math.sign(rel) * Math.PI; } } L.rel = lerp(L.rel, kind === 'player' || kind.startsWith('guard') ? clamp(rel, -1.2, 1.2) : 0, Math.min(1, dt * 10));
+    if (moving && d > 0.002) { rel = (Math.atan2(dx, dz) - yw) % TAU; if (rel > Math.PI) rel -= TAU; if (rel < -Math.PI) rel += TAU; if (Math.abs(rel) > 1.9) { back = -1; rel -= Math.sign(rel) * Math.PI; } } L.rel = lerp(L.rel, LIVING.test(kind) ? clamp(rel, -1.2, 1.2) : 0, Math.min(1, dt * 10));
     const sp = Math.max(0.5, L.v); if (moving) L.u = frac(L.u + back * d / k / (2 * stepOf(sp)) + 1);
     let w = (yw - L.yw) % TAU; if (w > Math.PI) w -= TAU; if (w < -Math.PI) w += TAU; L.yw = yw; L.lean = lerp(L.lean, clamp((L.v - v0) / dt * 0.022 * back, -0.16, 0.16), e); L.bank = lerp(L.bank, clamp(-w / dt * L.v * 0.011, -0.16, 0.16), e);
     const P = poseOf(kind, a, q, t, ph, mv, L.u, sp); P.sx = (P.sx || 0) + L.lean; P.sz = (P.sz || 0) + L.bank; if (moving) { P.py = (P.py || 0) + L.rel; P.sy = (P.sy || 0) - L.rel * 0.85; P.hy = (P.hy || 0) - L.rel * 0.15; }
