@@ -29,6 +29,7 @@ node test/survival.js                              # hunger, thirst, boarded doo
 node test/home.js                                  # building, storage, garden, fishing, cooking
 node test/bag.js [screenshot folder]                # carrying, wearing and what gear does
 node test/survivors.js                             # scavengers: joining, fighting, dying, being saved
+node test/ferro.js                                 # Ferro's ranks, the rail blade, Overdrive, the bending shot
 node test/robot.js                                 # markets, parts, the medic robot, the torch in the hand, the city
 node test/touch.js [screenshot folder] [land|port] # touch input, both orientations
 ```
@@ -43,6 +44,8 @@ node tools/props.js
 **Regenerate the part pictures** after changing a part in `www/js/robot.js`: `node tools/parts.js`
 
 **Regenerate the 3D models and textures** (Blender 4, Python with numpy and Pillow, and a copy of MakeHuman's data; `W` is an empty work folder): run `fetch.py` and `plants.py` in `W`, then `people.py`, `car.py`, `props.py` and `pack.py` from `tools/assets/`. Each file says how at the top. The results are `www/js/models.js` and `www/js/surfaces.js`.
+
+**Ferro and Overdrive:** Ferro stands beside the first market and gives five ranks. The first brings the rail blade and Overdrive (`X`), later ones bending shots and a longer, faster Overdrive.
 
 **Graphics:** the full look (`www/js/looks.js`) adds neon glow, wet ground that mirrors the street, and mist. The lite look leaves them out. The button is on the menu and the pause screen; a slow device goes to lite by itself. `node test/looks.js` checks both.
 
