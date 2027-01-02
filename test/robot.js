@@ -6,7 +6,7 @@ const { chromium } = require('playwright'), path = require('path');
   const r = await p.evaluate(() => {
     const R = Rotward, B = window.Robot, o = {}, step = n => { for (let i = 0; i < n && R.mode === 'play'; i++) { R.G.zs.length = 0; R.update(1 / 40); } }, ids = Object.keys(B.PART);
     R.newGame(7); let G = R.G, p = G.p, m = G.m; G.zs.length = 0; p.inv = 9999;
-    o.fiftyParts = ids.length === 50; o.sixMarkets = m.zones.length === 6 && m.stalls.length === m.fires.length; o.train = !!m.rail;
+    o.fiftyParts = ids.length === 50; o.sixMarkets = m.zones.length === 6 && m.stalls.filter(s => s.sign === undefined).length === m.fires.length; o.train = !!m.rail;
     // No way to make money by buying and selling in the same place, but carrying parts between places pays.
     o.noLoop = Object.keys(B.MARKET).every(z => ids.every(id => B.bid(id, z) < B.ask(id, z))); o.placeMatters = ids.every(id => new Set(Object.keys(B.MARKET).map(z => B.bid(id, z))).size > 1);
     const near = q => { p.x = (q.x + 1.5) * 24; p.y = (q.y + 1) * 24 + 16; }; near(m.stalls[1]); step(3); o.stall = (R.target() || {}).kind === 'trade'; o.openGround = m.g[Math.floor(p.y / 24) * m.W + Math.floor(p.x / 24)] === 1;

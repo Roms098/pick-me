@@ -28,11 +28,11 @@
     woods: { name: 'Mast District', open: ['Blackwire', 'Under the masts'], wake: 'Blackwire. Radio masts, dead lots, and a lot of places to lose sight of them.', won: 'The masts close behind you like a door.', lead: 'Cabins under old radio masts. Good cover, long walks, and a pool with eels.' },
     farm:  { name: 'Green District', open: ['Harrow Works', 'The long grass'], wake: 'Harrow Works. Nobody mows now. You can hide in the grass, and so can they.', won: 'Dust behind you, road ahead.', lead: 'Fields that once grew power. They see far here.' },
     pass:  { name: 'Frost District', open: ['Coldwater Pass', 'White out'], wake: 'Coldwater Pass. The old coolers never stopped. Snow is loud underfoot.', won: 'Down below the snow line, something like spring.', lead: 'Always snowing. Every step is heard.', sky: 'snow' },
-    city:  { name: 'Neon District', open: ['Marrow Street', 'Rush hour'], wake: 'Marrow Street. Ten buildings to search, and twice as many of them.', won: 'The bridge is clear. You do not stop.', lead: 'The signs still burn, over streets of grey slush. The best finds and the most teeth.', sky: 'sleet' },
+    city:  { name: 'Neon District', open: ['Marrow Street', 'Open late'], wake: 'Marrow Street. Lights, snow, people. The walls hold, and every stall buys.', won: 'The bridge is clear. You do not stop.', lead: 'The one city that held. Walls, guards on every gate, and stalls that buy and sell anything.', sky: 'sleet' },
     lake:  { name: 'Water District', open: ['Mirror Basin', 'Still water'], wake: 'Mirror Basin. Three pools, a few cabins, and something walking the far shore.', won: 'The water goes dark behind you.', lead: 'Coolant and eels everywhere, little in the cupboards.' },
   }; for (const k in LV) Object.assign(LV[k], PARTS);
   // How many dead a place holds near you at once. Clear them and it stays quieter until the next nights refill it.
-  const CROWD = { town: 1, woods: 0.9, farm: 0.9, pass: 1, lake: 0.8, city: 1.6 };
+  const CROWD = { town: 1, woods: 0.9, farm: 0.9, pass: 1, lake: 0.8, city: 0.9 };
   /* Things to wear or hold. Everything else in the bag is a supply. */
   const GEAR = {
     bat:     { name: 'Baseball bat', slot: 'hand', say: 'Knocks them back and stuns them longer.', dmg: [24, 32], st: 7, cd: 0.46, loud: 120, stun: 0.9, wear: 1.8 },
@@ -140,6 +140,10 @@
     for (const h of m.houses) for (let y = h.y - 2; y < h.y + h.h + 3; y++) for (let x = h.x - 2; x < h.x + h.w + 2; x++) { pave(x, y); const i = I(x, y); if (m.gt[i] === DIRT) m.gt[i] = WALK; }
     m.stalls = []; for (const f of m.fires) { let best = null, bd = 1e9; for (let y = f.y - 8; y < f.y + 8; y++) for (let x = f.x - 9; x < f.x + 8; x++) { let ok = true; for (let j = -1; j < 3 && ok; j++) for (let i = -1; i < 4; i++) { const k = I(x + i, y + j); if (x < 4 || y < 4 || x > W - 8 || y > H - 7 || m.g[k] !== 1 || m.block[k] || was[k] === Logic.GROUND.INDOOR || was[k] === ROAD) { ok = false; break; } } const d = Math.hypot(x + 1 - f.x, y - f.y + 1); if (ok && d > 3.2 && d < bd) { bd = d; best = { x, y }; } } if (best) { for (let i = 0; i < 3; i++) m.block[I(best.x + i, best.y)] = 1; m.stalls.push(best); } }
     m.rail = { y: m.roads[0].y - 2, posts: [] }; for (let x = 19; x < W - 8; x += 14) { const i = I(x, m.rail.y); if (m.g[i] !== 1 || m.block[i] || was[I(x, m.rail.y - 1)] === ROAD) continue; m.block[i] = 1; m.rail.posts.push(x); }
+    // The Neon District is a trading city: rows of stalls along its streets, and homes that were searched long ago.
+    { const z = m.zones.find(k => k.kind === 'city'), mid = [z.x + z.w / 2, z.y + z.h / 2], a = []; for (let y = z.y + 5; y < z.y + z.h - 6; y++) for (let x = z.x + 4; x < z.x + z.w - 7; x++) { let ok = true, near = false; for (let j = -1; j < 4 && ok; j++) for (let i = -1; i < 4; i++) { const k = I(x + i, y + j); if (j === 3) { if (was[k] === ROAD || m.gt[k] === ROAD) near = true; continue; } if (m.g[k] !== 1 || m.block[k] || was[k] === Logic.GROUND.INDOOR || was[k] === ROAD || m.gt[k] === ROAD) { ok = false; break; } } if (ok && near) a.push({ x, y, d: Math.hypot(x - mid[0], y - mid[1]) }); }
+      a.sort((p, q) => p.d - q.d); let n = 0; for (const s of a) { if (n >= 9) break; if (m.stalls.some(q => Math.abs(q.x - s.x) + Math.abs(q.y - s.y) < 8)) continue; for (let i = 0; i < 3; i++) m.block[I(s.x + i, s.y)] = 1; m.stalls.push({ x: s.x, y: s.y, sign: [7, 10, 1, 3, 0, 4, 13, 9, 7][n++] }); }
+      for (const o of m.props) if (o.search && o.type !== 'stairs' && Logic.safe(m, o.x, o.y) && (o.id * 7 + m.seed) % 10 < 7) o.done = true; }
     return Logic.fence(m);
   }
   function newGame(seed, one, old) {
@@ -161,6 +165,7 @@
     setHud(true); tips(); mode = 'play'; show(null);
   }
   /* Ferro kept the gates for thirty years and now keeps a counter. They teach a machine to fight, one rank at a time. */
+  const SENTRY = ['Nothing dead gets past us.', 'Walk in. Keep your weapons low.', 'Quiet night. I do not trust it.', 'Stalls are open late.'], KEEPER = ['Scrap, wire, teeth, I buy it all.', 'Fresh parts today.', 'You find it, I pay for it.', 'Best prices inside the walls.'], FOLK = ['Mind the slush.', 'Is that robot yours?', 'They say the lake lights came back on.', 'I have not been outside the wall in years.', 'Noodles?', 'The guards never sleep. I checked.'];
   const FERRO = ['Stand up straight. You are a machine, not a coat rack.', 'I can bend a shot round a corner. Ask me how.', 'Corin built you? Then you had better be good.', 'Ranks are earned. Come and see me.'], RANKS = [
     { name: 'Gate hand', ask: 'Put down 10 of the dead.', n: 10, got: () => G.kills, say: 'The rail blade and Overdrive.', give() { gain('edge'); G.p.heat = 100; } },
     { name: 'Gate runner', ask: 'Walk through 3 different districts.', n: 3, got: () => G.p.been.length, say: '120 credits, and your shots bend to a second target.', give() { G.p.credits += 120; } },
@@ -180,8 +185,10 @@
   function stream() {
     const p = G.p, m = G.m, k = Logic.zoneAt(m, p.x / T, p.y / T); for (const o of m.fires) if (hyp(o.x * T - p.x, o.y * T - p.y) < hyp(m.fire.x * T - p.x, m.fire.y * T - p.y)) m.fire = o;
     if (!p.been.includes(k)) p.been.push(k); if (k !== G.zone) { G.zone = k; G.base = crowd(k) + 2; G.cap = Math.round(crowd(k) * 1.5) + 2; if (!(G.named > G.t)) { G.named = G.t + 40; banner(LV[k].open[0]); } } const s = forceSky || LV[k].sky || G.wx; G.sky = s === 'snow' && !LV[k].sky && !forceSky ? 'clear' : s;
+    if (G.m.world) G.zs = G.zs.filter(z => !inCity(z));
     for (const z of G.zs.slice()) { const d = hyp(z.x - p.x, z.y - p.y); if (d > (z.st === 'chase' || z.horde ? 90 : 62) * T) { G.zs.splice(G.zs.indexOf(z), 1); if (!z.horde && z.kind !== 'butcher') G.left[Logic.zoneAt(m, z.x / T, z.y / T)]++; } }
-    if (G.zs.length < crowd(k) && G.left[k] > 0) { const q = Math.random(), z = spawn(q < 0.1 ? 'runner' : q < 0.18 ? 'listener' : q > 0.97 - Math.min(0.12, G.nights * 0.03) ? 'hulk' : 'walker', 30); if (z) G.left[k]--; }
+    if (inCity() !== !!G.inside) { G.inside = inCity(); if (G.inside) { banner('Safe city'); log('Inside the walls. The guards stop the dead at the gates. Every stall here buys and sells.', 'good'); G.horde = G.horde || 0; } else log('You leave the city. Nobody guards you out here.', 'bad'); }
+    if (!G.inside && G.zs.length < crowd(k) && G.left[k] > 0) { const q = Math.random(), z = spawn(q < 0.1 ? 'runner' : q < 0.18 ? 'listener' : q > 0.97 - Math.min(0.12, G.nights * 0.03) ? 'hulk' : 'walker', 30); if (z) G.left[k]--; }
   }
   /* A life is kept as the seed of its land and what changed since. */
   const KEEP = ['hp', 'st', 'x', 'y', 'a', 'crouch', 'light', 'ammo', 'bottle', 'bandage', 'food', 'water', 'wood', 'gear', 'wear', 'cond', 'xp', 'gas', 'molo', 'pills', 'rag', 'nails', 'scrap', 'bleed', 'sick', 'rest', 'fed', 'wet', 'pondw', 'potato', 'onion', 'fish', 'baked', 'grill', 'stew', 'who', 'hurt', 'chip', 'core', 'credits', 'up', 'seen', 'surge', 'heat', 'rank', 'been', 'sold', 'hulks'].concat(Object.keys(RELIC)), KEEPG = ['bought', 'dark', 'caught', 'cut', 't', 'nights', 'night', 'found', 'have', 'power', 'warm', 'kills', 'hides', 'left', 'wx', 'horde', 'aid', 'zone'];
@@ -214,6 +221,9 @@
     const a = [], SAY = ['Come closer. I buy old-world things.', 'Keep your voice down after dark.', 'That red hauler still turns over. Just needs parts.', 'Bring me something from before. I pay in credits.', 'A robot with one eye. Now I have seen everything.', 'I counted nine on the main road.', 'They cannot see you in the long grass.', 'Somebody left a light on. Nobody lives there.'];
     for (const f of m.fires && m.fires.length ? m.fires : [m.fire]) for (const [x, y, who, sit] of [[-1.6, 0.9, 'guardB', 1], [2.5, 1.0, 'guardC', 1], [-0.6, -1.4, 'guardA', 0]]) { const X = (f.x + x) * T + 12, Y = (f.y + y) * T + 12; if (walk(m, Math.floor(X / T), Math.floor(Y / T))) a.push({ f, x: X, y: Y, who, sit, ammo: who === 'guardA' ? 10 : 0, cool: 0, ph: a.length * 2.1, say: '', sayT: 0, next: 2 + a.length * 5 }); }
     { const s = (m.stalls || []).slice().sort((u, v) => hyp(u.x - m.start.cx, u.y - m.start.cy) - hyp(v.x - m.start.cx, v.y - m.start.cy))[0]; let c = null, cd = 1e9; if (s) for (let y = s.y - 1; y < s.y + 5; y++) for (let x = s.x - 4; x < s.x + 8; x++) { const d = hyp(x - s.x - 4.5, y - s.y - 1.5); if (d < cd && walk(m, x, y) && m.gt[y * m.W + x] !== 4 && hyp(x - s.x - 1, y - s.y) > 2.6 && !a.some(q => hyp(q.x / T - x, q.y / T - y) < 1.6)) { cd = d; c = [x, y]; } } if (c) a.push({ f: { x: c[0] - 0.4, y: c[1] + 2 }, x: c[0] * T + 12, y: c[1] * T + 12, who: 'ferro', name: 'Ferro', ammo: 1e6, cool: 0, ph: 1, say: '', sayT: 0, next: 3 }); }
+    // Two guards at every gate of the city, one keeper at every stall inside it.
+    for (const g of m.gates || []) if (g.zone === 'city') { const out = g.v ? g.at === m.zones.find(z => z.kind === 'city').x ? -1 : 1 : 1; for (const i of [g.a, g.b - 1]) { const X = g.v ? g.at + out : i, Y = g.v ? i : g.at + out; if (walk(m, X, Y)) a.push({ f: { x: X + (g.v ? out * 4 : 0), y: Y + (g.v ? 0 : 4) }, x: X * T + 12, y: Y * T + 12, who: 'sentry', name: 'A gate guard', gate: 1, ammo: 1e6, cool: 0, ph: a.length * 1.7, say: '', sayT: 0, next: 4 + a.length }); } }
+    (m.stalls || []).forEach((s, i) => { if (s.sign !== undefined) a.push({ f: { x: s.x + 1, y: s.y + 5 }, x: (s.x + 2.75) * T, y: (s.y + 1.3) * T, who: 'folk' + i % 6, keeper: 1, ammo: 0, sit: 0, cool: 0, ph: i * 2.3, say: '', sayT: 0, next: 5 + i * 3 }); });
     a.lines = SAY; return a;
   }
   /* Scavengers: living people with their own day. They search houses, fight one zombie, run from more, and join you if you ask. */
@@ -225,7 +235,7 @@
   const kin = s => s.mate || s.medic, medicBot = () => G.surv.find(s => s.medic);
   // The medic robot waits by the fire of your own district, switched off. Wake it and it stays with you.
   function parkMedic() {
-    const f = G.m.fire, q = wander({ x: f.x * T + 50, y: f.y * T + 20 }, 2); G.surv.push({ medic: 1, who: 'guardD', name: 'Patch-7', k: { r: 6 }, x: q.x, y: q.y, a: 1.2, hp: 100, st: 'off', path: null, pi: 0, think: 0, wait: 0, step: 0, ph: 4, cd: 0, swing: 0, hurt: 0, loot: 0, say: '', sayT: 0, met: true, goal: null, down: 0, next: 20, dose: 0 });
+    const f = G.m.fire, by = (G.camp || []).find(n => n.who === 'ferro'); let q; for (let i = 0; i < 40; i++) { q = wander({ x: f.x * T + 50, y: f.y * T + 20 }, 2 + i / 12); if (!by || hyp(q.x - by.x, q.y - by.y) > 62) break; } G.surv.push({ medic: 1, who: 'guardD', name: 'Patch-7', k: { r: 6 }, x: q.x, y: q.y, a: 1.2, hp: 100, st: 'off', path: null, pi: 0, think: 0, wait: 0, step: 0, ph: 4, cd: 0, swing: 0, hurt: 0, loot: 0, say: '', sayT: 0, met: true, goal: null, down: 0, next: 20, dose: 0 });
   }
   const PATCH = { idle: ['Hull check: acceptable.', 'I was built for people. You will do.', 'Please stop punching things.', 'Nine hundred patients. You are my first robot.'], fix: ['Hold still. This will not hurt.', 'Sealing that up.', 'Repairing.'], cure: ['Virus found. Virus gone.'] };
   function updMedic(s, dt) {
@@ -268,16 +278,20 @@
   // One common part always waits near where you wake.
   function firstPart() { const a = freeParts().filter(k => GEAR[k].tier === 1), q = wander(G.p, 5); if (G.m.world) G.items.push({ type: 'gear', part: pickOf(a), x: q.x, y: q.y }); }
   const LUCK = { city: 2, pass: 1.2, lake: 0.6 };
-  function relics(n) { const m = G.m; if (!m.world) return; for (const z of m.zones) { const a = m.rooms.filter(q => Logic.zoneAt(m, q.cx, q.cy) === z.kind); for (let i = 0; i < n && a.length; i++) { const r = pickOf(a), q = wander({ x: r.cx * T + 12, y: r.cy * T + 12 }, 2); G.items.push({ type: Bot.find(Math.random(), LUCK[z.kind] || 0), x: q.x, y: q.y }); } } }
+  function relics(n) { const m = G.m; if (!m.world) return; for (const z of m.zones) { if (z.kind === 'city') continue; const a = m.rooms.filter(q => Logic.zoneAt(m, q.cx, q.cy) === z.kind); for (let i = 0; i < n && a.length; i++) { const r = pickOf(a), q = wander({ x: r.cx * T + 12, y: r.cy * T + 12 }, 2); G.items.push({ type: Bot.find(Math.random(), LUCK[z.kind] || 0), x: q.x, y: q.y }); } } }
   // The floors above: slower to search, better finds, and sometimes somebody is still up there.
   function upstairs() {
     const p = G.p, r = Math.random(); G.climbed = (G.climbed || 0) + 1; Sfx.play('pick'); const id = r < 0.3 && used() < room() && rareGear(); if (id) gain(id); else { foundRelic(); stow(r < 0.6 ? 'scrap' : 'chip', r < 0.6 ? 2 : 1); log(r < 0.6 ? 'And two pieces of scrap.' : 'And a chip.', 'good'); }
     if (Math.random() < 0.3) { const q = wander(p, 3), z = spawn('walker', 7); if (z) { z.x = q.x; z.y = q.y; } log('Something follows you back down the stairs.', 'bad'); }
   }
   function foundRelic() { const p = G.p, k = Bot.find(Math.random(), (LUCK[G.zone] || 0) + Math.min(3, G.nights * 0.3)); p[k]++; log('From before the fall: ' + RELIC[k][0].toLowerCase() + '. Worth ' + RELIC[k][2] + ' credits.', 'good'); num(G.p.x, G.p.y - 34, RELIC[k][0], '#f0cf6a'); Sfx.play('part'); }
-  const STOCK = { core: 1, chip: 4, scrap: 6 }, left = k => (STOCK[k] || 5) - (G.bought[G.zone + k] || 0);
-  function sell(k, all) { const p = G.p; if (!p[k]) return 0; const n = all ? p[k] : 1, c = n * Bot.price(k, G.zone); p[k] -= n; p.credits += c; if (RELIC[k]) p.sold += n; Sfx.play('sell'); return c; }
-  function buy(k) { const p = G.p, c = Bot.BUY[k]; if (p.credits < c) return 'Not enough credits.'; if (left(k) < 1) return 'Sold out until tomorrow.'; if (k !== 'ammo' && !SMALL[k] && used() >= room()) return 'Your pack is full.'; p.credits -= c; p[k]++; G.bought[G.zone + k] = (G.bought[G.zone + k] || 0) + 1; Sfx.play('sell'); return ''; }
+  // The city sells more, and buys whatever you carry in.
+  const STOCK = { core: 1, chip: 4, scrap: 6 }, left = k => (STOCK[k] || 5) * (inCity() ? 2 : 1) - (G.bought[G.zone + k] || 0), MORE = { rag: 14, nails: 10, bottle: 8, molo: 62 }, goods = () => inCity() ? Object.assign({}, Bot.BUY, MORE) : Bot.BUY, pays = k => Math.round(Bot.price(k, G.zone) * (inCity() ? 1.25 : 1));
+  const SHOP = { bat: 70, machete: 150, shock: 190, cap: 60, helmet: 90, leather: 160, camo: 190, hiker: 130, soft: 80 }, gearBid = id => Math.max(5, Math.round((SHOP[id] || { edge: 120, arc: 160 }[id] || 40) * 0.35 * (G.p.cond[id] === undefined ? 1 : 0.3 + G.p.cond[id] / 140)));
+  function buyGear(id) { const p = G.p, c = SHOP[id]; if (!inCity() || !c || G.bought['gear' + id]) return 'Sold.'; if (p.credits < c) return 'Not enough credits.'; if (used() >= room()) return 'Your pack is full.'; p.credits -= c; G.bought['gear' + id] = 1; if (GEAR[id].slot === 'hand') p.cond[id] = 100; Sfx.play('sell'); gain(id); return ''; }
+  function sellGear(i) { const p = G.p, id = p.gear[i]; if (!inCity() || !id || isPart(id)) return 0; const c = gearBid(id); p.gear.splice(i, 1); if (!p.gear.includes(id) && p.wear.hand !== id) delete p.cond[id]; p.credits += c; Sfx.play('sell'); return c; }
+  function sell(k, all) { const p = G.p; if (!p[k]) return 0; const n = all ? p[k] : 1, c = n * pays(k); p[k] -= n; p.credits += c; if (RELIC[k]) p.sold += n; Sfx.play('sell'); return c; }
+  function buy(k) { const p = G.p, c = goods()[k]; if (!c) return 'Not sold here.'; if (p.credits < c) return 'Not enough credits.'; if (left(k) < 1) return 'Sold out until tomorrow.'; if (k !== 'ammo' && !SMALL[k] && used() >= room()) return 'Your pack is full.'; p.credits -= c; p[k]++; G.bought[G.zone + k] = (G.bought[G.zone + k] || 0) + 1; Sfx.play('sell'); return ''; }
   // Upgrades: scrap, chips and cores, and your partner's hands.
   function canFit(k) { const p = G.p, c = Bot.cost(p.up[k] || 0); return !!c && Object.keys(c).every(q => p[q] >= c[q]); }
   function fit(k) { const p = G.p, s = mate(); if (!canFit(k) || p.busy || p.hide || p.drive || G.over) return; if (s && (s.st === 'down' || hyp(s.x - p.x, s.y - p.y) > 260)) { log(s.name + (s.st === 'down' ? ' is down. Get them up first.' : ' has to be near to fit parts.'), 'bad'); return; } p.busy = { kind: 'fit', id: k, t: 0, need: 2.6, n: 0 }; }
@@ -345,7 +359,7 @@
     const m = G.m, k = KIND[kind], px = Math.floor(G.p.x / T), py = Math.floor(G.p.y / T), d = Logic.flood(m, px, py);
     for (let i = 0; i < 400; i++) {
       const x = m.world ? px + Math.floor(rand(-46, 47)) : 1 + Math.floor(Math.random() * (m.W - 2)), y = m.world ? py + Math.floor(rand(-46, 47)) : 1 + Math.floor(Math.random() * (m.H - 2)), v = x > 0 && y > 0 && x < m.W - 1 && y < m.H - 1 ? d[y * m.W + x] : -1;
-      if (m.g[y * m.W + x] !== 1 || v < minSteps - (i >> 4) || v < 7) continue;
+      if (m.g[y * m.W + x] !== 1 || v < minSteps - (i >> 4) || v < 7 || Logic.safe(m, x, y)) continue;
       if (hyp(x * T + 12 - G.p.x, y * T + 12 - G.p.y) < 340 && los(m, G.p.x, G.p.y, x * T + 12, y * T + 12)) continue;
       const z = { kind, k, skin: pickOf(k.skins), look: W3 && kind === 'walker' ? pickOf(['worker', 'student', 'patient', 'nurse', 'worker', 'student']) : W3 && kind === 'hulk' ? 'hulk' : undefined, x: x * T + 12, y: y * T + 12, a: rand(0, TAU), hp: Math.round(k.hp * grow()), max: Math.round(k.hp * grow()), st: 'patrol', see: 0, path: null, pi: 0, think: rand(0, 1), wait: rand(0, 3), step: rand(0, 9), cd: 0, wind: 0, stun: 0, last: null, lost: 0, groan: rand(1, 9), ph: rand(0, 4), dir: 0, sawHide: false, sus: 0, flash: 0, mark: 0 };
       G.zs.push(z); return z;
@@ -413,7 +427,7 @@
   /* ================= movement ================= */
   // Boards stop you and the dead. Scavengers know a way round.
   const boarded = (tx, ty) => { const m = G.m, i = ty * m.W + tx; if (m.shut[i]) return builtAt(tx, ty); return m.g[i] === 2 && m.doors[m.doorAt[i]].board > 0 ? m.doors[m.doorAt[i]] : null; };
-  function solid(x, y, o) { const tx = Math.floor(x / T), ty = Math.floor(y / T); if (!walk(G.m, tx, ty)) return true; if (o && o.name) return false; const b = boarded(tx, ty); return !!b && !(b.kind === 'gate' && !(o && o.kind)); }
+  function solid(x, y, o) { const tx = Math.floor(x / T), ty = Math.floor(y / T); if (!walk(G.m, tx, ty)) return true; if (o && o.kind && o.k && Logic.safe(G.m, tx, ty)) return true; if (o && o.name) return false; const b = boarded(tx, ty); return !!b && !(b.kind === 'gate' && !(o && o.kind)); }
   function push(o, dx, dy, r) {
     const h = r * 0.62, free = (x, y) => !solid(x - r, y - h, o) && !solid(x + r, y - h, o) && !solid(x - r, y + h, o) && !solid(x + r, y + h, o);
     let moved = false; const n = Math.max(1, Math.ceil(Math.max(Math.abs(dx), Math.abs(dy)) / 6));
@@ -480,7 +494,7 @@
     { const t = G.camp.find(n => n.who === 'ferro'), d = t ? hyp(t.x - p.x, t.y - p.y) : 99; if (d < 36 && best !== m.truck && !G.surv.some(s => kin(s) && (s.st === 'off' || s.st === 'down') && hyp(s.x - p.x, s.y - p.y) < d)) return { kind: 'ferro', o: t, label: rankReady() ? 'Ferro: rank up' : 'Ferro', icon: 'edge' }; }
     if (!best || best !== m.truck) for (const s of G.surv) { const d = hyp(s.x - p.x, s.y - p.y); if (kin(s)) { if (s.st === 'off' && d < 62) return { kind: 'wake', o: s, label: 'Wake the medic robot', icon: 'bandage' }; if (s.st === 'down' && d < 40) return { kind: 'revive', o: s, label: 'Help ' + s.name + ' up', icon: 'bandage' }; continue; } if (d < 32 && (d < bd || !best) && !G.zs.some(z => z.st === 'chase' && hyp(z.x - p.x, z.y - p.y) < 130)) return { kind: 'talk', o: s, label: s.st === 'follow' ? 'Wait here' : s.met ? 'Follow me' : 'Ask to join', icon: 'talk' }; }
     { const t = (m.stalls || []).find(n => hyp((n.x + 1.5) * T - p.x, (n.y + 1) * T - p.y) < 46); if (t && best !== m.truck && !G.surv.some(s => kin(s) && s.st === 'off' && hyp(s.x - p.x, s.y - p.y) < 62)) return { kind: 'trade', o: t, label: 'Market', icon: 'credit' }; }
-    { const t = G.camp.find(n => !n.sit && n.who !== 'ferro' && hyp(n.x - p.x, n.y - p.y) < 40); if (t && best !== m.truck && !G.zs.some(z => z.st === 'chase' && hyp(z.x - p.x, z.y - p.y) < 200)) return { kind: 'trade', o: t, label: 'Trade', icon: 'credit' }; }
+    { const t = G.camp.find(n => !n.sit && !n.gate && n.who !== 'ferro' && hyp(n.x - p.x, n.y - p.y) < 40); if (t && best !== m.truck && !G.zs.some(z => z.st === 'chase' && hyp(z.x - p.x, z.y - p.y) < 200)) return { kind: 'trade', o: t, label: 'Trade', icon: 'credit' }; }
     const d0 = doorNear(); if (d0 && d0.board > 0 && best !== m.truck && (!best || hyp(d0.x * T + 12 - p.x, d0.y * T + 12 - p.y) - 12 < bd)) return { kind: 'unboard', o: d0, label: 'Pull boards off', icon: 'wood' };
     const mine = best === m.truck ? null : homely(best ? bd : 34); if (mine) return mine;
     if (!best) return woodcut();
@@ -700,8 +714,16 @@
     const p = G.p; log('Dragged out!', 'bad'); p.x = p.back.x; p.y = p.back.y; p.hide = null; p.held = false; Sfx.play('scare'); p.inv = 0;
     hurtP(24, Math.atan2(p.y - z.y, p.x - z.x), 'Dragged out of hiding'); z.stun = 1; z.sawHide = false; p.inv = 1.1; chase(z); z.stun = 1;
   }
+  const inCity = o => { o = o || G.p; return Logic.safe(G.m, o.x / T, o.y / T); };
+  // People of the city, going about their evening. Only as many as you could meet.
+  function folk(dt) {
+    const p = G.p, m = G.m, L = G.folk || (G.folk = []); if (!m.world) return; const near = inCity() || Logic.safe(m, p.x / T, p.y / T - 14); for (let i = L.length - 1; i >= 0; i--) if (!near || hyp(L[i].x - p.x, L[i].y - p.y) > 23 * T) L.splice(i, 1); if (!near) return;
+    const spot = (x, y, r0, r1) => { for (let i = 0; i < 14; i++) { const a = rand(0, TAU), d = rand(r0, r1), X = Math.floor(x + Math.cos(a) * d), Y = Math.floor(y + Math.sin(a) * d); if (Logic.safe(m, X, Y) && walk(m, X, Y) && (m.gt[Y * m.W + X] === 2 || m.gt[Y * m.W + X] === 1 && i > 8)) return [X, Y]; } return null; };
+    if (L.length < 14) { const fresh = !L.length || G.t < (G.folkT || 0), s = spot(p.x / T, p.y / T, fresh ? 4 : 15, fresh ? 15 : 21); if (!G.folkT || !L.length) G.folkT = G.t + 1; if (s) L.push({ who: 'folk' + Math.floor(rand(0, 6)), k: { r: 6 }, x: s[0] * T + 12, y: s[1] * T + 12, a: rand(0, TAU), step: 0, ph: rand(0, 9), path: null, pi: 0, think: 0, wait: rand(0, 2), sp: rand(30, 42), say: '', sayT: 0, next: rand(6, 30), to: null }); }
+    for (const s of L) { s.sayT -= dt; s.next -= dt; if (s.next < 0) { s.next = rand(18, 40); if (hyp(s.x - p.x, s.y - p.y) < 130 && !L.some(q => q.sayT > 0)) say(s, pickOf(FOLK)); } if (s.wait > 0) { s.wait -= dt; continue; } if (!s.to) { s.to = spot(s.x / T, s.y / T, 6, 15); s.path = null; s.late = 14; if (!s.to) s.wait = 1; continue; } s.late -= dt; if (goTo(s, s.to[0] * T + 12, s.to[1] * T + 12, s.sp, dt) || s.late < 0) { s.to = null; s.wait = rand(0.3, 4); } }
+  }
   function updZ(z, dt) {
-    const p = G.p, k = z.k, d = hyp(p.x - z.x, p.y - z.y), a = Math.atan2(p.y - z.y, p.x - z.x), D = G.D, see = los(G.m, z.x, z.y, p.x, p.y);
+    const p = G.p, k = z.k, d = hyp(p.x - z.x, p.y - z.y), a = Math.atan2(p.y - z.y, p.x - z.x), D = G.D, see = !inCity() && los(G.m, z.x, z.y, p.x, p.y);
     z.flash -= dt; z.hurt = (z.hurt || 0) - dt; z.hit = (z.hit || 0) - dt; z.mark = Math.max(0, z.mark - dt * 0.8); z.groan -= dt; z.cd -= dt;
     if (z.groan < 0) { z.groan = rand(4, 11); play('groan', z.x, z.y, 0.8); }
     if (z.stun > 0) { z.stun -= dt; return; }
@@ -874,9 +896,9 @@
   // Night brings a horde and then hunters, more of them each time. Dawn clears the stragglers and puts supplies back.
   function calendar(dt) {
     const p = G.p, c = G.t % DAY;
-    if (!G.night && c > DUSK && c < DAWN) { G.night = true; G.hunt = 6; banner('Night ' + (G.nights + 1)); log('They hunt at night. Get inside and board the door.', 'bad'); }
+    if (!G.night && c > DUSK && c < DAWN) { G.night = true; G.hunt = 6; banner('Night ' + (G.nights + 1)); log(inCity() ? 'They hunt at night. Not in here: the gates hold.' : 'They hunt at night. Get inside and board the door.', inCity() ? 'good' : 'bad'); }
     if (G.night && !G.dark && G.m.world && G.nights + 1 >= G.off && c > DUSK + 14) blackout();
-    if (G.night && c < DAWN && (G.hunt -= dt) < 0) { G.hunt = Math.max(4, 13 - G.nights * 2); if (G.zs.length < G.cap + 4 + G.nights * 3) { const z = spawn(Math.random() < 0.15 + G.nights * 0.07 ? 'runner' : G.nights && Math.random() < 0.05 + G.nights * 0.03 ? 'hulk' : 'walker', 14); if (z) { z.st = 'look'; z.sus = 25; z.wait = 0; z.last = { x: p.x, y: p.y }; } } }
+    if (G.night && !inCity() && c < DAWN && (G.hunt -= dt) < 0) { G.hunt = Math.max(4, 13 - G.nights * 2); if (G.zs.length < G.cap + 4 + G.nights * 3) { const z = spawn(Math.random() < 0.15 + G.nights * 0.07 ? 'runner' : G.nights && Math.random() < 0.05 + G.nights * 0.03 ? 'hulk' : 'walker', 14); if (z) { z.st = 'look'; z.sus = 25; z.wait = 0; z.last = { x: p.x, y: p.y }; } } }
     if (G.night && c >= DAWN) {
       G.night = false; G.nights++; spoil(); G.caught = {}; G.horde = 0; for (const z of G.zs.slice()) if (G.zs.length > G.base + G.nights && z.st !== 'chase' && hyp(z.x - p.x, z.y - p.y) > 330) G.zs.splice(G.zs.indexOf(z), 1);
       for (const k in G.left) G.left[k] = Math.min(Math.round(crowd(k) * 2.4), G.left[k] + Math.round(crowd(k) * 0.7)); if (G.m.world) { G.wx = Math.random() < 0.3 ? 'rain' : 'clear'; if (G.nights === 3) log('The taps have run dry. Ponds and bottles only now.', 'bad'); } for (const o of G.m.props) if (o.search && o.done && Math.random() < 0.5) o.done = false; let n = 3 + Math.round(G.m.houses.length / 2); while (n--) { const r = pickOf(G.m.rooms), q = wander({ x: r.cx * T + 12, y: r.cy * T + 12 }, 2); G.items.push({ type: pickOf(['food', 'food', 'water', 'water', 'wood', 'wood', 'bandage', 'rag', 'nails', 'nails', 'pills', 'scrap', 'potato', 'onion']), x: q.x, y: q.y }); }
@@ -900,16 +922,17 @@
     }
     for (let i = G.turning.length - 1; i >= 0; i--) { const q = G.turning[i]; q.t -= dt; if (q.t < 0) { G.turning.splice(i, 1); const z = spawn('walker', 7); if (z) { z.x = q.x; z.y = q.y; z.wait = 2; } } }
     for (const h of m.houses) if (h.lit) for (const d of m.doors) if (d.x === h.doorAt.x && d.y === h.doorAt.y && !(d.board > 0)) d.hold = 9;
+    folk(dt);
     for (const n of G.camp) {
-      n.sayT -= dt; n.cool -= dt; n.next -= dt; let t = null, b = 150; for (const z of G.zs) { const d = hyp(z.x - n.x, z.y - n.y); if (d < b && los(m, n.x, n.y, z.x, z.y)) { b = d; t = z; } }
-      if (t && !G.alarm) { G.alarm = 14; say(n, pickOf(['On your feet! They found us!', 'Dead at the fire line!', 'Here they come!'])); }
-      if (t && n.ammo > 0) { n.aim = Math.atan2(t.y - n.y, t.x - n.x); if (n.cool <= 0) { n.cool = 1.5; n.ammo--; play('shot', n.x, n.y); G.shots.push({ x: n.x, y: n.y, x2: t.x, y2: t.y, t: 0 }); hurtZ(t, 45, n.aim, false, n); if (!n.ammo) say(n, 'That was my last round!'); } }
-      if (n.next < 0) { n.next = rand(9, 16); if (near < 170 && !t && !G.camp.some(q => q.sayT > 0)) say(n, pickOf(n.who === 'ferro' ? FERRO : G.camp.lines)); }
+      n.sayT -= dt; n.cool -= dt; n.next -= dt; let t = null, b = n.gate ? 235 : 150; if (!n.keeper) for (const z of G.zs) { const d = hyp(z.x - n.x, z.y - n.y); if (d < b && los(m, n.x, n.y, z.x, z.y)) { b = d; t = z; } }
+      if (t && !G.alarm && !n.gate) { G.alarm = 14; say(n, pickOf(['On your feet! They found us!', 'Dead at the fire line!', 'Here they come!'])); }
+      if (t && n.ammo > 0) { n.aim = Math.atan2(t.y - n.y, t.x - n.x); if (n.cool <= 0) { n.cool = n.gate ? 0.9 : 1.5; n.ammo--; play('shot', n.x, n.y); G.shots.push({ x: n.x, y: n.y, x2: t.x, y2: t.y, t: 0 }); hurtZ(t, n.gate ? 70 : 45, n.aim, false, n); if (!n.ammo) say(n, 'That was my last round!'); } }
+      if (n.next < 0) { n.next = rand(9, 16); if (near < 170 && !t && !G.camp.some(q => q.sayT > 0)) say(n, pickOf(n.who === 'ferro' ? FERRO : n.gate ? SENTRY : n.keeper ? KEEPER : G.camp.lines)); }
     }
     if (G.alarm) G.alarm = Math.max(0, G.alarm - dt);
     // Every evening a whole crowd walks the main road from one end to the other.
-    if (!G.horde && G.day < 0.28 && G.t % DAY < DAWN) {
-      const px = p.x / T, py = p.y / T, rd = m.roads.filter(q => px > q.x0 - 20 && px < q.x1 + 20).sort((a, b) => Math.abs(a.y - py) - Math.abs(b.y - py))[0] || m.roads[0], x0 = Math.round(Math.max(rd.x0, px - 42)), x1 = Math.round(Math.min(rd.x1, px + 42)), y = rd.y + 1, west = px > (x0 + x1) / 2;
+    if (!G.horde && !inCity() && G.day < 0.28 && G.t % DAY < DAWN) {
+      const px = p.x / T, py = p.y / T, rd = m.roads.filter(q => !Logic.safe(m, (q.x0 + q.x1) / 2, q.y) && px > q.x0 - 20 && px < q.x1 + 20).sort((a, b) => Math.abs(a.y - py) - Math.abs(b.y - py))[0] || m.roads[0], x0 = Math.round(Math.max(rd.x0, px - 42)), x1 = Math.round(Math.min(rd.x1, px + 42)), y = rd.y + 1, west = px > (x0 + x1) / 2;
       G.horde = 1; banner('A horde'); log('Dozens of feet on the road. Hide.', 'bad'); Sfx.play('roar');
       for (let i = 0; i < Math.min(16, 9 + G.nights * 2); i++) { const z = spawn('walker', 10); if (!z) continue; let gx = (west ? x0 : x1) + (west ? 1 : -1) * (i % 3), gy = y + (i * 2) % 4; if (!walk(m, gx, gy)) { gx += west ? 2 : -2; } z.x = gx * T + 12; z.y = gy * T + 12; z.wait = 0; z.horde = { x: (west ? x1 : x0) * T + 12, y: (y + i % 4) * T + 12 }; }
     }
@@ -996,7 +1019,7 @@
     const [hx, hy] = WD.project(p.x, p.y, 2.05);
     if (p.busy && p.busy.kind === 'fish') line3(p, t); else if (p.busy) { const q = p.busy.t / p.busy.need; A.box(ctx, '#0a0809', hx - 17, hy - 6, 34, 6); A.box(ctx, '#d8a94a', hx - 16, hy - 5, 32 * q, 4); }
     ctx.font = '15px Jersey, monospace'; ctx.textAlign = 'center';
-    for (const n of G.camp.concat(G.surv)) if (n.sayT > 0 && !n.ride && mode !== 'menu' && (n.ammo !== undefined || los(m, p.x, p.y, n.x, n.y))) { const [x, y] = WD.project(n.x, n.y, n.sit ? 1.6 : 2.1); ctx.globalAlpha = Math.min(1, n.sayT * 2); text3(n.say, clamp(x, 90, VW - 90), y, '#f2cf7a'); ctx.globalAlpha = 1; }
+    for (const n of G.camp.concat(G.surv, G.folk || [])) if (n.sayT > 0 && !n.ride && mode !== 'menu' && (n.ammo !== undefined || los(m, p.x, p.y, n.x, n.y))) { const [x, y] = WD.project(n.x, n.y, n.sit ? 1.6 : 2.1); ctx.globalAlpha = Math.min(1, n.sayT * 2); text3(n.say, clamp(x, 90, VW - 90), y, '#f2cf7a'); ctx.globalAlpha = 1; }
     for (const n of G.nums) { const [x, y] = WD.project(n.x, n.y + 30, 1.8); ctx.globalAlpha = Math.min(1, (0.9 - n.t) * 3); text3(n.s, x, Math.round(y - n.t * 22), n.c); ctx.globalAlpha = 1; }
     const g = G.aimAt; if (g && !p.hide && hyp(g.x - p.x, g.y - p.y) > 80) { const a = WD.project(p.x, p.y, 0.05), d = hyp(g.x - p.x, g.y - p.y), b = WD.project(p.x + (g.x - p.x) / d * 46, p.y + (g.y - p.y) / d * 46, 0.05), an = Math.atan2(b[1] - a[1], b[0] - a[0]); ctx.save(); ctx.translate(b[0], b[1]); ctx.rotate(an); ctx.fillStyle = '#0a0809'; ctx.beginPath(); ctx.moveTo(8, 0); ctx.lineTo(-5, -6); ctx.lineTo(-5, 6); ctx.fill(); ctx.fillStyle = '#f0c050'; ctx.beginPath(); ctx.moveTo(6, 0); ctx.lineTo(-3, -4); ctx.lineTo(-3, 4); ctx.fill(); ctx.restore(); }
     $('#hurt').style.opacity = Math.max(G.flash * 0.9, p.hp < 30 ? 0.35 + Math.sin(t * 4) * 0.1 : 0);
@@ -1227,11 +1250,13 @@ function partIcons() { const f = $('#parts'); f.textContent = ''; for (const k o
     { const M = Bot.MARKET[G.zone], on = offers(), mine = p.gear.map((id, i) => [id, i]).filter(q => isPart(q[0])), part = id => RARE[GEAR[id].tier] + '. ' + PSLOT[GEAR[id].slot].replace('Robot ', '').replace(/^./, c => c.toUpperCase()) + '. ';
       title(L, 'Buy parts'); for (const id of on) { const c = Bot.ask(id, G.zone), b = row(GEAR[id].name + ', ' + c + ' credits', part(id) + GEAR[id].say + (M.made(GEAR[id]) ? ' Cheap here.' : ''), () => { const t = buyPart(id); again(t && t + ' ' + wallet()); }); b.disabled = p.credits < c; b.prepend(pic(id)); } if (!on.length) row('Shelf empty', 'New parts come in at dawn. Other districts sell other parts.').disabled = true;
       if (mine.length) title(L, 'Sell parts'); for (const [id, i] of mine) { const c = Bot.bid(id, G.zone), b = row(GEAR[id].name, 'Sell it for ' + c + (M.made(GEAR[id]) ? ' credits. Made here, so it pays less.' : ' credits. Hard to get here, so it pays more.'), () => { sellPart(i); again('Sold for ' + c + ' credits. ' + wallet()); }); b.prepend(pic(id)); } }
-    const old = Object.keys(RELIC).filter(k => p[k]); title(L, 'Sell old-world things'); if (old.length) { const t = old.reduce((n, k) => n + p[k] * Bot.price(k, G.zone), 0), b = row('Sell every old-world thing', 'For ' + t + ' credits.', () => { for (const k of old) sell(k, true); again('Sold for ' + t + ' credits. ' + wallet()); }); b.prepend(pic('credit')); b.classList.add('on'); }
-    for (const k of old.concat(Object.keys(Bot.BUY).filter(k => p[k]))) { const c = Bot.price(k, G.zone), b = row((k === 'ammo' ? 'Bullet' : STUFF[k][0]) + ' (' + p[k] + ')', 'Sell one for ' + c + (k === w ? ' credits. They want this.' : ' credits.'), () => { sell(k); again(); }); b.prepend(pic(k === 'ammo' ? 'pistol' : k)); }
+    const old = Object.keys(RELIC).filter(k => p[k]); title(L, 'Sell old-world things'); if (old.length) { const t = old.reduce((n, k) => n + p[k] * pays(k), 0), b = row('Sell every old-world thing', 'For ' + t + ' credits.', () => { for (const k of old) sell(k, true); again('Sold for ' + t + ' credits. ' + wallet()); }); b.prepend(pic('credit')); b.classList.add('on'); }
+    { const any = inCity() ? p.gear.map((id, i) => [id, i]).filter(q => !isPart(q[0])) : []; if (any.length) title(L, 'Sell gear'); for (const [id, i] of any) { const b = row(GEAR[id].name, 'Sell it for ' + gearBid(id) + ' credits.', () => { const c = sellGear(i); again('Sold for ' + c + ' credits. ' + wallet()); }); b.prepend(pic(id)); } if (inCity()) title(L, 'Sell anything'); }
+    for (const k of old.concat(Object.keys(inCity() ? STUFF : Bot.BUY).concat(inCity() ? ['ammo'] : []).filter(k => p[k] && !RELIC[k]))) { const c = pays(k), b = row((k === 'ammo' ? 'Bullet' : STUFF[k][0]) + ' (' + p[k] + ')', 'Sell one for ' + c + (k === w ? ' credits. They want this.' : ' credits.'), () => { sell(k); again(); }); b.prepend(pic(k === 'ammo' ? 'pistol' : k)); }
     if (!L.querySelector('button')) row('Nothing to sell', 'Old-world things lie in the ruins. Search the houses.');
     title(L, 'Buy supplies');
-    for (const k in Bot.BUY) { const b = row((k === 'ammo' ? 'Bullet' : STUFF[k][0]) + ', ' + Bot.BUY[k] + ' credits', left(k) > 0 ? 'You have ' + p[k] + '. ' + left(k) + ' left today.' : 'Sold out until tomorrow.', () => { const t = buy(k); again(t && t + ' ' + wallet()); }); b.disabled = p.credits < Bot.BUY[k] || left(k) < 1; b.prepend(pic(k === 'ammo' ? 'pistol' : k)); }
+    if (inCity()) for (const id in SHOP) { const b = row(GEAR[id].name + ', ' + SHOP[id] + ' credits', G.bought['gear' + id] ? 'Sold out until tomorrow.' : GEAR[id].say, () => { const t = buyGear(id); again(t && t + ' ' + wallet()); }); b.disabled = p.credits < SHOP[id] || !!G.bought['gear' + id]; b.prepend(pic(id)); }
+    for (const k in goods()) { const b = row((k === 'ammo' ? 'Bullet' : STUFF[k][0]) + ', ' + goods()[k] + ' credits', left(k) > 0 ? 'You have ' + p[k] + '. ' + left(k) + ' left today.' : 'Sold out until tomorrow.', () => { const t = buy(k); again(t && t + ' ' + wallet()); }); b.disabled = p.credits < goods()[k] || left(k) < 1; b.prepend(pic(k === 'ammo' ? 'pistol' : k)); }
   }
   // A storage box: tap a thing to move it across.
   const spec0 = b => b.kind === 'box' ? HOLD : spec(b).hold, inBox = b => b.gear.length + Object.keys(b.store).reduce((n, k) => n + (SMALL[k] ? 0 : b.store[k]), 0);
@@ -1342,5 +1367,5 @@ function partIcons() { const f = $('#parts'); f.textContent = ''; for (const k o
     else if (mode === 'end') draw();
   }
   A.ready.then(() => { resize(); Sfx.mute(muted); menu(); requestAnimationFrame(frame); });
-  window.Rotward = { RANKS, rankUp, rankReady, overdrive, medicBot, surge, breakUp, swapPart, offers, sellPart, buyPart, fit, fitted, sell, buy, mate, partner, KIND, who, JOB, TRAIT, hurtP, blackout, spoil, home, autos, getIn, heal, setLevel(k) { level = k; }, set solo(v) { solo = v; }, save, saved, GEAR, MAKE, COOK, BUILD, STUFF, make, getOut, eat, drink, startPlan, place, setUp, takeDown, target, openBag, shutBag, set yaw(v) { yaw = v; }, set flat(v) { use3d = !v; }, set sky(v) { forceSky = v; }, get G() { return G; }, get mode() { return mode; }, newGame, update, draw, fire, hurtZ, keys, spawn, DIFF };
+  window.Rotward = { inCity, buyGear, sellGear, RANKS, rankUp, rankReady, overdrive, medicBot, surge, breakUp, swapPart, offers, sellPart, buyPart, fit, fitted, sell, buy, mate, partner, KIND, who, JOB, TRAIT, hurtP, blackout, spoil, home, autos, getIn, heal, setLevel(k) { level = k; }, set solo(v) { solo = v; }, save, saved, GEAR, MAKE, COOK, BUILD, STUFF, make, getOut, eat, drink, startPlan, place, setUp, takeDown, target, openBag, shutBag, set yaw(v) { yaw = v; }, set flat(v) { use3d = !v; }, set sky(v) { forceSky = v; }, get G() { return G; }, get mode() { return mode; }, newGame, update, draw, fire, hurtZ, keys, spawn, DIFF };
 })();

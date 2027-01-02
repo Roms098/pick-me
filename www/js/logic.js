@@ -267,6 +267,8 @@
     for (const z of m.zones) { const d = Math.max(z.x - x, x - z.x - z.w, z.y - y, y - z.y - z.h, 0), w = Math.pow(Math.max(0, 1 - d / (GAP + 1)), 2); if (w <= 0) continue; n += w; for (let i = 0; i < 3; i++) c[i] += THEME[z.kind].ground[i] * w; }
     return n ? c.map(v => v / n) : [1, 1, 1];
   }
+  // Inside the walls of the Neon District no dead thing gets.
+  function safe(m, x, y) { const z = m.zones && (m.haven || (m.haven = m.zones.find(k => k.kind === 'city'))); return !!z && x >= z.x && x < z.x + z.w && y >= z.y && y < z.y + z.h; }
   // A wall round every district. Every street keeps a wide open gate, long stretches have a gap someone blew through, and nothing that could be reached before is cut off.
   function fence(m) {
     const W = m.W, H = m.H, I = (x, y) => y * W + x, R = rng(m.seed + 9091), lie = new Set(m.items.map(o => I(Math.floor(o.x / T), Math.floor(o.y / T)))), before = flood(m, m.start.cx, m.start.cy), { x: tx, y: ty, w: tw, h: th } = m.truck; m.fence = []; m.gates = []; m.wallAt = new Uint8Array(W * H);
@@ -275,7 +277,7 @@
       if (at < 2 || at > (v ? W : H) - 3) continue; const cell = i => v ? I(at, i) : I(i, at), open = new Uint8Array((v ? H : W) + 4), lo = Math.max(a, 2), hi = Math.min(b, (v ? H : W) - 2);
       for (let i = lo; i < hi; i++) if (street(cell(i))) { let j = i; while (j < hi && street(cell(j))) j++; const g0 = Math.max(lo, i - 1), g1 = Math.min(hi, j + 1), last = m.gates[m.gates.length - 1]; if (j - i < 2) { i = j; continue; } if (last && last.zone === z.kind && last.v === v && last.at === at && g0 - last.b < 4) last.b = g1; else m.gates.push({ zone: z.kind, v, at, a: g0, b: g1 }); i = j; }
       const mine = m.gates.filter(g => g.zone === z.kind && g.v === v && g.at === at); for (const g of mine) for (let i = g.a; i < g.b; i++) open[i] = 1;
-      for (let i = lo, run = 0; i <= hi; i++) { if (i < hi && !open[i]) { run++; continue; } if (run > 24) { const k = i - run + 8 + Math.floor(R() * (run - 17)); open[k] = open[k + 1] = 1; } run = 0; }
+      for (let i = lo, run = 0; i <= hi; i++) { if (i < hi && !open[i]) { run++; continue; } if (run > 24 && z.kind !== 'city') { const k = i - run + 8 + Math.floor(R() * (run - 17)); open[k] = open[k + 1] = 1; } run = 0; }
       for (let i = lo; i < hi; i++) { const c = cell(i), x = v ? at : i, y = v ? i : at; if (open[i] || m.g[c] !== FLOOR || m.gt[c] === INDOOR || m.block[c] || lie.has(c) || Math.hypot(x - m.start.cx, y - m.start.cy) < 3 || x >= tx - 2 && x < tx + tw + 2 && y >= ty - 2 && y < ty + th + 2 || [1, -1, W, -W].some(d => m.g[c + d] === DOOR)) continue; if (m.wallAt[c]) continue; m.wallAt[c] = 1; m.g[c] = WALL; m.fence.push({ x, y, v, zone: z.kind }); }
     }
     // Whatever the walls closed off opens again, one breach at a time.
@@ -359,6 +361,6 @@
     return (1 - o.dist / range) * 3 + 0.5;
   }
 
-  const api = { highrise, fence, hue, THEME, T, WALL, FLOOR, DOOR, PROPS, MAPS, rng, generateTown, generateWorld, roomy, zoneAt, GROUND: { GRASS, ROAD, WALK, DIRT, INDOOR }, flood, findPath, walk, opaque, los, ray, noticeRate };
+  const api = { highrise, fence, safe, hue, THEME, T, WALL, FLOOR, DOOR, PROPS, MAPS, rng, generateTown, generateWorld, roomy, zoneAt, GROUND: { GRASS, ROAD, WALK, DIRT, INDOOR }, flood, findPath, walk, opaque, los, ray, noticeRate };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Logic = api;
 })(typeof window !== 'undefined' ? window : globalThis);
