@@ -1,6 +1,6 @@
 # Rotward
 
-A pixelated 3D cyberpunk zombie survival game for the browser. You are a robot built from scrap. Search a ruined metropolis for old-world things, sell them for credits at the markets, swap in better parts (50 of them) and upgrade, with a technomancer partner and a medic robot beside you. Ruined high-rises can be entered and searched upstairs. Last as many nights as you can, or repair the red hauler and drive out. One city of six districts, laid out afresh every run. No build step, no network. If 3D is not available it falls back to 2D.
+A pixelated 3D cyberpunk zombie survival game for the browser. You are a robot built from scrap. Search a ruined metropolis for old-world things, sell them for credits at the markets, swap in better parts (54 of them) and upgrade, with a technomancer partner and a medic robot beside you. Ruined high-rises can be entered and searched upstairs. Last as many nights as you can, or repair the red hauler and drive out. One city of six districts, laid out afresh every run. No build step, no network. If 3D is not available it falls back to 2D.
 
 **Play:** open `www/index.html`.
 
@@ -47,6 +47,8 @@ node tools/props.js
 **Regenerate the 3D models and textures** (Blender 4, Python with numpy and Pillow, and a copy of MakeHuman's data; `W` is an empty work folder): run `fetch.py` and `plants.py` in `W`, then `people.py`, `car.py`, `props.py` and `pack.py` from `tools/assets/`. Each file says how at the top. The results are `www/js/models.js` and `www/js/surfaces.js`.
 
 **The Neon District** is a safe trading city: walled, two guards on every gate, no dead inside. Its stalls sell more than the other markets and buy anything you carry, worn gear included.
+
+**The android:** four advanced parts (head, body, arms, legs) that look like a person. The Neon District sells one a day; now and then one turns up in the ruins. Wear all four and you hit harder, take less, use less power, and your blows jump to one more.
 
 **Small map:** the round map shows streets, stalls (gold), people (green), fires (orange), the hauler (red square) and your next goal. The dead appear on it only while you can see them or they are after you. Tap it for the whole map. Hold the big attack button to keep swinging.
 

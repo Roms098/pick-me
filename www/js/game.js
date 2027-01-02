@@ -301,12 +301,12 @@
   }
   const freeParts = () => freeGear().filter(isPart);
   // Common parts turn up six times as often as the best ones.
-  function rarePart(a) { const w = a.map(k => [0, 6, 3, 1][GEAR[k].tier]); let t = Math.random() * w.reduce((n, q) => n + q, 0); for (let i = 0; i < a.length; i++) if ((t -= w[i]) < 0) return a[i]; return a[0]; }
+  function rarePart(a) { const w = a.map(k => [0, 6, 3, 1, 0.4][GEAR[k].tier]); let t = Math.random() * w.reduce((n, q) => n + q, 0); for (let i = 0; i < a.length; i++) if ((t -= w[i]) < 0) return a[i]; return a[0]; }
   const rareGear = () => { const a = freeGear(), x = a.filter(isPart), y = a.filter(k => !isPart(k)); return x.length && (Math.random() < 0.55 || !y.length) ? rarePart(x) : pickOf(y); };
   const dropPart = z => { const k = rarePart(freeParts()); if (k) G.items.push({ type: 'gear', part: k, x: z.x, y: z.y, rest: 0.4 }); };
   // A part you do not need is still worth something.
-  const junk = id => { const t = GEAR[id].tier; return { scrap: t + 1, chip: [0, 1, 2, 4][t], core: t > 2 ? 1 : 0 }; }, RARE = ['', 'Common', 'Rare', 'Old-world'];
-  function breakUp(i) { const p = G.p, id = p.gear[i]; if (!isPart(id)) return; p.gear.splice(i, 1); const J = junk(id); for (const k in J) p[k] += J[k]; Sfx.play('hammer'); log('You take the ' + GEAR[id].name.toLowerCase() + ' to pieces: ' + J.scrap + ' scrap, ' + J.chip + (J.chip > 1 ? ' chips' : ' chip') + (J.core ? ' and a core.' : '.'), 'good'); }
+  const junk = id => { const t = GEAR[id].tier; return { scrap: t + 1, chip: [0, 1, 2, 4, 7][t], core: t > 2 ? t - 2 : 0 }; }, RARE = ['', 'Common', 'Rare', 'Old-world', 'Advanced'];
+  function breakUp(i) { const p = G.p, id = p.gear[i]; if (!isPart(id)) return; p.gear.splice(i, 1); const J = junk(id); for (const k in J) p[k] += J[k]; Sfx.play('hammer'); log('You take the ' + GEAR[id].name.toLowerCase() + ' to pieces: ' + J.scrap + ' scrap, ' + J.chip + (J.chip > 1 ? ' chips' : ' chip') + (J.core > 1 ? ' and ' + J.core + ' cores.' : J.core ? ' and a core.' : '.'), 'good'); }
   function swapPart(i) { const p = G.p, id = p.gear[i], s = GEAR[id].slot, old = p.wear[s]; p.gear.splice(i, 1); if (old) p.gear.push(old); p.wear[s] = id; Sfx.play('up'); save(); }
   // What the market here has on its shelf today, less what you have bought or already own.
   const offers = () => { const own = freeParts(); return Bot.shelf(G.zone, Logic.rng(G.m.seed + G.nights * 977 + Object.keys(LV).indexOf(G.zone) * 131 + 5)).filter(id => own.includes(id) && !G.bought['part' + id]); };
@@ -402,6 +402,8 @@
     A.splat(G.fg, x, y, 0.5 + n / 30, 0.95, G.m); G.floorDirty = true;
     for (let i = 0; i < n; i++) { const b = a === undefined ? rand(0, TAU) : a + rand(-0.7, 0.7), s = rand(20, 130); G.fx.push({ x, y, z: rand(6, 16), vx: Math.cos(b) * s, vy: Math.sin(b) * s * 0.8, vz: rand(10, 70), t: 0, c: pickOf(['#a5131f', '#7c0d16', '#d1222f']), s: rand(1, 3) | 0 }); }
   }
+  // Four advanced parts make a whole android. Said once, the moment the last one clicks in.
+  function complete() { const p = G.p, on = Bot.whole(p.wear); if (on && !p.whole) { banner('Android'); log('The last part clicks in. Somebody built this to be a person. You hit harder, take less, and the current jumps.', 'good'); G.fx.push({ surge: 40, x: p.x, y: p.y, t: 0 }); } p.whole = on; }
   function hurtZ(z, dmg, a, sneak, by) {
     z.hp -= dmg; z.flash = 0.1; if (by && by.fire) z.st = z.st === 'patrol' ? 'look' : z.st; z.stun = Math.max(z.stun, by && by.fire ? 0 : z.k.big ? 0.08 : !by && G.p.swing > 0 && GEAR[G.p.wear.hand].stun || 0.38); if (!z.k.big) z.wind = 0; z.hurt = 0.28;
     if (!by || !by.fire) push(z, Math.cos(a) * (z.k.big ? 2 : 8), Math.sin(a) * (z.k.big ? 2 : 8), z.k.r);
@@ -640,7 +642,7 @@
     if (stick.id !== null) { mx = stick.dx; my = stick.dy; run = stick.run; }
     else { mx = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0); my = (keys.KeyS || keys.ArrowDown ? 1 : 0) - (keys.KeyW || keys.ArrowUp ? 1 : 0); run = !!(keys.ShiftLeft || keys.ShiftRight); }
     if (yaw) { const c = Math.cos(yaw), s = Math.sin(yaw); [mx, my] = [mx * c + my * s, my * c - mx * s]; }
-    p.surge = Math.max(0, p.surge - dt); if (p.over > 0) { p.over = Math.max(0, p.over - dt); p.st = Math.max(p.st, 60); if (!p.over) log('The glow fades. Hits will fill it again.'); } else if (!p.moving && (G.m.fires || []).some(f => hyp(f.x * T + 12 - p.x, f.y * T + 12 - p.y) < 70)) stoke(dt * 3); { const q = gives('mend'); if (q && p.hp > 0 && p.hp < 100) p.hp = Math.min(100, p.hp + q * dt); } if (p.up.core && G.danger < 0.2 && p.hp < 100 && p.hp > 0) p.hp = Math.min(100, p.hp + dt * 0.25 * p.up.core);
+    complete(); p.surge = Math.max(0, p.surge - dt); if (p.over > 0) { p.over = Math.max(0, p.over - dt); p.st = Math.max(p.st, 60); if (!p.over) log('The glow fades. Hits will fill it again.'); } else if (!p.moving && (G.m.fires || []).some(f => hyp(f.x * T + 12 - p.x, f.y * T + 12 - p.y) < 70)) stoke(dt * 3); { const q = gives('mend'); if (q && p.hp > 0 && p.hp < 100) p.hp = Math.min(100, p.hp + q * dt); } if (p.up.core && G.danger < 0.2 && p.hp < 100 && p.hp > 0) p.hp = Math.min(100, p.hp + dt * 0.25 * p.up.core);
     const mag = hyp(mx, my); p.moving = false; p.loud = 0; needs(p, dt, run && mag > 0.15); if (G.over) return;
     if (p.drive) { drive(dt, mx, my, mag); return; }
     if (p.sleep) { p.rest = Math.min(100, p.rest + dt * 1.05); p.st = 100; if (p.rest >= 100) { p.sleep = false; log('You start up with a clear head.', 'good'); } else if (mag > 0.15 || G.zs.some(z => hyp(z.x - p.x, z.y - p.y) < (z.st === 'chase' ? 190 : 80)) || G.m.doors.some(d => d.board > 0 && d.hit > G.t - 1 && hyp(d.x * T - p.x, d.y * T - p.y) < 260)) { p.sleep = false; G.shake = 3; log('Something wakes you.', 'bad'); } return; }
