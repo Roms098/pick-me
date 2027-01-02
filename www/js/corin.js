@@ -13,8 +13,14 @@
     put('brow', turn, up + (mood < 0 ? 3 : mood > 0 ? -5 : 0) - (talk ? 1.5 * S(t * 2.3) : 0), roll); const m = talk ? max(0, 0.45 + 0.35 * S(t * 15) + 0.3 * S(t * 9.3 + 1)) : 0; if (m > 0.16) put('talk', turn, up, roll, m, 318); else put('lips', turn, up, roll);
     put('lock', turn * 0.5, up, roll + (roll - lag) * -0.8); put('hair', turn * 0.55, up, roll); q.setTransform(1, 0, 0, 1, 0, 0); return true;
   }
-  // The face alone, for the 3D head: eyes, brows and mouth, with nose and plaster lifted off the skin by how far they differ from it.
-  const mask = document.createElement('canvas'); mask.width = FACE.w; mask.height = FACE.h;
-  const painted = face.decode().then(() => { const q = mask.getContext('2d', { willReadFrequently: true }), put = n => { const [x, y, w, h, X, Y] = FACE.at[n]; q.drawImage(face, x, y, w, h, X, Y, w, h); }; put('head'); const d = q.getImageData(0, 0, mask.width, mask.height), a = d.data, at = (235 * mask.width + 245) * 4, K = [a[at], a[at + 1], a[at + 2]]; for (let i = 0; i < a.length; i += 4) { const x = i / 4 % mask.width, y = floor(i / 4 / mask.width), here = x > 226 && x < 264 && y > 286 && y < 312 || x > 284 && x < 338 && y > 276 && y < 330 && (x - 245) / 92 + Math.max(0, y - 300) / 90 < 1 || x > 232 && x < 262 && y > 334 && y < 350, e = Math.abs(a[i] - K[0]) + Math.abs(a[i + 1] - K[1]) + Math.abs(a[i + 2] - K[2]); a[i + 3] = here ? max(0, min(255, (e - 16) * 7)) : 0; } q.putImageData(d, 0, 0); for (const n of ['white', 'iris', 'open', 'brow', 'lips']) put(n); }).catch(() => {});
-  window.Corin = { like, bust, mask, painted, get ok() { return ready(face); } };
+  // The face for the 3D head, in three pictures side by side: eyes open, half shut, shut; mouth closed, half open, open. Any eyes go with any mouth. What is plain skin is left out, so the head keeps its own colour there.
+  const mask = document.createElement('canvas'); mask.width = FACE.w * 3; mask.height = FACE.h;
+  const painted = face.decode().then(() => {
+    const q = mask.getContext('2d', { willReadFrequently: true }); q.imageSmoothingQuality = 'high'; for (let n = 0; n < 3; n++) { const o = n * FACE.w, put = (k, sy, cy) => { const [x, y, w, h, X, Y] = FACE.at[k]; q.setTransform(1, 0, 0, 1, o, 0); if (sy) { q.translate(0, cy); q.scale(1, sy); q.translate(0, -cy); } q.drawImage(face, x, y, w, h, X, Y, w, h); q.setTransform(1, 0, 0, 1, 0, 0); };
+      put('head'); const d = q.getImageData(o, 0, FACE.w, FACE.h), a = d.data, at = (235 * FACE.w + 245) * 4, K = [a[at], a[at + 1], a[at + 2]]; for (let i = 0; i < a.length; i += 4) { const x = i / 4 % FACE.w, y = floor(i / 4 / FACE.w), here = x > 226 && x < 264 && y > 286 && y < 312 || x > 284 && x < 338 && y > 276 && y < 330 && (x - 245) / 92 + max(0, y - 300) / 90 < 1 || x > 232 && x < 262 && y > 334 && y < 350, e = Math.abs(a[i] - K[0]) + Math.abs(a[i + 1] - K[1]) + Math.abs(a[i + 2] - K[2]); a[i + 3] = here ? max(0, min(255, (e - 16) * 7)) : 0; } q.putImageData(d, o, 0);
+      if (n < 2) for (const k of ['white', 'iris', 'open']) put(k, n ? 0.5 : 0, 247); else put('shut'); put('brow'); if (n) put('talk', n === 1 ? 0.45 : 0.85, 318); else put('lips'); }
+  }).catch(() => {});
+  // Which picture of the eyes and of the mouth to show now.
+  const looks = (t, talk) => { const e = lid(t), m = talk ? 0.45 + 0.35 * S(t * 15) + 0.3 * S(t * 9.3 + 1) : 0; return [e > 0.7 ? 0 : e > 0.3 ? 1 : 2, m > 0.6 ? 2 : m > 0.25 ? 1 : 0]; };
+  window.Corin = { like, bust, mask, painted, face, looks, get ok() { return ready(face); } };
 })();
