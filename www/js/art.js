@@ -24,7 +24,7 @@
   const BLOOD = '#8e1018', BLOOD2 = '#5d0a10', BRIGHT = '#c31826';
   /* ---------- characters: frames baked from the skeleton rig (tools/rig.js) ---------- */
   const pics = {}, px = {}, loadPics = Object.keys(window.Surfaces || {}).map(k => new Promise((ok, no) => { const im = new Image(); im.onload = () => { pics[k] = im; if (k.startsWith('g_')) { const [c, g] = cv(im.width, im.height); g.drawImage(im, 0, 0); px[k] = new Uint32Array(g.getImageData(0, 0, c.width, c.height).data.buffer); } ok(); }; im.onerror = no; im.src = Surfaces[k]; }));
-  const rigs = {}, ready = Promise.all(loadPics.concat(Object.keys(Sprites.sheets).map(k => new Promise((ok, no) => {
+  const rigs = {}, ready = Promise.all(loadPics.concat(new Promise(ok => { const im = new Image(); im.onload = () => { Object.keys(window.Robot.PART).forEach((id, n) => { const [c, g] = cv(32, 32); g.drawImage(im, -(n % 10) * 32, -Math.floor(n / 10) * 32); icons[id] = c; }); ok(); }; im.onerror = ok; im.src = window.PARTSHEET || 'data:,'; }), Object.keys(Sprites.sheets).map(k => new Promise((ok, no) => {
     const im = new Image(), M = Sprites.meta[k];
     im.onload = () => {
       const [c, g] = cv(im.width, im.height), [f, fg] = cv(im.width, im.height); g.drawImage(im, 0, 0);
@@ -63,6 +63,19 @@
   /* ---------- items and hotbar icons (16x16, scaled) ---------- */
   function icon(fn) { const [c, g] = cv(16, 16); fn(g); return finish(c, true); }
   const icons = {
+    chip: icon(g => { box(g, '#1c5a48', 2, 3, 12, 10); box(g, '#2f8a6c', 2, 3, 12, 1); box(g, '#15201e', 5, 5, 6, 6); box(g, '#46e8f0', 7, 7, 2, 2); box(g, '#d9aa4c', 3, 1, 2, 2); box(g, '#d9aa4c', 7, 1, 2, 2); box(g, '#d9aa4c', 11, 1, 2, 2); box(g, '#d9aa4c', 3, 13, 2, 2); box(g, '#d9aa4c', 7, 13, 2, 2); box(g, '#d9aa4c', 11, 13, 2, 2); }),
+    core: icon(g => { box(g, '#3a464e', 3, 1, 10, 3); box(g, '#3a464e', 3, 12, 10, 3); box(g, '#5c6c76', 3, 1, 10, 1); box(g, '#b02c96', 4, 4, 8, 8); box(g, '#ff58d8', 5, 4, 6, 8); box(g, '#ffd0f4', 7, 5, 2, 6); }),
+    credit: icon(g => { box(g, '#8a6a1c', 2, 4, 12, 9); box(g, '#d9aa4c', 2, 3, 12, 8); box(g, '#f6d88a', 2, 3, 12, 1); box(g, '#5a4410', 5, 5, 6, 1); box(g, '#5a4410', 5, 5, 1, 4); box(g, '#5a4410', 5, 8, 6, 1); }),
+    surge: icon(g => { box(g, '#2f9fd8', 9, 0, 4, 5); box(g, '#46e8f0', 6, 4, 5, 4); box(g, '#c8fbff', 4, 7, 8, 2); box(g, '#46e8f0', 7, 9, 4, 3); box(g, '#2f9fd8', 4, 11, 4, 5); }),
+    up: icon(g => { box(g, '#46e8f0', 7, 1, 2, 2); box(g, '#46e8f0', 5, 3, 6, 2); box(g, '#46e8f0', 3, 5, 10, 2); box(g, '#46e8f0', 6, 7, 4, 3); box(g, '#2f9fd8', 3, 11, 10, 2); box(g, '#2f9fd8', 3, 14, 10, 1); }),
+    shock: icon(g => { box(g, '#2a3236', 2, 11, 3, 3); box(g, '#2a3236', 4, 9, 3, 3); box(g, '#5d6a72', 6, 7, 3, 3); box(g, '#5d6a72', 8, 5, 3, 3); box(g, '#46e8f0', 10, 3, 3, 3); box(g, '#c8fbff', 12, 1, 3, 3); box(g, '#46e8f0', 14, 5, 1, 2); }),
+    arc: icon(g => { box(g, '#2a3236', 1, 12, 3, 3); box(g, '#d9aa4c', 3, 10, 3, 3); box(g, '#ff58d8', 5, 8, 3, 3); box(g, '#ff58d8', 7, 6, 3, 3); box(g, '#ffb0ee', 9, 4, 3, 3); box(g, '#ffb0ee', 11, 2, 3, 3); box(g, '#ffffff', 13, 1, 2, 2); }),
+    tape: icon(g => { box(g, '#2b2f38', 1, 3, 14, 10); box(g, '#c9ced0', 3, 4, 10, 4); box(g, '#b8322c', 3, 5, 10, 1); box(g, '#0e1014', 4, 9, 3, 3); box(g, '#0e1014', 9, 9, 3, 3); box(g, '#c9ced0', 5, 10, 1, 1); box(g, '#c9ced0', 10, 10, 1, 1); }),
+    book: icon(g => { box(g, '#6a2a30', 3, 1, 10, 14); box(g, '#8f3f46', 3, 1, 10, 2); box(g, '#e8dfc4', 4, 13, 9, 1); box(g, '#d9aa4c', 5, 5, 6, 1); box(g, '#d9aa4c', 6, 7, 4, 1); box(g, '#4a1c20', 3, 1, 1, 14); }),
+    camera: icon(g => { box(g, '#2b2f38', 1, 5, 14, 9); box(g, '#8b9599', 1, 4, 14, 2); box(g, '#8b9599', 5, 2, 6, 2); box(g, '#0e1014', 5, 6, 6, 6); box(g, '#4f86a0', 6, 7, 4, 4); box(g, '#d8f0ff', 6, 7, 2, 1); box(g, '#ffc04a', 12, 6, 2, 1); }),
+    toy: icon(g => { box(g, '#c9ced0', 3, 1, 10, 14); box(g, '#e8ecee', 3, 1, 10, 1); box(g, '#3a5a3a', 4, 3, 8, 5); box(g, '#8fc46a', 5, 4, 2, 2); box(g, '#2b2f38', 4, 10, 3, 1); box(g, '#2b2f38', 5, 9, 1, 3); box(g, '#b8322c', 9, 9, 2, 2); box(g, '#b8322c', 11, 11, 1, 1); }),
+    disc: icon(g => { box(g, '#a87c1c', 3, 1, 10, 14); box(g, '#a87c1c', 1, 3, 14, 10); box(g, '#e8b83c', 4, 2, 8, 12); box(g, '#e8b83c', 2, 4, 12, 8); box(g, '#fff0b0', 4, 3, 3, 2); box(g, '#2b2f38', 6, 6, 4, 4); box(g, '#e8b83c', 7, 7, 2, 2); }),
+    brain: icon(g => { box(g, '#1c2428', 2, 2, 12, 12); box(g, '#5c6c76', 2, 2, 12, 1); box(g, '#6a3ad0', 4, 4, 8, 7); box(g, '#b08aff', 5, 5, 3, 2); box(g, '#b08aff', 9, 7, 2, 2); box(g, '#e8dcff', 6, 8, 2, 1); box(g, '#d9aa4c', 4, 12, 8, 1); }),
     potato: icon(g => { box(g, '#9a7344', 3, 5, 10, 7); box(g, '#9a7344', 5, 4, 7, 9); box(g, '#c09a62', 5, 5, 5, 3); box(g, '#6e4f2c', 10, 8, 1, 1); box(g, '#6e4f2c', 6, 10, 1, 1); box(g, '#6e4f2c', 8, 7, 1, 1); }),
     onion: icon(g => { box(g, '#b5703a', 4, 6, 8, 7); box(g, '#b5703a', 5, 5, 6, 9); box(g, '#dba262', 6, 6, 2, 6); box(g, '#8a4f26', 10, 7, 1, 5); box(g, '#8fa24a', 7, 1, 2, 4); box(g, '#b0c060', 9, 2, 1, 3); }),
     fish: icon(g => { box(g, '#6f8a94', 3, 6, 9, 5); box(g, '#a8c0c4', 4, 8, 7, 3); box(g, '#56707a', 5, 5, 5, 1); box(g, '#6f8a94', 12, 5, 2, 7); box(g, '#56707a', 14, 4, 1, 3); box(g, '#56707a', 14, 10, 1, 3); box(g, '#14181a', 4, 7, 1, 1); }),
@@ -80,22 +93,22 @@
     barrel: icon(g => { box(g, '#4f6f80', 3, 2, 10, 13); box(g, '#7fa4b4', 4, 2, 2, 13); box(g, '#35505e', 3, 5, 10, 1); box(g, '#35505e', 3, 11, 10, 1); box(g, '#9cd0e4', 4, 2, 8, 2); }),
     roll: icon(g => { box(g, '#5d7a50', 1, 6, 14, 7); box(g, '#7d9c6c', 1, 6, 14, 2); box(g, '#efe9d8', 1, 6, 4, 6); box(g, '#40563a', 6, 11, 9, 2); }),
     undo: icon(g => { for (let i = 0; i < 8; i++) box(g, '#a97f49', 3 + i, 12 - i, 2, 2); box(g, '#9aa4a8', 9, 2, 5, 3); box(g, '#dfe6e8', 9, 2, 5, 1); box(g, '#9aa4a8', 13, 4, 2, 3); }),
-    food: icon(g => { box(g, '#8d9698', 4, 2, 8, 12); box(g, '#c3cbcb', 4, 2, 8, 2); box(g, '#b0452c', 4, 5, 8, 6); box(g, '#e2c069', 6, 6, 4, 4); box(g, '#d8dede', 5, 4, 1, 9); }),
+    food: icon(g => { box(g, '#3a464e', 4, 3, 8, 12); box(g, '#5c6c76', 4, 3, 2, 12); box(g, '#c9ced0', 6, 1, 4, 2); box(g, '#46e8a0', 6, 6, 5, 7); box(g, '#b8ffd8', 6, 6, 5, 1); box(g, '#1c2428', 6, 9, 5, 1); }),
     water: icon(g => { box(g, '#3a6a86', 6, 1, 4, 2); box(g, '#9cc8dc', 6, 3, 4, 2); box(g, '#6ea6c2', 4, 5, 8, 10); box(g, '#e8f2f4', 4, 8, 8, 3); box(g, '#c4e2ee', 5, 5, 1, 9); }),
     wood: icon(g => { box(g, '#8a6238', 1, 3, 14, 4); box(g, '#b08850', 1, 3, 14, 1); box(g, '#8a6238', 2, 9, 13, 4); box(g, '#a97f49', 2, 9, 13, 1); box(g, '#4a3420', 3, 5, 1, 1); box(g, '#4a3420', 12, 11, 1, 1); }),
     bottle: icon(g => { box(g, '#4f7d55', 6, 1, 3, 5); box(g, '#3f6848', 4, 6, 7, 9); box(g, '#7fb083', 5, 7, 1, 6); box(g, '#cdbf8f', 5, 9, 5, 3); box(g, '#8a5a34', 6, 1, 3, 1); }),
-    bandage: icon(g => { box(g, '#cfcab2', 2, 4, 12, 9); box(g, '#eeead4', 2, 4, 12, 2); box(g, '#9a957f', 11, 6, 3, 7); box(g, '#b8262b', 7, 5, 2, 7); box(g, '#b8262b', 5, 7, 6, 3); }),
+    bandage: icon(g => { box(g, '#3a464e', 1, 5, 14, 10); box(g, '#566670', 1, 5, 14, 2); box(g, '#1c2428', 5, 2, 6, 3); box(g, '#3a464e', 6, 3, 4, 2); box(g, '#46e8f0', 7, 8, 2, 5); box(g, '#46e8f0', 5, 9, 6, 2); }),
     ammo: icon(g => { for (let i = 0; i < 3; i++) { box(g, '#c58a3a', 2 + i * 4, 6, 3, 8); box(g, '#8d9294', 2 + i * 4, 3, 3, 3); box(g, '#e4b56a', 2 + i * 4, 6, 1, 8); } }),
-    rag: icon(g => { box(g, '#cfc8b4', 2, 4, 11, 9); box(g, '#efe9d8', 2, 4, 11, 2); box(g, '#a8a08a', 4, 8, 9, 1); box(g, '#a8a08a', 3, 11, 8, 1); box(g, '#b8b09a', 12, 6, 2, 8); }),
+    rag: icon(g => { box(g, '#b8322c', 2, 3, 11, 10); box(g, '#1a1416', 5, 6, 5, 4); box(g, '#e0605a', 2, 3, 11, 1); box(g, '#7c1c1c', 2, 8, 11, 1); box(g, '#c9a13a', 11, 11, 4, 2); box(g, '#c9a13a', 13, 9, 2, 3); }),
     nails: icon(g => { for (const [x, y] of [[3, 3], [7, 2], [11, 4]]) { box(g, '#dfe6e8', x - 1, y, 4, 2); box(g, '#9aa4a8', x, y + 2, 2, 8); box(g, '#62696d', x, y + 10, 1, 2); } }),
     scrap: icon(g => { box(g, '#7d878b', 2, 6, 10, 7); box(g, '#a9b2b6', 2, 6, 10, 2); box(g, '#8a5a3a', 5, 9, 4, 3); box(g, '#62696d', 9, 2, 4, 6); box(g, '#c3ccd0', 9, 2, 4, 1); box(g, '#3c4044', 4, 8, 1, 1); box(g, '#3c4044', 10, 11, 1, 1); }),
-    pills: icon(g => { box(g, '#c9602c', 4, 4, 8, 11); box(g, '#e6834a', 4, 4, 2, 11); box(g, '#efe9d8', 3, 1, 10, 4); box(g, '#efe9d8', 5, 7, 6, 5); box(g, '#b4333a', 7, 8, 2, 3); box(g, '#b4333a', 6, 9, 4, 1); }),
+    pills: icon(g => { box(g, '#3a464e', 3, 2, 10, 12); box(g, '#566670', 3, 2, 10, 1); box(g, '#46f08a', 5, 4, 6, 6); box(g, '#0e1a14', 6, 5, 1, 4); box(g, '#0e1a14', 9, 5, 1, 4); box(g, '#0e1a14', 7, 6, 2, 2); box(g, '#c9a13a', 5, 14, 6, 1); }),
     gas: icon(g => { box(g, '#b3262b', 2, 4, 11, 11); box(g, '#d8484a', 2, 4, 11, 2); box(g, '#7c161a', 4, 8, 7, 1); box(g, '#7c161a', 7, 7, 1, 6); box(g, '#7c161a', 4, 1, 6, 1); box(g, '#7c161a', 4, 1, 1, 3); box(g, '#7c161a', 9, 1, 1, 3); box(g, '#d8b45e', 11, 1, 3, 4); }),
     molo: icon(g => { box(g, '#4d8a5a', 5, 8, 6, 7); box(g, '#7fb083', 6, 9, 1, 5); box(g, '#4d8a5a', 7, 5, 2, 3); box(g, '#efe9d8', 7, 4, 3, 2); box(g, '#ff8a2c', 8, 1, 3, 3); box(g, '#ffe08a', 9, 2, 1, 2); }),
     spear: icon(g => { for (let i = 0; i < 12; i++) box(g, '#a8824a', 1 + i, 13 - i, 2, 2); box(g, '#c3ccd0', 11, 2, 3, 3); box(g, '#eef2f2', 13, 1, 2, 2); box(g, '#cfc8b4', 9, 4, 3, 2); }),
     spike: icon(g => { for (let i = 0; i < 11; i++) box(g, i < 3 ? '#3a2a1e' : '#a8824a', 2 + i, 12 - i, i < 6 ? 2 : 3, i < 6 ? 2 : 3); for (const [x, y] of [[7, 5], [10, 2], [11, 8], [14, 5], [12, 1]]) box(g, '#dfe6e8', x, y, 2, 1); }),
-    fists: icon(g => { box(g, '#d8a07a', 4, 5, 9, 7); for (let i = 0; i < 4; i++) { box(g, '#e8b890', 4 + i * 2, 3, 2, 4); box(g, '#a8704e', 5 + i * 2, 4, 1, 3); } box(g, '#c08a64', 2, 7, 4, 3); box(g, '#e27a2c', 5, 12, 7, 3); }),
-    bag: icon(g => { box(g, '#66753a', 3, 4, 10, 11); box(g, '#7f9048', 3, 4, 10, 4); box(g, '#4a5629', 5, 1, 6, 3); box(g, '#66753a', 6, 2, 4, 2); box(g, '#4a5629', 5, 9, 6, 5); box(g, '#d8b45e', 7, 8, 2, 2); }),
+    fists: icon(g => { box(g, '#5d6a72', 4, 5, 9, 7); box(g, '#8b9599', 4, 3, 2, 4); box(g, '#8b9599', 6, 3, 2, 4); box(g, '#8b9599', 8, 3, 2, 4); box(g, '#8b9599', 10, 3, 2, 4); box(g, '#2a3236', 5, 4, 1, 3); box(g, '#2a3236', 7, 4, 1, 3); box(g, '#2a3236', 9, 4, 1, 3); box(g, '#4a565e', 2, 7, 4, 3); box(g, '#46e8f0', 6, 13, 5, 1); box(g, '#3a464e', 5, 12, 7, 1); }),
+    bag: icon(g => { box(g, '#39434a', 2, 4, 12, 11); box(g, '#55636c', 2, 4, 12, 3); box(g, '#20282c', 5, 1, 6, 3); box(g, '#39434a', 6, 2, 4, 2); box(g, '#46e8f0', 4, 9, 8, 1); box(g, '#20282c', 5, 11, 6, 3); }),
     bat: icon(g => { for (let i = 0; i < 11; i++) box(g, i < 3 ? '#3a2a1e' : i < 6 ? '#a8824a' : '#c99b58', 2 + i, 12 - i, i < 6 ? 2 : 3, i < 6 ? 2 : 3); }),
     machete: icon(g => { for (let i = 0; i < 11; i++) { box(g, i < 3 ? '#3a2418' : '#a9b2b6', 2 + i, 12 - i, 3, 3); if (i > 2) box(g, '#dfe6e8', 2 + i, 12 - i, 1, 2); } }),
     cap: icon(g => { box(g, '#3f5f86', 3, 4, 10, 6); box(g, '#5579a6', 4, 3, 8, 2); box(g, '#2c4564', 2, 9, 12, 4); box(g, '#dfe6e8', 7, 1, 3, 2); }),
@@ -124,7 +137,7 @@
   function* paintTown(g, m, flat, snowAt, tx, ty) {
     const x0 = Math.max(0, tx - 2), y0 = Math.max(0, ty - 2), x1 = Math.min(m.W, tx + CH + 2), y1 = Math.min(m.H, ty + CH + 2), I = (x, y) => y * m.W + x; let rr = Logic.rng(m.seed + 5); const dice = (x, y, k) => { rr = Logic.rng(m.seed + 5 + I(x, y) * 8 + k); }, q = (a, b) => a + Math.floor(rr() * (b - a + 1)), { GRASS, ROAD, WALK, DIRT, INDOOR } = Logic.GROUND;
     const vn = (x, y, s) => { const k = s * 17.3 + m.seed % 9973, X = Math.floor(x), Y = Math.floor(y), u = x - X, v = y - Y, e = u * u * (3 - 2 * u), f = v * v * (3 - 2 * v); return (hash(X, Y, k) * (1 - e) + hash(X + 1, Y, k) * e) * (1 - f) + (hash(X, Y + 1, k) * (1 - e) + hash(X + 1, Y + 1, k) * e) * f; };
-    const at = (x, y) => m.gt[I(x, y)], LEAF = ['#8a5a24', '#a8742c', '#6e4420', '#b98a3a'], GR = ['#3b4a26', '#46572b', '#536331', '#617038', '#77733a', '#8a7236'], K = T * 8, tint = (c, k) => 0xff000000 | Math.min(255, (c >> 16 & 255) * k) << 16 | Math.min(255, (c >> 8 & 255) * k) << 8 | Math.min(255, (c & 255) * k);
+    const at = (x, y) => m.gt[I(x, y)], LEAF = ['#8a5a24', '#a8742c', '#6e4420', '#b98a3a'], GR = ['#3b4a26', '#46572b', '#536331', '#617038', '#77733a', '#8a7236'], K = T * 8, ONE = [1, 1, 1], tint = (c, k, w) => { w = w || ONE; return 0xff000000 | Math.min(255, (c >> 16 & 255) * k * w[2]) << 16 | Math.min(255, (c >> 8 & 255) * k * w[1]) << 8 | Math.min(255, (c & 255) * k * w[0]); };
     const X0 = tx * T, CW = CH * T, [sc, sg] = cv(CW, T), strip = sg.createImageData(CW, T), out = new Uint32Array(strip.data.buffer), put = y => { sg.putImageData(strip, 0, 0); g.drawImage(sc, X0, y * T); };
     // First the ground itself, from photographs, one texel to a game pixel. Grass, road and earth trade a few pixels at their edges; floors and walls do not.
     for (let y = ty; y < Math.min(m.H, ty + CH); y++) {
@@ -132,12 +145,12 @@
       for (let b = 0; b < T; b += 2) for (let a = 0; a < CW; a += 2) {
         const X = X0 + a, Y = y * T + b, cx = Math.min(m.W - 1, Math.floor(X / T)), cy = y; let t = at(cx, cy), tex; const wall = m.g[I(cx, cy)] === 0;
         if (t !== INDOOR) { const jx = X + (vn(X / 7, Y / 7, 51) - 0.5) * 17, jy = Y + (vn(X / 7, Y / 7, 52) - 0.5) * 17, nx = Math.max(0, Math.min(m.W - 1, Math.floor(jx / T))), ny = Math.max(0, Math.min(m.H - 1, Math.floor(jy / T))), n = at(nx, ny); if (n !== INDOOR && (n === GRASS || t === GRASS && n === DIRT || t === DIRT)) t = n; }
-        let k = 0.76 + vn(X / 110, Y / 110, 41) * 0.32, s2 = 1;
+        let lot = 0, k = 0.76 + vn(X / 110, Y / 110, 41) * 0.32, s2 = 1;
         if (t === INDOOR) { const r = m.rooms.find(r => cx >= r.x && cx < r.x + r.w && cy >= r.y && cy < r.y + r.h), id = r ? r.id % 4 : 0; tex = wall ? 'g_dirt' : ['g_wood', 'g_tiles', 'g_lam', 'g_lino'][id]; if (id % 2) s2 = 2; if (!wall && cy && m.g[I(cx, cy - 1)] === 0 && b < 6) k *= 0.72; }
         else if (t === ROAD) { tex = vn(X / 70, Y / 70, 42) > 0.6 ? 'g_road2' : 'g_road'; }
         else if (t === WALK) tex = 'g_walk'; else if (t === DIRT) tex = vn(X / 50, Y / 50, 43) > 0.5 ? 'g_mud' : 'g_dirt';
-        else { const v = vn(X / 60, Y / 60, 1) * 0.6 + vn(X / 15, Y / 15, 2) * 0.4; tex = v > 0.66 ? 'g_dry' : v > 0.4 ? 'g_grass' : 'g_wild'; }
-        const P = px[tex]; for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) out[(b + j) * CW + a + i] = tint(P[((Y + j) * s2 % K) * K + (X + i) * s2 % K], k);
+        else { const v = vn(X / 60, Y / 60, 1) * 0.6 + vn(X / 15, Y / 15, 2) * 0.4; tex = v > 0.6 ? 'g_dry' : v > 0.5 ? 'g_grass' : v > 0.3 ? 'g_walk' : 'g_dirt'; lot = v <= 0.5; if (v > 0.485 && v <= 0.5) k *= 0.6; }
+        const TN = t === INDOOR ? [0.8, 0.86, 1] : t === ROAD ? [0.6, 0.66, 0.84] : t === WALK ? [0.66, 0.72, 0.9] : t === DIRT ? [0.6, 0.58, 0.72]   : lot ? [0.5, 0.56, 0.74] : [0.46, 0.7, 0.74], pud = (t === ROAD || t === WALK) && vn(X / 26, Y / 18, 61) > 0.72; const gl = pud ? vn(X / 9, Y / 40, 62) : 0, PC = [0.5, 1.1, 1.5], PM = [1.0, 0.6, 1.35]; if (pud) k *= 0.55; const P = px[tex]; for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) out[(b + j) * CW + a + i] = tint(P[((Y + j) * s2 % K) * K + (X + i) * s2 % K], k, pud ? gl > 0.66 ? PC : gl < 0.3 ? PM : TN : TN);
       } put(y);
     }
     // Road markings and cracks.
@@ -146,8 +159,8 @@
       dice(x, y, 1); const X = x * T, Y = y * T, t = at(x, y);
       if (t === ROAD) {
         const vert = !isR(x - 3, y) || !isR(x + 3, y), hor = !isR(x, y - 3) || !isR(x, y + 3);
-        if (vert && !hor && isR(x - 2, y) && isR(x + 2, y) && !isR(x - 3, y)) { if (rr() < 0.9) { box(g, '#a88a3e', X + 9, Y, 2, q(14, 24)); box(g, '#a88a3e', X + 13, Y, 2, q(14, 24)); } }
-        if (hor && !vert && isR(x, y - 2) && isR(x, y + 2) && !isR(x, y - 3) && rr() < 0.9) { box(g, '#a88a3e', X, Y + 9, q(14, 24), 2); box(g, '#a88a3e', X, Y + 13, q(14, 24), 2); }
+        if (vert && !hor && isR(x - 2, y) && isR(x + 2, y) && !isR(x - 3, y)) { if (rr() < 0.9) { box(g, '#b0923c', X + 9, Y, 2, q(14, 24)); box(g, '#b0923c', X + 13, Y, 2, q(14, 24)); } }
+        if (hor && !vert && isR(x, y - 2) && isR(x, y + 2) && !isR(x, y - 3) && rr() < 0.9) { box(g, '#b0923c', X, Y + 9, q(14, 24), 2); box(g, '#b0923c', X, Y + 13, q(14, 24), 2); }
         if (rr() < 0.16) { let a = X + q(0, 23), b = Y; for (let i = 0; i < 26; i++) { box(g, '#26272c', a, b, 1, 1); a += q(-1, 1); b += rr() < 0.8 ? 1 : 0; } }
       }
     }
@@ -163,10 +176,10 @@
           if (snow) { const s = vn(X / 40, Y / 40, 31) * 0.6 + vn(X / 9, Y / 9, 32) * 0.4, l = t === ROAD ? 0.3 : 0.24; if (s > l) { tex = 'g_snow'; k = 0.9 + s * 0.14; } else if (s > l - 0.04) { tex = 'g_snow'; k = 0.72; } }
           else {
             if (w > lim) { rim = w - lim < 0.012; tex = vn(X / 13, Y / 13, 24) > 0.56 && w - lim > 0.03 ? 'g_wild' : 'g_dirt'; if (rim) k = 0.5; }
-            const l = vn(X / 92, Y / 92, 8) * 0.65 + vn(X / 11, Y / 11, 9) * 0.35; leaf = l > 0.56 ? Math.min(0.8, (l - 0.56) * 7 + 0.2) : l > 0.47 ? 0.06 : 0;
+            const l = vn(X / 92, Y / 92, 8) * 0.65 + vn(X / 11, Y / 11, 9) * 0.35; leaf = l > 0.6 ? Math.min(0.5, (l - 0.6) * 5 + 0.12) : l > 0.5 ? 0.04 : 0;
           }
           if (!tex && !leaf) continue; const P = tex && px[tex], L = px.g_leaves;
-          for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) { const e = ((Y + j) % K) * K + (X + i) % K; let c = P ? tint(P[e], k) : 0; if (leaf) { const q = L[e]; if ((q & 255) / 255 > 1.02 - leaf * 0.48) c = tint(q, 0.6); } out[(b + j) * CW + (cx - tx) * T + a + i] = c; }
+          for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) { const e = ((Y + j) % K) * K + (X + i) % K; let c = P ? tint(P[e], k, snow ? ONE : [0.55, 0.64, 0.74]) : 0; if (leaf) { const q = L[e]; if ((q & 255) / 255 > 1.02 - leaf * 0.48) c = tint(q, 0.6, [0.5, 0.62, 0.85]); } out[(b + j) * CW + (cx - tx) * T + a + i] = c; }
         }
       } put(y);
     }

@@ -9,7 +9,7 @@ const { chromium } = require('playwright'), path = require('path');
     let G = fresh(); step(40 * 60); o.needsFall = G.p.fed < 90 && G.p.wet < G.p.fed && G.p.fed > 60;
     G.p.fed = 20; G.p.wet = 20; G.p.food = G.p.water = 1; R.fire('eat'); step(90); R.fire('drink'); step(90); o.eats = G.p.fed > 60 && !G.p.food; o.drinks = G.p.wet > 65 && !G.p.water;
     R.fire('eat'); o.noFoodNoEat = !G.p.busy; G.p.hp = 60; G.p.fed = G.p.wet = 90; step(400); o.mends = G.p.hp > 64;
-    G = fresh(); G.p.x = G.m.fire.x * 24 + 400; G.p.fed = 0; G.p.wet = 50; G.p.hp = 5; step(300); o.starves = G.over === 'dead' && G.why === 'Starved';
+    G = fresh(); G.p.x = G.m.fire.x * 24 + 400; G.p.fed = 0; G.p.wet = 50; G.p.hp = 5; step(300); o.starves = G.over === 'dead' && G.why === 'Out of power';
     // A zombie outside a boarded front door, the player inside.
     const siege = kind => { const G = fresh(), h = G.m.houses[0], d = G.m.doors.find(q => q.x === h.doorAt.x && q.y === h.doorAt.y); G.p.x = d.x * 24 + 12; G.p.y = (d.y - 1) * 24 + 12; G.p.inv = 9999; G.p.wood = 1; R.fire('board'); step(90); return [G, d, h, kind && (() => { const z = R.spawn(kind, 7); z.x = d.x * 24 + 12; z.y = (d.y + 2) * 24 + 12; z.st = 'chase'; z.last = { x: G.p.x, y: G.p.y }; z.sus = 99; return z; })()]; };
     let [g, d, h, z] = siege('walker'); o.boards = d.board === 100 && g.p.wood === 0; for (let i = 0; i < 160; i++) { z.st = 'chase'; z.lost = 0; z.last = { x: g.p.x, y: g.p.y }; R.update(1 / 40); } o.holds = d.board > 0 && d.board < 100 && z.y > d.y * 24 + 20;

@@ -53,6 +53,10 @@
     crack: (v, p) => { for (let i = 0; i < 4; i++) setTimeout(() => ac && noise(0.8 * v, 0.001, 0.12, 'bandpass', 1800 - i * 300, 400, p, 2), i * 60); },
     eat: () => noise(0.25, 0.005, 0.09, 'bandpass', 1400, 700, 0, 2),
     gulp: () => tone(0.22, 0.02, 0.14, 'sine', 260, 130),
+    zap: (v, p) => { tone(0.3 * v, 0.002, 0.14, 'sawtooth', 1800, 180, p); noise(0.5 * v, 0.001, 0.12, 'highpass', 5200, 1800, p); },
+    surge: () => { tone(0.8, 0.02, 0.7, 'sawtooth', 70, 640); tone(0.9, 0.18, 0.6, 'sine', 120, 30); noise(0.9, 0.15, 0.5, 'bandpass', 4200, 300); },
+    sell: () => { tone(0.16, 0.003, 0.09, 'square', 880, 885); setTimeout(() => ac && tone(0.16, 0.003, 0.2, 'square', 1320, 1325), 70); },
+    up: () => { [330, 440, 660, 880].forEach((f, i) => setTimeout(() => ac && tone(0.2, 0.01, 0.28, 'triangle', f, f * 1.01), i * 90)); noise(0.3, 0.01, 0.5, 'bandpass', 1200, 5200, 0, 2); },
     heart: v => { tone(0.75 * v, 0.01, 0.13, 'sine', 62, 38); setTimeout(() => ac && tone(0.5 * v, 0.01, 0.13, 'sine', 54, 34), 150); },
   };
   window.Sfx = {

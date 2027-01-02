@@ -14,11 +14,11 @@ const { chromium } = require('playwright'), path = require('path');
     o.darkByDefault = R.who.look.hair === 3 && R.who.look.coat === 1;
     // The screen: points can never go below zero.
     $('#bPlay').click(); o.screenOpens = !$('#who').hidden; const card = n => [...document.querySelectorAll('.cards button')].find(q => q.querySelector('strong').textContent === n);
-    card('Courier').click(); o.noPointsNoStrengths = card('Hard to hurt').disabled; card('Old knee').click(); card('Hard to hurt').click(); o.tradeWorks = R.who.traits.join() === 'knee,tough'; o.cannotTakeBack = card('Old knee').disabled; o.oppositesClash = card('Bruises easily').disabled; o.kept = JSON.parse(localStorage.getItem('rotward.who')).job === 'post';
+    card('Courier').click(); o.noPointsNoStrengths = card('Hard shell').disabled; card('Bad knee').click(); card('Hard shell').click(); o.tradeWorks = R.who.traits.join() === 'knee,tough'; o.cannotTakeBack = card('Bad knee').disabled; o.oppositesClash = card('Thin shell').disabled; o.kept = JSON.parse(localStorage.getItem('rotward.who')).job === 'post';
     be('none'); fresh(); const w0 = G.p.wood; be('wood'); fresh(); o.joiner = G.p.wood === w0 + 3 && G.p.nails === 8 && G.p.xp.build > 40; be('boat'); fresh(); o.angler = G.p.gear.includes('rod'); be('post'); fresh(); o.courier = G.p.wear.feet === 'soft';
 
     // Strengths and weaknesses change the numbers.
-    const blow = (...t) => { be('none', ...t); fresh(); G.p.wear = { hand: 'axe' }; R.hurtP(40, 0, 'Test'); return 100 - G.p.hp; }; const mid = blow(); o.tough = blow('tough') < mid; o.frail = blow('frail') > mid;
+    const blow = (...t) => { be('none', ...t); fresh(); G.p.wear = { hand: 'fists' }; R.hurtP(40, 0, 'Test'); return 100 - G.p.hp; }; const mid = blow(); o.tough = blow('tough') < mid; o.frail = blow('frail') > mid;
     const dash = (leg, ...t) => { be('none', ...t); fresh(); const [x, y] = field(); stand(x, y); if (leg) G.p.hurt.leg = { v: leg, wrap: false }; const x0 = G.p.x; R.keys.KeyD = R.keys.ShiftLeft = true; step(60); R.keys.KeyD = R.keys.ShiftLeft = false; return G.p.x - x0; };
     const fast = dash(0); o.kneeSlows = dash(0, 'knee') < fast * 0.93; o.legSlows = dash(90) < fast * 0.75;
 
