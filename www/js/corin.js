@@ -1,6 +1,6 @@
-// The painted Corin. FACE holds the head and shoulders in pieces, WALK the whole figure in small pictures. Both were cut from one painting, so this is for a partner who still looks like it.
+// The painted Corin. She is painted where you talk to her and sculpted in 3D where she walks (sculpt.js). FACE holds the head and shoulders in pieces, cut from one painting, so this is for a partner who still looks like it.
 (() => {
-  const load = o => { const i = new Image(); i.src = o.src; return i; }, face = load(FACE), walk = load(WALK), LIKE = { body: 1, cut: 2, skin: 0, hair: 0, coat: 2 };
+  const load = o => { const i = new Image(); i.src = o.src; return i; }, face = load(FACE), LIKE = { body: 1, cut: 2, skin: 0, hair: 0, coat: 2 };
   const like = me => !!(me && me.look) && Object.keys(LIKE).every(k => me.look[k] === LIKE[k]), ready = i => i.complete && i.naturalWidth > 0, { sin: S, PI, max, min, floor } = Math, clear = (c, q) => { q.setTransform(1, 0, 0, 1, 0, 0); q.clearRect(0, 0, c.width, c.height); };
   // 1 = wide open, 0 = shut. Now and then she blinks twice.
   const lid = t => { const n = floor(t / 3.1), u = t - n * 3.1 - 1.2 - S(n * 7.3) * 0.8, a = q => max(0, 1 - Math.abs(q) / 0.11); return 1 - max(a(u), n % 3 === 0 ? a(u - 0.3) : 0); };
@@ -13,11 +13,8 @@
     put('brow', turn, up + (mood < 0 ? 3 : mood > 0 ? -5 : 0) - (talk ? 1.5 * S(t * 2.3) : 0), roll); const m = talk ? max(0, 0.45 + 0.35 * S(t * 15) + 0.3 * S(t * 9.3 + 1)) : 0; if (m > 0.16) put('talk', turn, up, roll, m, 318); else put('lips', turn, up, roll);
     put('lock', turn * 0.5, up, roll + (roll - lag) * -0.8); put('hair', turn * 0.55, up, roll); q.setTransform(1, 0, 0, 1, 0, 0); return true;
   }
-  // Which picture: view 0 front, 1 side (facing right), 2 back.
-  const cell = (view, n) => [n % 8, view * 2 + (n >> 3)], rest = t => lid(t) < 0.4 ? 3 : [0, 1, 2, 1][floor(t * 1.5) % 4];
-  // The whole figure, walking round for the first screen.
-  function stroll(c, t) {
-    if (!ready(walk)) return false; if (c.width !== 330) { c.width = 330; c.height = 600; } const q = c.getContext('2d'), u = t / 2.6 % 5, view = [0, 0, 1, 2, 1][floor(u)], n = u < 1 ? rest(t) : 4 + floor(t * 9) % 8, [x, y] = cell(view, n), W = WALK.w, H = WALK.h, h = 560, w = h * W / H; clear(c, q); q.fillStyle = '#39444e'; q.fillRect(0, 0, c.width, c.height); q.fillStyle = 'rgba(0,0,0,.28)'; q.beginPath(); q.ellipse(165, 20 + h * (1 - WALK.foot), 86, 15, 0, 0, 7); q.fill(); q.imageSmoothingQuality = 'high'; if (floor(u) === 4) { q.translate(c.width, 0); q.scale(-1, 1); } q.drawImage(walk, x * W, y * H, W, H, (c.width - w) / 2, 20, w, h); q.setTransform(1, 0, 0, 1, 0, 0); return true;
-  }
-  window.Corin = { like, bust, stroll, cell, rest, walk, get ok() { return ready(face) && ready(walk); } };
+  // The face alone, for the 3D head: eyes, brows and mouth, with nose and plaster lifted off the skin by how far they differ from it.
+  const mask = document.createElement('canvas'); mask.width = FACE.w; mask.height = FACE.h;
+  const painted = face.decode().then(() => { const q = mask.getContext('2d', { willReadFrequently: true }), put = n => { const [x, y, w, h, X, Y] = FACE.at[n]; q.drawImage(face, x, y, w, h, X, Y, w, h); }; put('head'); const d = q.getImageData(0, 0, mask.width, mask.height), a = d.data, at = (235 * mask.width + 245) * 4, K = [a[at], a[at + 1], a[at + 2]]; for (let i = 0; i < a.length; i += 4) { const x = i / 4 % mask.width, y = floor(i / 4 / mask.width), here = x > 226 && x < 264 && y > 286 && y < 312 || x > 284 && x < 338 && y > 276 && y < 330 && (x - 245) / 92 + Math.max(0, y - 300) / 90 < 1 || x > 232 && x < 262 && y > 334 && y < 350, e = Math.abs(a[i] - K[0]) + Math.abs(a[i + 1] - K[1]) + Math.abs(a[i + 2] - K[2]); a[i + 3] = here ? max(0, min(255, (e - 16) * 7)) : 0; } q.putImageData(d, 0, 0); for (const n of ['white', 'iris', 'open', 'brow', 'lips']) put(n); }).catch(() => {});
+  window.Corin = { like, bust, mask, painted, get ok() { return ready(face); } };
 })();
