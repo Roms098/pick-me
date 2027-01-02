@@ -11,7 +11,7 @@ const { chromium } = require('playwright'), path = require('path');
     const field = () => { const m = G.m; for (let y = 30; y < m.H - 20; y++) for (let x = 8; x < m.W - 20; x++) { let ok = true; for (let j = -2; j < 11 && ok; j++) for (let i = -2; i < 11; i++) { const k = (y + j) * m.W + x + i; if (m.gt[k] !== 0 || m.block[k] || m.g[k] !== 1) { ok = false; break; } } if (ok && !G.snowAt(x, y)) return [x, y]; } throw new Error('no field'); };
     const stand = (x, y) => { G.p.x = x * T + 12; G.p.y = y * T + 12; };
 
-    o.darkByDefault = R.who.look.hair === 3 && R.who.look.coat === 1;
+    o.overallsByDefault = R.who.look.cut === 2 && R.who.look.body === 1 && R.who.look.hair === 0;
     // The screen: points can never go below zero.
     $('#bPlay').click(); o.screenOpens = !$('#who').hidden; const card = n => [...document.querySelectorAll('.cards button')].find(q => q.querySelector('strong').textContent === n);
     card('Courier').click(); o.noPointsNoStrengths = card('Hard shell').disabled; card('Bad knee').click(); card('Hard shell').click(); o.tradeWorks = R.who.traits.join() === 'knee,tough'; o.cannotTakeBack = card('Bad knee').disabled; o.oppositesClash = card('Thin shell').disabled; o.kept = JSON.parse(localStorage.getItem('rotward.who')).job === 'post';

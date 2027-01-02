@@ -1,6 +1,6 @@
 # Rotward
 
-A pixelated 3D cyberpunk zombie survival game for the browser. You are a robot built from scrap. Search a ruined metropolis for old-world things, sell them for credits at the markets, swap in better parts (58 of them) and upgrade, with a technomancer partner and a medic robot beside you. Ruined high-rises can be entered and searched upstairs. Last as many nights as you can, or repair the red hauler and drive out. One city of six districts, laid out afresh every run. No build step, no network. If 3D is not available it falls back to 2D.
+A pixelated 3D cyberpunk zombie survival game for the browser. You are a robot built from scrap. Search a ruined metropolis for old-world things, sell them for credits at the markets, swap in better parts (58 of them) and upgrade, with a technomancer partner, a medic robot and a guard robot beside you. Ruined high-rises can be entered and searched upstairs. Last as many nights as you can, or repair the red hauler and drive out. One city of six districts, laid out afresh every run. No build step, no network. If 3D is not available it falls back to 2D.
 
 **Play:** open `www/index.html`.
 
@@ -32,7 +32,7 @@ node test/survivors.js                             # scavengers: joining, fighti
 node test/city.js                                  # the safe city: gates, guards, people, trading in anything
 node test/ferro.js                                 # Ferro's ranks, the rail blade, Overdrive, the bending shot
 node test/robot.js                                 # markets, parts, the medic robot, the torch in the hand, the city
-node test/touch.js [screenshot folder] [land|port] # touch input, both orientations
+node test/touch.js [screenshot folder] [land|port] # touch input, phone held either way
 ```
 
 **Regenerate the sprites** (run both, in this order; each takes an optional preview folder):
@@ -50,6 +50,12 @@ node tools/props.js
 
 **Advanced sets:** the android looks like a person, the duelist is a faceless fighter whose burning eyes leave light behind it. Each is four parts (head, body, arms, legs). The Neon District sells one advanced part a day; now and then one turns up in the ruins. Wear all four of a set and it gives more.
 
+**Companions:** Corin, your partner, is yours to dress (the start is work overalls; long coat and parka are there too). Patch-7, the medic robot, sits switched off by the fire of your own district. Rook, the guard robot, waits by the fire of a neighbouring one; it goes for whatever hunts you.
+
+**Light:** the districts are ruins without power. Only the Neon District, the camp fires, the market stalls and what you run yourself give light.
+
+**Always wide:** the game is played on its side. Held upright, a phone shows it turned; on Play it goes full screen and locks sideways where the browser allows it.
+
 **Small map:** the round map shows streets, stalls (gold), people (green), fires (orange), the hauler (red square) and your next goal. The dead appear on it only while you can see them or they are after you. Tap it for the whole map. Hold the big attack button to keep swinging.
 
 **Ferro and Overdrive:** Ferro stands beside the first market and gives five ranks. The first brings the rail blade and Overdrive (`X`), later ones bending shots and a longer, faster Overdrive.
@@ -58,6 +64,8 @@ node tools/props.js
 
 **Smooth or pixel:** the *Look* button in the menu and on the pause screen. Smooth (the start) draws the city as sharp as the screen, up to 1080 lines, with soft edges, soft textures and scanned asphalt, paving and earth under the painted ground. Pixel is the old chunky look. A slow device gives up sharpness first, then the glow.
 
+**Icons and letters:** the smooth look draws every icon as shapes (`www/js/icons.js`) and uses smooth letters; the pixel look keeps the pixel ones.
+
 **The robot's surface** (`robot.js`, `armour()` in `world.js`): every piece is made of something (steel, porcelain, carbon, cable, brass, skin, hair, cloth, rust, paint, glass), painted once in code and laid on from three sides, and seams are shaded when the robot is built. The Android and the Duelist are sculpted with `form()`.
 
-**Credits:** the 3D view uses [three.js](https://threejs.org) (MIT, `www/js/three-LICENSE.txt`), bundled in `www/js/three.js`. Furniture, tools, rocks, ground, walls and plants are scans from [Poly Haven](https://polyhaven.com) (CC0), reduced for this game. Bodies start from [MakeHuman](http://www.makehumancommunity.org) base data (CC0). Cars, clothes, houses and trees are our own. Sprites are drawn with [Codixel](https://github.com/mankidev/codixel) (MIT, `tools/vendor/`). The font is Jersey 10 (SIL Open Font License, `www/fonts/OFL.txt`).
+**Credits:** the 3D view uses [three.js](https://threejs.org) (MIT, `www/js/three-LICENSE.txt`), bundled in `www/js/three.js`. Furniture, tools, rocks, ground, walls and plants are scans from [Poly Haven](https://polyhaven.com) (CC0), reduced for this game. Bodies start from [MakeHuman](http://www.makehumancommunity.org) base data (CC0). Cars, clothes, houses and trees are our own. Sprites are drawn with [Codixel](https://github.com/mankidev/codixel) (MIT, `tools/vendor/`). The smooth letters are Saira Condensed (SIL Open Font License, `www/fonts/OFL-Saira.txt`). The font is Jersey 10 (SIL Open Font License, `www/fonts/OFL.txt`).

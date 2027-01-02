@@ -24,7 +24,8 @@
   const BLOOD = '#8e1018', BLOOD2 = '#5d0a10', BRIGHT = '#c31826';
   /* ---------- characters: frames baked from the skeleton rig (tools/rig.js) ---------- */
   const pics = {}, px = {}, loadPics = Object.keys(window.Surfaces || {}).map(k => new Promise((ok, no) => { const im = new Image(); im.onload = () => { pics[k] = im; if (k.startsWith('g_')) { const [c, g] = cv(im.width, im.height); g.drawImage(im, 0, 0); px[k] = new Uint32Array(g.getImageData(0, 0, c.width, c.height).data.buffer); } ok(); }; im.onerror = no; im.src = Surfaces[k]; }));
-  const rigs = {}, ready = Promise.all(loadPics.concat(new Promise(ok => { const im = new Image(); im.onload = () => { Object.keys(window.Robot.PART).forEach((id, n) => { const [c, g] = cv(32, 32); g.drawImage(im, -(n % 10) * 32, -Math.floor(n / 10) * 32); icons[id] = c; }); ok(); }; im.onerror = ok; im.src = window.PARTSHEET || 'data:,'; }), Object.keys(Sprites.sheets).map(k => new Promise((ok, no) => {
+  const fine = window.drawIcons(128), smooth = fine.icons;
+  const rigs = {}, ready = Promise.all(loadPics.concat(new Promise(ok => { const im = new Image(); im.onload = () => { Object.keys(window.Robot.PART).forEach((id, n) => { const [c, g] = cv(32, 32); g.drawImage(im, -(n % 10) * 32, -Math.floor(n / 10) * 32); icons[id] = c; }); ok(); }; im.onerror = ok; im.src = window.PARTSHEET || 'data:,'; }), new Promise(ok => { const im = new Image(); im.onload = () => { Object.keys(window.Robot.PART).forEach((id, n) => { const c = fine.cv(), g = c.getContext('2d'); g.drawImage(im, n % 10 * 96, Math.floor(n / 10) * 96, 96, 96, 4, 4, 120, 120); smooth[id] = fine.rim(c, 0.6); }); ok(); }; im.onerror = ok; im.src = window.PARTSMOOTH || 'data:,'; }), Object.keys(Sprites.sheets).map(k => new Promise((ok, no) => {
     const im = new Image(), M = Sprites.meta[k];
     im.onload = () => {
       const [c, g] = cv(im.width, im.height), [f, fg] = cv(im.width, im.height); g.drawImage(im, 0, 0);
@@ -268,5 +269,5 @@
     for (let k = 0; k < 5 * size; k++) { const a = Math.random() * 6.28, l = (8 + Math.random() * 20) * size; for (let t = 5; t < l; t += 2) { const px = Math.round(x + Math.cos(a) * t), py = Math.round(y + Math.sin(a) * t * 0.75); if (on(px, py)) box(g, '#8e1018', px, py, t > l * 0.7 ? 2 : 1, 1); } }
     g.restore();
   }
-  window.Art = { cv, box, pics, rigs, ready, frame, props, icons, Ground, CH, paintRoof, splat, UP };
+  window.Art = { smooth, cv, box, pics, rigs, ready, frame, props, icons, Ground, CH, paintRoof, splat, UP };
 })();

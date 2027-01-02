@@ -23,7 +23,7 @@ const { chromium } = require('playwright'), path = require('path');
     const LIVING = /^(guard|folk|sentry|ferro)/; for (const g of World.kinds().filter(k => LIVING.test(k))) test(g + ' walks', g, 1.8, 'walk', 3);
     for (const k of World.kinds().filter(k => k !== 'player' && k !== 'mate' && !LIVING.test(k) && !k.startsWith('mate'))) test(k + ' shambles', k, 1.1, 'walk', 4, { ph: 2 });
     for (const [a, q] of [['swing', t => (t * 2) % 1], ['build', null], ['fish', null], ['shoot', null]]) test('hand: ' + a, 'player', 0, a, 2, { q: q || undefined });
-    const skin = World.kinds().map(k => [k, World.skinCheck(k)]); for (const body of [0, 1]) for (const cut of [0, 1]) skin.push(['you ' + body + cut, World.skinCheck('player', { look: { body, cut, skin: 0, hair: 0, coat: 0 } })]); return { rows, skin };
+    const skin = World.kinds().map(k => [k, World.skinCheck(k)]); for (const body of [0, 1]) for (const cut of [0, 1, 2]) skin.push(['you ' + body + cut, World.skinCheck('player', { look: { body, cut, skin: 0, hair: 0, coat: 0 } })]); return { rows, skin };
   });
   let bad = 0; const f = v => v.toFixed(3).padStart(7); console.log('name'.padEnd(20), ' stretch    sink   float    slip    knee   elbow    jump  uneven');
   for (const m of r.rows) {
