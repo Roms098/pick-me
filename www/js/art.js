@@ -140,6 +140,7 @@
     const vn = (x, y, s) => { const k = s * 17.3 + m.seed % 9973, X = Math.floor(x), Y = Math.floor(y), u = x - X, v = y - Y, e = u * u * (3 - 2 * u), f = v * v * (3 - 2 * v); return (hash(X, Y, k) * (1 - e) + hash(X + 1, Y, k) * e) * (1 - f) + (hash(X, Y + 1, k) * (1 - e) + hash(X + 1, Y + 1, k) * e) * f; };
     const at = (x, y) => m.gt[I(x, y)], LEAF = ['#8a5a24', '#a8742c', '#6e4420', '#b98a3a'], GR = ['#3b4a26', '#46572b', '#536331', '#617038', '#77733a', '#8a7236'], K = T * 8, ONE = [1, 1, 1], tint = (c, k, w) => { w = w || ONE; return 0xff000000 | Math.min(255, (c >> 16 & 255) * k * w[2]) << 16 | Math.min(255, (c >> 8 & 255) * k * w[1]) << 8 | Math.min(255, (c & 255) * k * w[0]); };
     const X0 = tx * T, CW = CH * T, [sc, sg] = cv(CW, T), strip = sg.createImageData(CW, T), out = new Uint32Array(strip.data.buffer), put = y => { sg.putImageData(strip, 0, 0); g.drawImage(sc, X0, y * T); };
+    const neon = m.zones && m.zones.find(z => z.kind === 'city'), slushy = (x, y) => !!neon && x >= neon.x && x < neon.x + neon.w && y >= neon.y && y < neon.y + neon.h;
     const HUE = new Map(), dye = (x, y) => { const k = I(x, y); let c = HUE.get(k); if (!c) { c = m.zones ? Logic.hue(m, x + 0.5, y + 0.5) : ONE; HUE.set(k, c); } return c; }, by = (c, h) => [c[0] * h[0], c[1] * h[1], c[2] * h[2]], pave = (x, y) => m.zones ? Logic.THEME[Logic.zoneAt(m, x, y)].pave : 0.64;
     // First the ground itself, from photographs, one texel to a game pixel. Grass, road and earth trade a few pixels at their edges; floors and walls do not.
     for (let y = ty; y < Math.min(m.H, ty + CH); y++) {
@@ -186,8 +187,10 @@
             if (w > lim) { rim = w - lim < 0.012; tex = vn(X / 13, Y / 13, 24) > 0.56 && w - lim > 0.03 ? 'g_wild' : 'g_dirt'; if (rim) k = 0.5; }
             const l = vn(X / 92, Y / 92, 8) * 0.65 + vn(X / 11, Y / 11, 9) * 0.35; leaf = m.rail ? l > 0.68 ? 0.16 : 0 : l > 0.6 ? Math.min(0.5, (l - 0.6) * 5 + 0.12) : l > 0.5 ? 0.04 : 0;
           }
+          // The Neon District: old snow trodden and driven to slush, with the tyre tracks still in it.
+          let sl = null; if (slushy(cx, y)) { const s = vn(X / 34, Y / 34, 31) * 0.55 + vn(X / 7, Y / 7, 32) * 0.45, row = m.gt[I(cx - 3, y)] === ROAD && m.gt[I(cx + 3, y)] === ROAD, col = m.gt[I(cx, y - 3)] === ROAD && m.gt[I(cx, y + 3)] === ROAD, c = (row ? Y : X) + vn(X / 50, Y / 50, 33) * 16, cut = t === ROAD ? row !== col && (c % 21 < 8) ? 0.66 : 0.46 : t === WALK ? 0.53 : 0.44; if (s > cut) { tex = 'g_snow'; k = s > cut + 0.05 ? 0.66 + s * 0.24 : 0.46; rim = 0; leaf = 0; sl = [0.94, 0.84, 1.08]; } }
           if (!tex && !leaf) continue; const P = tex && px[tex], L = px.g_leaves;
-          for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) { const e = ((Y + j) % K) * K + (X + i) % K; let c = P ? tint(P[e], k, snow ? ONE : by([0.55, 0.64, 0.74], dye(cx, y))) : 0; if (leaf) { const q = L[e]; if ((q & 255) / 255 > 1.02 - leaf * 0.48) c = tint(q, 0.6, [0.5, 0.62, 0.85]); } out[(b + j) * CW + (cx - tx) * T + a + i] = c; }
+          for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) { const e = ((Y + j) % K) * K + (X + i) % K; let c = P ? tint(P[e], k, sl || (snow ? ONE : by([0.55, 0.64, 0.74], dye(cx, y)))) : 0; if (leaf) { const q = L[e]; if ((q & 255) / 255 > 1.02 - leaf * 0.48) c = tint(q, 0.6, [0.5, 0.62, 0.85]); } out[(b + j) * CW + (cx - tx) * T + a + i] = c; }
         }
       } put(y);
     }
