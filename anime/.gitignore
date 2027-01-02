@@ -1,0 +1,10 @@
+out/
+voice/
+film.wav
+fonts/
+characters/*/raw/
+characters/*/parts/
+characters/*/qa/
+characters/*/master.png
+characters/*/rig.json
+__pycache__/

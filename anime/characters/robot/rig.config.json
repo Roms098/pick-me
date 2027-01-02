@@ -1,0 +1,1 @@
+{ "name": "Robot", "physics": { "ahoge": { "f": 2.4, "z": 0.1, "gain": 1.0, "grav": 0.0, "max": 0.16 }, "bangs": { "f": 3, "z": 1, "gain": 0, "grav": 0, "max": 0.001 } }, "parts": { "bangs": { "depth": 0.4 } } }
