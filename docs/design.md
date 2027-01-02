@@ -5,9 +5,11 @@ Zombie hide-and-survive game for browser and Android (Google Play).
 **Why:** the owner likes Gorehide (dark top-down pixel RPG) and the Unfallen trailer (outdoor zombie survival, long shadows, warm light), and wants a game in that spirit.
 Names, art and sound here are original; nothing is taken from either game.
 
-**The game:** stay alive. Food and water run down; search houses for more. A day lasts four and a half minutes. Each night brings a horde and then hunters, more of them every time, so go indoors and board the door. Dawn restocks about half of what you searched. To win outright, find a battery, fuel, keys and a wheel, fix the red truck, survive 30 seconds while it warms up, and drive off either end of the main road. Longest stay and fastest escape are saved per starting place and difficulty.
+**The game:** stay alive. Food and water run down; search houses for more. A day lasts four and a half minutes. Each night brings a horde and then hunters, more of them every time, so go indoors and board the door. Dawn restocks about half of what you searched. To win outright, find a battery, fuel, keys and a wheel, fix the red truck, survive 30 seconds while it warms up, and drive off either end of the main road. Longest stay and fastest escape are saved per difficulty.
 
-**The land** (`generateWorld` in `logic.js`): six places side by side on one 262 by 137 grid, joined by a main road and link roads. You choose where to start. The four truck parts lie in four different places, one of them yours. The truck always fits all the way to both exits.
+**The land** (`generateWorld` in `logic.js`): six places side by side on one 262 by 137 grid, joined by a main road and link roads. The four truck parts lie in four different places, one of them yours. The truck always fits all the way to both exits.
+
+**One city:** the six places are districts of one metropolis (Rust, Mast, Green, Frost, Neon, Water). Every run starts in the Rust District. `merge` in `game.js` paves, adds streets, the sky train and the markets after the land is made, so a seed still gives the same land.
 
 **Places** (`MAPS`): one generator, six sets of numbers. `Rotward.solo` still plays a single place; the menu backdrop and the rule tests use it. Town: two streets, four houses. Woods: cabins, dense trees, a pond. Farm: open fields of tall grass, a pond. Snow: always snowing, so steps are loud. City: ten buildings and the most dead. Lake: three ponds and cabins, little food.
 
@@ -35,14 +37,22 @@ Names, art and sound here are original; nothing is taken from either game.
 **Home**
 - Seven things to build, one tile each (`BUILD` in `game.js`): plank wall, gate, storage box, campfire, garden bed, rain barrel, bedroll. Taking one apart gives back half.
 - The dead walk round what you built if there is a way, and break through if not. A wall holds one walker for about 18 seconds. Gates open only for the living. A broken box spills what it held.
-- Trees give two planks each to an axe or machete, once, and loudly. Scrap can be cut into nails.
+- Trees give two planks each to a machete, once, and loudly. Scrap can be cut into nails.
 - Garden: potatoes and onions ripen in about a day and a half while the soil is wet, and hardly at all when dry. Rain waters it. Not in snow.
 - Fishing: hold a rod beside a pond, pull when the float goes under. Five a day per pond.
 - Fires cook and boil. Pond water and raw fish can bring a fever. A fire burns planks and goes out.
 - Farming, fishing and cooking are skills like the others.
 
 **Who you are**
-- The hero is Corin Vale, our own character: wind-swept black hair, long charcoal coat, ochre scarf, satchel, axe. Name, body, coat and colours can be changed.
+- You are a robot that starts as scrap. Head, body, arms and feet can each be swapped for one of 50 parts in three tiers (`LIST` in `robot.js`), and six systems upgrade with scrap, chips and cores.
+- Corin, a technomancer in a dark coat and ochre scarf, is your partner. Patch-7, a medic robot, sits switched off by the first fire; once woken it mends your hull, seals leaks and treats viruses.
+
+**Markets** (`MARKET` in `robot.js`)
+- One stall by the fire in each district. Each makes one kind of part: cheap to buy there, poor to sell there, and nearly twice the price anywhere else. Buying and selling in one place never makes money.
+- Five parts on the shelf, new at dawn. Old-world parts turn up mostly in the Neon District.
+- Old-world things from the ruins sell everywhere; each district wants one kind and pays half as much again.
+
+**Torch:** held out in the left hand, so the beam starts at the hand.
 - One of eight jobs, and strengths paid for with weaknesses. Points can never go below zero.
 
 **Deeper survival**

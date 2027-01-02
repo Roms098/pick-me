@@ -149,7 +149,7 @@
         if (t === INDOOR) { const r = m.rooms.find(r => cx >= r.x && cx < r.x + r.w && cy >= r.y && cy < r.y + r.h), id = r ? r.id % 4 : 0; tex = wall ? 'g_dirt' : ['g_wood', 'g_tiles', 'g_lam', 'g_lino'][id]; if (id % 2) s2 = 2; if (!wall && cy && m.g[I(cx, cy - 1)] === 0 && b < 6) k *= 0.72; }
         else if (t === ROAD) { tex = vn(X / 70, Y / 70, 42) > 0.6 ? 'g_road2' : 'g_road'; }
         else if (t === WALK) tex = 'g_walk'; else if (t === DIRT) tex = vn(X / 50, Y / 50, 43) > 0.5 ? 'g_mud' : 'g_dirt';
-        else { const v = vn(X / 60, Y / 60, 1) * 0.6 + vn(X / 15, Y / 15, 2) * 0.4; tex = v > 0.6 ? 'g_dry' : v > 0.5 ? 'g_grass' : v > 0.3 ? 'g_walk' : 'g_dirt'; lot = v <= 0.5; if (v > 0.485 && v <= 0.5) k *= 0.6; }
+        else { const v = vn(X / 60, Y / 60, 1) * 0.6 + vn(X / 15, Y / 15, 2) * 0.4; if (m.rail && v <= 0.64) { tex = 'g_walk'; lot = 1; } else tex = v > 0.6 ? 'g_dry' : v > 0.5 ? 'g_grass' : v > 0.3 ? 'g_walk' : 'g_dirt'; if (!lot) lot = v <= 0.5; if (v > 0.485 && v <= 0.5 && !m.rail) k *= 0.6; }
         const TN = t === INDOOR ? [0.8, 0.86, 1] : t === ROAD ? [0.6, 0.66, 0.84] : t === WALK ? [0.66, 0.72, 0.9] : t === DIRT ? [0.6, 0.58, 0.72]   : lot ? [0.5, 0.56, 0.74] : [0.46, 0.7, 0.74], pud = (t === ROAD || t === WALK) && vn(X / 26, Y / 18, 61) > 0.72; const gl = pud ? vn(X / 9, Y / 40, 62) : 0, PC = [0.5, 1.1, 1.5], PM = [1.0, 0.6, 1.35]; if (pud) k *= 0.55; const P = px[tex]; for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) out[(b + j) * CW + a + i] = tint(P[((Y + j) * s2 % K) * K + (X + i) * s2 % K], k, pud ? gl > 0.66 ? PC : gl < 0.3 ? PM : TN : TN);
       } put(y);
     }
@@ -157,6 +157,12 @@
     const isR = (x, y) => x >= 0 && y >= 0 && x < m.W && y < m.H && at(x, y) === ROAD;
     for (let y = Math.max(2, y0); y < Math.min(m.H - 2, y1); y++) for (let x = Math.max(2, x0); x < Math.min(m.W - 2, x1); x++) {
       dice(x, y, 1); const X = x * T, Y = y * T, t = at(x, y);
+      // City floor: steel plates two tiles wide, with grates, painted arrows and small lights set into them.
+      if (m.rail && (t === WALK || t === GRASS && !m.tall[I(x, y)]) && m.g[I(x, y)] === 1 && !snowAt(x, y)) {
+        const e = x % 2 === 0, f = y % 2 === 0, c = (x >> 1) * 7 + (y >> 1) * 13 + m.seed % 50, k = c % 9; g.globalAlpha = 0.5; box(g, k < 3 ? '#1d2836' : k < 5 ? '#4a5c74' : '#2c3a4c', X, Y, T, T); g.globalAlpha = 1;
+        if (e) { box(g, '#0e141d', X, Y, 1, T); box(g, '#5b6c84', X + 1, Y, 1, T); } if (f) { box(g, '#0e141d', X, Y, T, 1); box(g, '#5b6c84', X, Y + 1, T, 1); } if (e && f) box(g, '#8294ac', X + 3, Y + 3, 2, 2); if (!e && !f) box(g, '#131a25', X + 19, Y + 19, 2, 2);
+        if (k === 4 && !e) for (let i = 0; i < 5; i++) box(g, '#0b1018', X + 3, Y + 4 + i * 4, 17, 2); if (c % 23 === 5 && e && f) { box(g, '#123c46', X + 9, Y + 9, 10, 6); box(g, '#6af2ff', X + 11, Y + 11, 6, 2); } if (c % 31 === 8 && e && !f) for (let i = 0; i < 4; i++) box(g, '#c9a13a', X + 3 + i * 5, Y + 4, 2, 14); if (rr() < 0.06) { let a = X + q(0, 20), b = Y + q(0, 10); for (let i = 0; i < 12; i++) { box(g, '#10161f', a, b, 1, 1); a += q(-1, 1); b++; } }
+      }
       if (t === ROAD) {
         const vert = !isR(x - 3, y) || !isR(x + 3, y), hor = !isR(x, y - 3) || !isR(x, y + 3);
         if (vert && !hor && isR(x - 2, y) && isR(x + 2, y) && !isR(x - 3, y)) { if (rr() < 0.9) { box(g, '#b0923c', X + 9, Y, 2, q(14, 24)); box(g, '#b0923c', X + 13, Y, 2, q(14, 24)); } }
@@ -172,11 +178,11 @@
         const t = at(cx, y); if (t === INDOOR || m.g[I(cx, y)] === 0 && !flat) continue; let snow = snowAt(cx, y); const mixed = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]].some(k => snowAt(cx + k[0], y + k[1]) !== snow);
         for (let b = 0; b < T; b += 2) for (let a = 0; a < T; a += 2) {
           const X = cx * T + a, Y = y * T + b; if (mixed) snow = snowAt(X / T, Y / T); let tex = null, k = 1, rim = 0, leaf = 0;
-          const w = vn(X / 46, Y / 46, 21) * 0.55 + vn(X / 17, Y / 17, 22) * 0.3 + vn(X / 6, Y / 6, 23) * 0.15, lim = t === ROAD ? 0.6 : t === WALK ? 0.58 : 0.68;
+          const w = vn(X / 46, Y / 46, 21) * 0.55 + vn(X / 17, Y / 17, 22) * 0.3 + vn(X / 6, Y / 6, 23) * 0.15, lim = (t === ROAD ? 0.6 : t === WALK ? 0.58 : 0.68) + (m.rail ? 0.13 : 0);
           if (snow) { const s = vn(X / 40, Y / 40, 31) * 0.6 + vn(X / 9, Y / 9, 32) * 0.4, l = t === ROAD ? 0.3 : 0.24; if (s > l) { tex = 'g_snow'; k = 0.9 + s * 0.14; } else if (s > l - 0.04) { tex = 'g_snow'; k = 0.72; } }
           else {
             if (w > lim) { rim = w - lim < 0.012; tex = vn(X / 13, Y / 13, 24) > 0.56 && w - lim > 0.03 ? 'g_wild' : 'g_dirt'; if (rim) k = 0.5; }
-            const l = vn(X / 92, Y / 92, 8) * 0.65 + vn(X / 11, Y / 11, 9) * 0.35; leaf = l > 0.6 ? Math.min(0.5, (l - 0.6) * 5 + 0.12) : l > 0.5 ? 0.04 : 0;
+            const l = vn(X / 92, Y / 92, 8) * 0.65 + vn(X / 11, Y / 11, 9) * 0.35; leaf = m.rail ? l > 0.68 ? 0.16 : 0 : l > 0.6 ? Math.min(0.5, (l - 0.6) * 5 + 0.12) : l > 0.5 ? 0.04 : 0;
           }
           if (!tex && !leaf) continue; const P = tex && px[tex], L = px.g_leaves;
           for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) { const e = ((Y + j) % K) * K + (X + i) % K; let c = P ? tint(P[e], k, snow ? ONE : [0.55, 0.64, 0.74]) : 0; if (leaf) { const q = L[e]; if ((q & 255) / 255 > 1.02 - leaf * 0.48) c = tint(q, 0.6, [0.5, 0.62, 0.85]); } out[(b + j) * CW + (cx - tx) * T + a + i] = c; }

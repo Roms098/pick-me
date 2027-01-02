@@ -88,6 +88,14 @@
   const find = (r, luck) => { const k = Object.keys(RELIC), w = k.map((q, i) => RELIC[q][3] * (1 + (luck || 0) * i * 0.35)); let t = r * w.reduce((a, b) => a + b, 0); for (let i = 0; i < k.length; i++) if ((t -= w[i]) < 0) return k[i]; return k[0]; };
   // Every trader wants one relic more than the rest and pays half as much again for it.
   const WANT = { town: 'tape', woods: 'book', farm: 'camera', pass: 'toy', city: 'disc', lake: 'camera' };
+  // Every district has its own market. What is made there is cheap there and sells better anywhere else.
+  const MARKET = {
+    town: { name: 'Rust Market', made: q => q.tier === 1, says: 'Common parts are made here' }, woods: { name: 'Mast Market', made: q => q.slot === 'mHead', says: 'Heads are made here' }, farm: { name: 'Green Market', made: q => q.slot === 'mLegs', says: 'Feet are made here' },
+    pass: { name: 'Frost Market', made: q => q.slot === 'mBody', says: 'Bodies are made here' }, lake: { name: 'Water Market', made: q => q.slot === 'mArms', says: 'Arms are made here' }, city: { name: 'Neon Market', made: q => q.tier === 3, says: 'Old-world parts are sold here' },
+  };
+  const ask = (id, zone) => Math.round(COSTS[PART[id].tier] * (MARKET[zone].made(PART[id]) ? 0.75 : 1.15) / 5) * 5, bid = (id, zone) => Math.round(WORTH[PART[id].tier] * (MARKET[zone].made(PART[id]) ? 0.7 : 1.35) / 5) * 5;
+  // Five parts on the shelf each day: mostly what the place makes, old-world ones almost only in the Neon District.
+  function shelf(zone, rnd) { const a = Object.keys(PART), out = []; while (out.length < 5) { const w = a.map(k => out.includes(k) ? 0 : (MARKET[zone].made(PART[k]) ? 7 : 1) * (PART[k].tier === 3 ? zone === 'city' ? 1 : 0.12 : 1)); let t = rnd() * w.reduce((x, y) => x + y, 0), i = 0; while ((t -= w[i]) >= 0 && i < a.length - 1) i++; if (!out.includes(a[i])) out.push(a[i]); } return out; }
   const BUY = { scrap: 22, chip: 65, core: 260, bandage: 55, food: 32, water: 26, pills: 60, ammo: 16, gas: 70, wood: 12 };
   const price = (k, zone) => RELIC[k] ? Math.round(RELIC[k][2] * (WANT[zone] === k ? 1.5 : 1)) : Math.max(2, Math.floor((BUY[k] || 12) * 0.35));
 
@@ -249,6 +257,6 @@
     on('head').box(j.eye[0] - 0.02, j.eye[1] - 0.016, j.eye[2] + 0.004, j.eye[0] + 0.024, j.eye[1] + 0.018, j.eye[2] + 0.018, '#20282c').box(j.hw - 0.012, j.eye[1] - 0.01, j.zc, j.hw + 0.012, j.eye[1] + 0.012, j.eye[2] + 0.012, '#4a565e'); L('head', j.eye[0] - 0.012, j.eye[1] - 0.009, j.eye[2] + 0.016, j.eye[0] + 0.016, j.eye[1] + 0.011, j.eye[2] + 0.022);
     on('spine').box(-0.07, j.sh[1] - 0.26, j.back - 0.075, 0.07, j.sh[1] - 0.05, j.back - 0.015, '#39434a'); for (const s of [-1, 1]) L('spine', s * 0.045 - 0.008, j.sh[1] - 0.23, j.back - 0.081, s * 0.045 + 0.008, j.sh[1] - 0.08, j.back - 0.073); for (const s of [-1, 1]) L('spine', s * 0.05 - 0.004, 0.99, j.chest + 0.0, s * 0.05 + 0.004, j.sh[1] - 0.09, j.chest + 0.02);
   }
-  window.Robot = { LIST, WORTH, COSTS, PART, PSLOT, PLAIN, gives, MAX, MODS, RELIC, WANT, BUY, PAL, NAME, fresh, cost, sum, mark, title, next, find, price, build, chrome, tech };
+  window.Robot = { MARKET, ask, bid, shelf, LIST, WORTH, COSTS, PART, PSLOT, PLAIN, gives, MAX, MODS, RELIC, WANT, BUY, PAL, NAME, fresh, cost, sum, mark, title, next, find, price, build, chrome, tech };
   if (typeof module !== 'undefined') module.exports = window.Robot;
 })();
