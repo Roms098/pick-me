@@ -44,4 +44,6 @@ node tools/props.js
 
 **Regenerate the 3D models and textures** (Blender 4, Python with numpy and Pillow, and a copy of MakeHuman's data; `W` is an empty work folder): run `fetch.py` and `plants.py` in `W`, then `people.py`, `car.py`, `props.py` and `pack.py` from `tools/assets/`. Each file says how at the top. The results are `www/js/models.js` and `www/js/surfaces.js`.
 
+**Graphics:** the full look (`www/js/looks.js`) adds neon glow, wet ground that mirrors the street, and mist. The lite look leaves them out. The button is on the menu and the pause screen; a slow device goes to lite by itself. `node test/looks.js` checks both.
+
 **Credits:** the 3D view uses [three.js](https://threejs.org) (MIT, `www/js/three-LICENSE.txt`), bundled in `www/js/three.js`. Furniture, tools, rocks, ground, walls and plants are scans from [Poly Haven](https://polyhaven.com) (CC0), reduced for this game. Bodies start from [MakeHuman](http://www.makehumancommunity.org) base data (CC0). Cars, clothes, houses and trees are our own. Sprites are drawn with [Codixel](https://github.com/mankidev/codixel) (MIT, `tools/vendor/`). The font is Jersey 10 (SIL Open Font License, `www/fonts/OFL.txt`).

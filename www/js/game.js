@@ -1118,6 +1118,7 @@ function partIcons() { const f = $('#parts'); f.textContent = ''; for (const k o
     $('#lead').textContent = 'One city and no borders. You start as scrap in the Rust District, with one friend.'; $('#bPlay').textContent = 'New robot'; $('#bPlay').disabled = false; const o = saved(), c = $('#bCont'); c.hidden = !o; c.disabled = false; if (o) c.textContent = 'Continue: day ' + (o.g.nights + 1) + ', ' + LV[o.g.zone].name;
     const d = $('#diffs'); d.textContent = ''; for (const k in DIFF) { const b = document.createElement('button'); b.textContent = DIFF[k].name; b.className = k === diff ? 'on' : ''; b.setAttribute('aria-pressed', k === diff); b.onclick = () => { diff = k; store.set('diff', k); drawMenuUi(); }; d.appendChild(b); }
     const t = store.get(bestKey(), 0); $('#best').textContent = { quiet: 'Fewer dead, softer bites. ', hunted: 'They hear well and hit hard. ', rotten: 'Three bullets. Good luck. ' }[diff] + (store.get('wnights.' + level + '.' + diff, 0) ? 'Longest stay: ' + nightsSaid(store.get('wnights.' + level + '.' + diff, 0)) + '. ' : '') + (t ? 'Fastest escape: ' + clock(t) + '.' : 'No one has escaped yet.');
+    for (const b of ['#bLook', '#bLook2']) { $(b).textContent = 'Graphics: ' + (WD && WD.full ? 'full' : 'lite'); $(b).hidden = !WD; }
     for (const b of ['#bMute', '#bMute2']) $(b).textContent = 'Sound: ' + (muted ? 'off' : 'on');
   }
   // The menu shows a live, harmless scene from a random map.
@@ -1209,6 +1210,8 @@ function partIcons() { const f = $('#parts'); f.textContent = ''; for (const k o
   $('#bBag').onclick = () => openBag(); $('#bagShut').onclick = shutBag;
   function resume() { if (mode !== 'pause') return; Sfx.resume(); mode = 'play'; show(null); last = 0; }
   function letGo() { stick.id = null; $('#stick').style.display = 'none'; for (const k in keys) keys[k] = false; if (G) G.holdBreath = false; }
+  // Full or lite graphics. Chosen by hand it stays; until then a slow device goes to lite by itself.
+  function setLook(v, byHand) { WD.full = v; store.set('look', { full: v, hand: !!byHand }); drawMenuUi(); }
   function setMute() { muted = !muted; store.set('muted', muted); Sfx.mute(muted); drawMenuUi(); }
 
   /* ================= input ================= */
@@ -1244,7 +1247,7 @@ function partIcons() { const f = $('#parts'); f.textContent = ''; for (const k o
   $('#whoName').oninput = e => { who.name = e.target.value.trim() || 'Corin Vale'; store.set('who', who); };
   $('#bWhoBack').onclick = () => show('menu'); $('#bPlay').onclick = () => { $('#whoName').value = who.name; drawWho(); show('who'); }; $('#bGo').onclick = begin($('#bGo'), () => { newGame(); $('#bGo').textContent = 'Begin'; }); $('#bAgain').onclick = begin($('#bAgain'), () => newGame()); $('#bCont').onclick = begin($('#bCont'), () => { const o = saved(); if (!o) { menu(); return; } level = o.home; diff = o.diff; newGame(o.seed, false, o); });
   $('#bHow').onclick = () => { const u = $('#howList'); u.textContent = ''; for (const s of HOW()) { const l = document.createElement('li'); l.textContent = s; u.appendChild(l); } show('how'); };
-  $('#bHowBack').onclick = () => show('menu'); $('#bMute').onclick = $('#bMute2').onclick = setMute; $('#bResume').onclick = resume; $('#bPause').onclick = pause;
+  $('#bHowBack').onclick = () => show('menu'); $('#bMute').onclick = $('#bMute2').onclick = setMute; $('#bLook').onclick = $('#bLook2').onclick = () => { setLook(!WD.full, true); draw(); }; $('#bResume').onclick = resume; $('#bPause').onclick = pause;
   $('#bQuit').onclick = $('#bMenu').onclick = () => { if (mode === 'pause') save(); Sfx.resume(); menu(); };
   addEventListener('keydown', e => {
     if (e.repeat) { if (mode === 'play') e.preventDefault(); return; }
@@ -1285,10 +1288,12 @@ function partIcons() { const f = $('#parts'); f.textContent = ''; for (const k o
   // Watch the real frame rate and give up detail, a step at a time, if the device cannot keep up.
   // What it settles on is remembered, so the next visit starts smooth.
   let slow = { n: -30, sum: 0, level: clamp(store.get('slow', 0) | 0, 0, 4), on: null };
+  if (WD) WD.full = store.get('look', { full: slow.level === 0 }).full;
   function pace(ms) {
     if (!W3 || mode !== 'play' && mode !== 'menu') { slow.n = slow.sum = 0; return; }
     if (slow.on !== G) { slow.on = G; draw(); for (let i = 1; i <= Math.min(3, slow.level); i++) WD.ease(i); slow.n = -30; slow.sum = 0; }
     if (ms > 250) return; if (++slow.n <= 0) return; slow.sum += ms; if (slow.n < 45) return; const a = slow.sum / slow.n; slow.n = slow.sum = 0;
+    if (a > 23 && WD.full && !store.get('look', {}).hand) { slow.n = -15; setLook(false); return; }
     if (a > 23 && slow.level < 4) { slow.level++; slow.n = -15; store.set('slow', slow.level); if (slow.level < 4) WD.ease(slow.level); resize(); }
   }
   function frame(t) {

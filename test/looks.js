@@ -1,0 +1,19 @@
+// The full and the lite look: both draw, the switch works and is remembered, and a slow device goes to lite by itself. node test/looks.js
+const { chromium } = require('playwright'), path = require('path');
+(async () => {
+  const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), p = await b.newPage({ viewport: { width: 800, height: 400 } }), errs = [], url = 'file://' + path.resolve(__dirname, '../www/index.html'); let bad = 0;
+  const check = (n, v) => { if (!v) { bad++; console.log('FAIL ' + n); } }; p.on('pageerror', e => errs.push(e.message)); p.on('console', m => /Full look is off|GL_INVALID|WebGL: INVALID/.test(m.text()) && errs.push(m.text()));
+  // Frames come when the test asks, each as late as it says.
+  await p.addInitScript(() => { let f = null, t = 0; window.requestAnimationFrame = k => { f = k; return 1; }; window.tick = ms => { const k = f; f = null; t += ms; if (k) k(t); }; });
+  const open = async () => { await p.goto(url); await p.waitForFunction(() => window.Rotward && Rotward.G); };
+  const look = () => p.evaluate(() => [World.full, document.querySelector('#bLook').textContent]);
+  await open(); check('starts full, with a button to see', (await look())[0] && await p.evaluate(() => document.querySelector('#bLook').offsetWidth > 0));
+  const r = await p.evaluate(() => { const R = Rotward; R.newGame(7); const G = R.G, gl = document.querySelector('#world').getContext('webgl2'); G.p.inv = 1e9; G.surv.length = 0; const pic = (full, day, sky) => { World.full = full; for (let i = 0; i < 4; i++) { G.zs.length = 0; G.day = day; G.sky = sky; R.draw(); } const d = new Uint8Array(gl.drawingBufferWidth * gl.drawingBufferHeight * 4); gl.readPixels(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight, gl.RGBA, gl.UNSIGNED_BYTE, d); let s = 0, lit = 0; for (let i = 0; i < d.length; i += 4) { s += d[i] + d[i + 1] + d[i + 2]; lit += d[i] + d[i + 1] + d[i + 2] > 60; } return { mean: s / (d.length / 4) / 3, lit, err: gl.getError() }; };
+    const o = { lite: pic(false, 0, 'clear'), full: pic(true, 0, 'clear'), rain: pic(true, 0, 'rain'), snow: pic(true, 0, 'snow'), day: pic(true, 1, 'clear'), dayLite: pic(false, 1, 'clear'), again: pic(false, 0, 'clear') }; World.size(400, 300); o.small = pic(true, 0, 'clear'); return o; });
+  for (const k in r) { check(k + ' draws something', r[k].lit > 500); check(k + ' without a graphics error', r[k].err === 0); }
+  check('the full look glows at night', r.full.mean > r.lite.mean * 1.05); check('night stays dark', r.full.mean < 90); check('day looks nearly the same', Math.abs(r.day.mean - r.dayLite.mean) < r.dayLite.mean * 0.2); check('lite is untouched after full', Math.abs(r.again.mean - r.lite.mean) < 3);
+  await open(); await p.evaluate(() => document.querySelector('#bLook').click()); check('the button turns it to lite', !(await look())[0] && /lite/.test((await look())[1])); await open(); check('and that is remembered', !(await look())[0]); await p.evaluate(() => document.querySelector('#bLook').click()); check('and back to full', (await look())[0]);
+  const slow = () => p.evaluate(() => { for (let i = 0; i < 120 && World.full; i++) tick(60); return World.full; }); check('chosen by hand it stays', await p.evaluate(() => { for (let i = 0; i < 90; i++) tick(60); return World.full; }));
+  await p.evaluate(() => localStorage.clear()); await open(); check('a slow device goes to lite by itself', !(await slow())); await p.evaluate(() => localStorage.clear()); await open(); check('a quick one keeps the full look', await p.evaluate(() => { for (let i = 0; i < 90; i++) tick(16); return World.full; }));
+  check('no errors ' + errs.join(' | ').slice(0, 300), !errs.length); await b.close(); console.log(bad ? bad + ' FAILED' : 'PASS'); process.exit(bad ? 1 : 0);
+})();
