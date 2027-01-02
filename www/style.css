@@ -175,3 +175,11 @@ button:disabled{cursor:default}.go .big{margin:0}
 .smooth #sheet>*{border:1px solid var(--edge);border-radius:var(--small)}.smooth #sheet h3,.smooth #sheet .pair{border:0}.smooth #sheet .pair button{border-radius:var(--small)}.smooth #sheet strong,.smooth .cards strong,.smooth #sheet h3,.smooth #who h3{font-weight:600}
 .smooth #whoName,.smooth #me,.smooth #map{border:1px solid var(--edge);border-radius:var(--small)}.smooth .looks .dot{border-radius:50%;background-image:radial-gradient(circle at 35% 28%,rgba(255,255,255,.35),transparent 55%)!important}
 @container (max-height:430px){.smooth .inv .tiles canvas,.smooth #worn canvas,.smooth #limbs canvas{width:40px;height:40px}}
+/* ---------- the painted Corin ---------- */
+#talk{position:absolute;left:calc(212px + var(--l));top:calc(10px + var(--t));width:min(300px,27cqw);display:flex;align-items:center;gap:8px;padding:0 10px 0 0;background:rgba(8,12,20,.8);border:2px solid var(--edge);pointer-events:none;overflow:hidden;min-height:92px}#talk[hidden]{display:none}
+#talk canvas{flex:none;align-self:flex-end;width:92px;height:92px;background:linear-gradient(#3c8f95,#1c4257)}#talk p{margin:4px 0;text-align:left;line-height:1.12;font-size:18px}#talk b{display:block;color:var(--gold);font-weight:400}#talk span{color:#eef7fb}
+.smooth #talk{border:1px solid var(--ring);border-radius:var(--plate);background:rgba(10,16,24,.82)}.smooth #talk b{font-weight:600}
+#poster{position:absolute;right:calc(3cqw + var(--r));bottom:0;height:min(84cqh,620px);width:auto;max-width:44cqw;object-fit:contain;object-position:bottom;pointer-events:none;filter:drop-shadow(0 0 26px rgba(4,6,14,.75))}#poster[hidden],#meFace[hidden]{display:none}
+#meFace{flex:none;align-self:flex-end;width:min(190px,24cqw);height:auto;max-height:100%;object-fit:contain;object-position:bottom}
+@container (max-width:700px){#poster{top:0;bottom:auto;height:46cqh;max-width:96cqw;right:0;left:0;margin:auto}#meFace{display:none}}
+@container (max-aspect-ratio:1/1){#talk{left:calc(10px + var(--l));top:calc(208px + var(--t));width:min(320px,62cqw)}#log{top:calc(312px + var(--t))}}

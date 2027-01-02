@@ -28,6 +28,7 @@
     <button id="bBag" aria-label="Open bag"><canvas width="16" height="16"></canvas></button>
     <div id="banner"></div>
     <div id="tip"></div>
+    <div id="talk" hidden><canvas width="208" height="208" aria-hidden="true"></canvas><p><b></b><span></span></p></div>
     <div id="stick"><i></i></div>
     <div id="pad">
       <div id="padTop"><button data-a="act" id="bAct"><canvas width="16" height="16"></canvas><span></span></button><button data-a="surge" id="bSurge" aria-label="Surge" hidden><canvas width="16" height="16"></canvas><b></b><u>R</u></button><button data-a="over" id="bOver" aria-label="Overdrive" hidden><canvas width="16" height="16"></canvas><b></b><u>X</u></button></div>
@@ -39,6 +40,7 @@
     </div>
   </div>
   <section id="menu" class="screen">
+    <canvas id="poster" width="784" height="880" aria-hidden="true"></canvas>
     <div class="panel title">
       <h1>Rotward</h1>
       <p class="lead" id="lead"></p>
@@ -51,7 +53,7 @@
   <section id="who" class="screen" hidden>
     <div class="panel">
       <label><span>Partner</span><input id="whoName" maxlength="16" autocomplete="off" spellcheck="false"></label>
-      <div id="whoBody"><canvas id="me" width="110" height="200" aria-hidden="true"></canvas><div id="whoList"></div></div>
+      <div id="whoBody"><canvas id="me" width="110" height="200" aria-hidden="true"></canvas><div id="whoList"></div><canvas id="meFace" width="392" height="440" aria-hidden="true"></canvas></div>
       <div class="row"><span id="whoN" aria-live="polite"></span><button id="bWhoBack">Back</button><button class="big" id="bGo">Begin</button></div>
     </div>
   </section>
@@ -111,6 +113,9 @@
 
 <script src="js/three.js"></script>
 <script src="js/looks.js"></script>
+<script src="js/face.js"></script>
+<script src="js/walk.js"></script>
+<script src="js/corin.js"></script>
 <script src="js/world.js"></script>
 <script src="js/game.js"></script>
 </body>

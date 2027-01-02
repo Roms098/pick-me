@@ -8,6 +8,9 @@ A 36 second opening film and a short scene with Corin. All the pictures, voices 
 | `characters/<name>/rig.config.json` | Small settings for each rig |
 | `film.json`, `film.ts` | The film: times, lines and the scenes |
 | `painted/` | Corin painted with Nano Banana from `prompt-corin.md` (shortened): avatar, full picture, webtoon style |
+| `cut_painted.py` | Cuts the painted Corin into parts for the rig, and draws what the painting does not show |
+| `pack_face.py`, `pack_walk.py` | Pack her for the game: `www/js/face.js` (talking head) and `www/js/walk.js` (walking figure) |
+| `make-painted.sh` | All of that, and the clip `out/corin-painted.mp4` |
 | `shots/` | Single shots: `hello.json` (a wave), `corin.json` (the cherry-tree clearing) |
 | `sound.py` | Made-up voices, sounds and music |
 | `make.sh` | Does every step and writes `out/opening.mp4` and `out/corin.mp4` |

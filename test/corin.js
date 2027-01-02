@@ -1,0 +1,14 @@
+// The painted partner: on the first screens, talking in the corner, and walking as one flat picture with the right view and picture for what they do.
+const { chromium } = require('playwright'), path = require('path');
+(async () => {
+  const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), p = await b.newPage({ viewport: { width: 915, height: 412 } }), bad = []; p.on('pageerror', e => bad.push(e.stack)); await p.goto('file://' + path.join(__dirname, '../www/index.html')); await p.waitForFunction(() => window.Rotward && Rotward.G && Corin.ok); await p.waitForTimeout(500);
+  const seen = s => p.evaluate(s => { const c = document.querySelector(s); if (!c || c.hidden || !c.offsetWidth) return false; const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) n += d[i] > 200; return n / (d.length / 4) > 0.3; }, s), ok = {};
+  ok.poster = await seen('#poster'); await p.click('#bPlay'); await p.waitForTimeout(500); ok.choosing = await seen('#meFace') && await seen('#me');
+  const pick = k => p.evaluate(k => { const r = [...document.querySelectorAll('.looks>div')][3].querySelectorAll('button'); r[k].click(); }, k); await pick(1); await p.waitForTimeout(400); ok.otherHairIsModelled = !(await seen('#meFace')) && await seen('#me'); await pick(0); await p.waitForTimeout(300); ok.back = await seen('#meFace');
+  await p.click('#bGo'); await p.waitForFunction(() => Rotward.mode === 'play', { timeout: 60000 }); await p.waitForTimeout(500);
+  Object.assign(ok, await p.evaluate(async () => {
+    const R = Rotward, G = R.G, s = R.mate(), o = {}, wait = ms => new Promise(f => setTimeout(f, ms)), at = (a, f) => { s.x = G.p.x + 30; s.y = G.p.y; s.a = a; s.aimT = 0; s.act = ''; s.swing = -1; s.hurt = -5; s.sneak = false; f && f(s); R.draw(); return World.leaf(); };
+    const Y = World.YAW, q = Math.PI / 2; o.front = at(q - Y).view === 0; o.right = (v => v.view === 1 && !v.flip)(at(-Y)); o.left = (v => v.view === 1 && v.flip)(at(Math.PI - Y)); o.behind = at(-q - Y).view === 2; o.shown = at(0).shown; o.lightning = at(0, s => { s.aimT = 0.3; }).n === 12; o.rests = at(0, s => { s.act = 'rest'; }).n === 15; const set = new Set(); for (let i = 0; i < 40; i++) set.add(at(0, s => { s.step += 0.5; s.x += i * 3; }).n); o.steps = [...set].filter(n => n > 3 && n < 12).length >= 7;
+    s.say = 'Your left knee squeaks. I like it.'; s.sayT = 3; await wait(300); const t = document.querySelector('#talk'); o.talks = !t.hidden && t.textContent.includes('knee') && t.textContent.includes('Corin'); s.sayT = 0; await wait(300); o.quiet = t.hidden; return o;
+  })); await b.close(); const no = Object.keys(ok).filter(k => !ok[k]); console.log(JSON.stringify(ok), bad.join('\n')); process.exit(no.length || bad.length ? 1 : 0);
+})();

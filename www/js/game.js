@@ -915,6 +915,10 @@
     hud();
   }
   function say(n, s) { n.say = s; n.sayT = 3.4; }
+  // When your partner speaks, the painted Corin says it: who is talking is never in doubt, even off the screen.
+  const speaks = n => n.mate && Corin.ok && Corin.like(G.p.who); let faceT = 0;
+  function voice(t) { const s = mate(), b = $('#talk'), on = !!s && mode === 'play' && s.sayT > 0 && speaks(s); if (b.hidden === on) b.hidden = !on; if (!on || t - faceT < 33) return; faceT = t; const x = $('#talk span'); if (x.textContent !== s.say) { x.textContent = s.say; $('#talk b').textContent = pal(); } b.style.opacity = Math.min(1, s.sayT * 3); Corin.bust($('#talk canvas'), t / 1000, s.sayT > 3.4 - Math.min(2.6, 0.5 + s.say.length * 0.055), MATE.hot.includes(s.say) ? -1 : MATE.up.includes(s.say) ? 1 : 0); }
+  function poster(t) { if (t - faceT < 33) return; const a = !$('#menu').hidden, b = !$('#who').hidden; if (!a && !b) return; faceT = t; const c = $(a ? '#poster' : '#meFace'), on = Corin.like(who) && Corin.bust(c, t / 1000, false, 0); c.hidden = !on; }
   // Night brings a horde and then hunters, more of them each time. Dawn clears the stragglers and puts supplies back.
   function calendar(dt) {
     const p = G.p, c = G.t % DAY;
@@ -1048,7 +1052,7 @@
     const [hx, hy] = WD.project(p.x, p.y, 2.05);
     if (p.busy && p.busy.kind === 'fish') line3(p, t); else if (p.busy) { const q = p.busy.t / p.busy.need; A.box(ctx, '#0a0809', hx - 17, hy - 6, 34, 6); A.box(ctx, '#d8a94a', hx - 16, hy - 5, 32 * q, 4); }
     ctx.font = '15px ' + FONT(); ctx.textAlign = 'center';
-    for (const n of G.camp.concat(G.surv, G.folk || [])) if (n.sayT > 0 && !n.ride && mode !== 'menu' && (n.ammo !== undefined || los(m, p.x, p.y, n.x, n.y))) { const [x, y] = WD.project(n.x, n.y, n.sit ? 1.6 : 2.1); ctx.globalAlpha = Math.min(1, n.sayT * 2); text3(n.say, clamp(x, 90, VW - 90), y, '#f2cf7a'); ctx.globalAlpha = 1; }
+    for (const n of G.camp.concat(G.surv, G.folk || [])) if (n.sayT > 0 && !n.ride && !speaks(n) && mode !== 'menu' && (n.ammo !== undefined || los(m, p.x, p.y, n.x, n.y))) { const [x, y] = WD.project(n.x, n.y, n.sit ? 1.6 : 2.1); ctx.globalAlpha = Math.min(1, n.sayT * 2); text3(n.say, clamp(x, 90, VW - 90), y, '#f2cf7a'); ctx.globalAlpha = 1; }
     for (const n of G.nums) { const [x, y] = WD.project(n.x, n.y + 30, 1.8); ctx.globalAlpha = Math.min(1, (0.9 - n.t) * 3); text3(n.s, x, Math.round(y - n.t * 22), n.c); ctx.globalAlpha = 1; }
     const g = G.aimAt; if (g && !p.hide && hyp(g.x - p.x, g.y - p.y) > 80) { const a = WD.project(p.x, p.y, 0.05), d = hyp(g.x - p.x, g.y - p.y), b = WD.project(p.x + (g.x - p.x) / d * 46, p.y + (g.y - p.y) / d * 46, 0.05), an = Math.atan2(b[1] - a[1], b[0] - a[0]); ctx.save(); ctx.translate(b[0], b[1]); ctx.rotate(an); ctx.fillStyle = '#0a0809'; ctx.beginPath(); ctx.moveTo(8, 0); ctx.lineTo(-5, -6); ctx.lineTo(-5, 6); ctx.fill(); ctx.fillStyle = '#f0c050'; ctx.beginPath(); ctx.moveTo(6, 0); ctx.lineTo(-3, -4); ctx.lineTo(-3, 4); ctx.fill(); ctx.restore(); }
     $('#hurt').style.opacity = Math.max(G.flash * 0.9, p.hp < 30 ? 0.35 + Math.sin(t * 4) * 0.1 : 0);
@@ -1430,9 +1434,9 @@ function partIcons() { const f = $('#parts'); f.textContent = ''; for (const k o
   }
   function frame(t) {
     if (last) pace(t - last);
-    requestAnimationFrame(frame); let dt = last ? Math.min(0.1, (t - last) / 1000) : 0.016; last = t; if (!G) return;
+    requestAnimationFrame(frame); if (G) voice(t); let dt = last ? Math.min(0.1, (t - last) / 1000) : 0.016; last = t; if (!G) return;
     if (mode === 'play') { if (G.stop > 0) { G.stop -= dt; dt = 0; } if (G.p.sleep) for (let i = 0; i < 9 && G.p.sleep && mode === 'play'; i++) update(1 / 25); while (dt > 0 && mode === 'play') { const s = Math.min(dt, 1 / 40); update(s); dt -= s; } if (G.hitId !== undefined && G.hitId !== null && G.p.cd <= 0 && G.p.st >= GEAR[G.p.wear.hand].st && G.zs.some(z => hyp(z.x - G.p.x, z.y - G.p.y) < 80)) fire('melee'); draw(); if (t - miniT > 90) { miniT = t; mini(); } }
-    else if (mode === 'menu') { demo(Math.min(dt, 0.05)); G.aimAt = null; if (W3 && !$('#who').hidden) WD.portrait($('#me'), who, t / 1000); draw(); }
+    else if (mode === 'menu') { demo(Math.min(dt, 0.05)); G.aimAt = null; if (W3 && !$('#who').hidden) WD.portrait($('#me'), who, t / 1000); poster(t); draw(); }
     else if (mode === 'bag') { const c = $('#bot'); c.hidden = !(W3 && use3d); if (tab === 'bag' && !c.hidden && t - bootT > 45) { bootT = t; WD.mirror(c, G.p, t / 1000); } }
     else if (mode === 'end') draw();
   }
