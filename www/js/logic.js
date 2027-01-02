@@ -38,6 +38,7 @@
     grave:    { w: 1, h: 1, solid: 1, out: 1 },
     pond:     { w: 7, h: 4, solid: 1, drink: 1, out: 1 },
     tent:     { w: 2, h: 2, solid: 1, hide: 'bush' },
+    stairs:   { w: 2, h: 1, solid: 1, search: 1, wall: 1 },
   };
   function placer(map, start, ri) {
     const g = map.g, W = map.W, H = map.H, I = (x, y) => y * W + x;
@@ -184,6 +185,41 @@
     for (const o of junk) fill(o, 0); m = roomy(w); for (const e of w.exits) { const p = findPath(m, sx, sy, e.x, e.y); if (!p) return false; for (const [x, y] of p) for (const o of junk) if (x >= o.x - 1 && x <= o.x + o.w && y >= o.y - 1 && y <= o.y + o.h) gone.add(o); }
     for (const o of junk) if (!gone.has(o)) fill(o, 1); w.props = w.props.filter(o => !gone.has(o)); w.props.forEach((o, i) => { o.id = i; }); return true;
   }
+  /* Ruined high-rises you can walk into. They stand where trees and weeds were, after the land is made, with dice of their own, so a seed still gives the same land.
+     Every one keeps a clear ring round it, so nothing is ever cut off. Trees it replaces stay in the list as 'gone' to keep the numbering. */
+  function highrise(w) {
+    const R = rng(w.seed + 4021), ri = (a, b) => a + Math.floor(R() * (b - a + 1)), W = w.W, I = (x, y) => y * W + x, soft = new Map(), made = [], lie = new Set(w.items.map(o => I(Math.floor(o.x / T), Math.floor(o.y / T))));
+    for (const o of w.props) if (o.type === 'tree' || o.type === 'bush') soft.set(I(o.x, o.y), o);
+    const fits = (x, y, bw, bh) => { for (let j = -1; j <= bh; j++) for (let i = -1; i <= bw; i++) { const c = I(x + i, y + j), ring = i < 0 || j < 0 || i === bw || j === bh; if (w.g[c] !== FLOOR || w.gt[c] === INDOOR || w.block[c] && !soft.has(c) || lie.has(c)) return false; if (!ring && w.gt[c] !== GRASS && !(w.gt[c] === WALK && Math.abs(y + j - w.roads[0].y) > 9)) return false; } return Math.hypot(x + bw / 2 - w.start.cx, y + bh / 2 - w.start.cy) > 9 && !made.some(b => x < b.x + b.w + 3 && b.x < x + bw + 3 && y < b.y + b.h + 3 && b.y < y + bh + 3); };
+    // The open fields keep most of their room, for anyone who wants to build there.
+    { const z = w.zones.find(q => q.kind === 'farm'); let done = false; for (let y = z.y + 3; y < z.y + z.h - 16 && !done; y++) for (let x = Math.max(4, z.x); x < z.x + z.w - 16 && !done; x++) { let ok = true; for (let j = 0; j < 13 && ok; j++) for (let i = 0; i < 13; i++) { const c = I(x + i, y + j); if (w.gt[c] !== GRASS || w.block[c] || w.g[c] !== FLOOR) { ok = false; break; } } for (let j = -2; j < 15 && ok; j++) for (let i = -2; i < 15; i++) if (w.gt[I(x + i, y + j)] === DIRT || w.gt[I(x + i, y + j)] === INDOOR) { ok = false; break; } if (ok) { done = true; for (let j = -2; j < 15; j++) for (let i = -2; i < 15; i++) lie.add(I(x + i, y + j)); } } }
+    for (const z of w.zones) { let n = 0; for (let k = 0; k < 900 && n < (z.kind === 'farm' ? 2 : 4); k++) { const bw = k < 500 ? ri(9, 12) : 9, bh = k < 500 ? ri(7, 9) : 7, x = ri(z.x + 3, z.x + z.w - bw - 4), y = ri(z.y + 3, z.y + z.h - bh - 4); if (fits(x, y, bw, bh)) { made.push({ x, y, w: bw, h: bh }); n++; } } }
+    // None may stand where the truck has to pass.
+    const ways = () => { const d = flood(roomy(w), w.truck.x + 1, w.truck.y + 1); return w.exits.every(e => d[I(e.x, e.y)] >= 0); }, fill = (b, v) => { for (let y = b.y; y < b.y + b.h; y++) for (let x = b.x; x < b.x + b.w; x++) w.g[I(x, y)] = v; };
+    made.forEach(b => fill(b, WALL)); if (!ways()) { made.forEach(b => fill(b, FLOOR)); for (let i = 0; i < made.length; i++) { fill(made[i], WALL); if (!ways()) { fill(made[i], FLOOR); made.splice(i--, 1); } } }
+    w.gap = new Uint8Array(w.g.length);
+    // The crowded districts have no room for new ones, so some of their own buildings become high-rises: stairs take the place of a shelf or a sofa.
+    const open = (x, y) => w.g[I(x, y)] !== WALL && !w.block[I(x, y)], counted = {}; for (const ho of w.houses) {
+      const k = zoneAt(w, ho.x, ho.y), most = k === 'city' ? 5 : k === 'town' ? 2 : 1; if ((counted[k] || 0) >= most) continue;
+      const spot = t => w.props.find(q => q.type === t && q.y > ho.y && q.y < ho.y + ho.h && q.x > ho.x && q.x < ho.x + ho.w && (open(q.x, q.y + 1) || open(q.x + 1, q.y + 1))), o = spot('shelf') || spot('sofa'); if (!o) continue;
+      o.type = 'stairs'; o.search = 1; w.opq[I(o.x, o.y)] = w.opq[I(o.x + 1, o.y)] = 0; ho.spire = ri(4, 7); counted[k] = (counted[k] || 0) + 1;
+    }
+    for (const b of made) {
+      const { x, y, h } = b, bw = b.w, ho = { x, y, w: bw, h, id: w.houses.length, style: 0, spire: ri(4, 7) }; w.houses.push(ho);
+      for (let j = -1; j <= h; j++) for (let i = -1; i <= bw; i++) { const c = I(x + i, y + j), o = soft.get(c), ring = i < 0 || j < 0 || i === bw || j === h; if (o) { o.type = 'gone'; o.hide = null; w.block[c] = w.opq[c] = 0; soft.delete(c); } w.tall[c] = 0; if (ring) { if (w.gt[c] === GRASS) w.gt[c] = WALK; continue; } w.gt[c] = INDOOR; w.g[c] = i === 0 || j === 0 || i === bw - 1 || j === h - 1 ? WALL : FLOOR; }
+      const cut = x + ri(4, bw - 5); for (let j = y + 1; j < y + h - 1; j++) w.g[I(cut, j)] = WALL;
+      const door = (dx, dy) => { w.g[I(dx, dy)] = DOOR; w.doorAt[I(dx, dy)] = w.doors.length; w.doors.push({ x: dx, y: dy, open: 0, vert: dx === x || dx === x + bw - 1 || dx === cut, hold: 0 }); };
+      const way = y + ri(3, h - 2); door(cut, way); let front = ri(x + 2, x + bw - 3); if (front === cut) front++; door(front, y + h - 1); ho.doorAt = { x: front, y: y + h - 1 };
+      for (let i = x + 1; i < x + bw - 1; i += 2) if (i !== cut && w.g[I(i, y + h - 1)] === WALL) w.win[I(i, y + h - 1)] = 1; for (const sx of [x, x + bw - 1]) w.win[I(sx, y + (h >> 1))] = 1;
+      // A wall has come down: one hole the size of a door that nobody can shut.
+      const side = R() < 0.5 ? x : x + bw - 1, hole = y + (way === h + y - 2 ? 3 : h - 2); w.g[I(side, hole)] = FLOOR; w.win[I(side, hole)] = 0; w.gap[I(side, hole)] = 1;
+      const near = (px, py) => [[0, 1], [0, -1], [1, 0], [-1, 0]].some(([a, c]) => w.g[I(px + a, py + c)] === DOOR || w.gap[I(px + a, py + c)]);
+      const put = (type, px, room) => { const p = PROPS[type]; for (let j = 0; j < p.h; j++) for (let i = 0; i < p.w; i++) { const c = I(px + i, y + 1 + j); if (w.g[c] !== FLOOR || w.block[c] || near(px + i, y + 1 + j)) return false; } for (let j = 0; j < p.h; j++) for (let i = 0; i < p.w; i++) { const c = I(px + i, y + 1 + j); w.block[c] = 1; if (p.opaque) w.opq[c] = 1; } w.props.push({ type, x: px, y: y + 1, w: p.w, h: p.h, hide: p.hide || null, search: p.search ? 1 : 0, drink: 0, room, id: w.props.length }); return true; };
+      const kits = R() < 0.5 ? [['stairs', 'cabinet', 'wardrobe'], ['homebed', 'cabinet', 'shelf', 'fridge']] : [['shelf', 'cabinet', 'fridge'], ['stairs', 'wardrobe', 'cabinet', 'homebed']];
+      [[x + 1, cut - x - 1], [cut + 1, x + bw - 2 - cut]].forEach(([rx, rw], k) => { const q = { x: rx, y: y + 1, w: rw, h: h - 2, id: w.rooms.length, house: ho.id, type: 'house' }; q.cx = q.x + (q.w >> 1); q.cy = q.y + (q.h >> 1); w.rooms.push(q); let at = rx; for (const t of kits[k]) { if (at + PROPS[t].w > rx + rw) continue; if (put(t, at, q.id)) at += PROPS[t].w; } });
+    }
+    return w;
+  }
   function joinWorld(seed, home) {
     const R = rng(seed + 77), ri = (a, b) => a + Math.floor(R() * (b - a + 1)), rows = LAND.map((ks, r) => ks.map((k, i) => generateTown(seed + (r * 3 + i) * 1013, k, { H: DEEP[r] })));
     const W = Math.max(...rows.map(q => q.reduce((n, m) => n + m.W + GAP, -GAP))), H = DEEP[0] + GAP + DEEP[1], N = W * H, I = (x, y) => y * W + x, HW = DEEP[0];
@@ -292,6 +328,6 @@
     return (1 - o.dist / range) * 3 + 0.5;
   }
 
-  const api = { T, WALL, FLOOR, DOOR, PROPS, MAPS, rng, generateTown, generateWorld, roomy, zoneAt, GROUND: { GRASS, ROAD, WALK, DIRT, INDOOR }, flood, findPath, walk, opaque, los, ray, noticeRate };
+  const api = { highrise, T, WALL, FLOOR, DOOR, PROPS, MAPS, rng, generateTown, generateWorld, roomy, zoneAt, GROUND: { GRASS, ROAD, WALK, DIRT, INDOOR }, flood, findPath, walk, opaque, los, ray, noticeRate };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Logic = api;
 })(typeof window !== 'undefined' ? window : globalThis);

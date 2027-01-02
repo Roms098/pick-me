@@ -1,6 +1,6 @@
 # Rotward
 
-A pixelated 3D cyberpunk zombie survival game for the browser. You are a robot built from scrap. Search a ruined metropolis for old-world things, sell them for credits at the markets, swap in better parts (50 of them) and upgrade, with a technomancer partner and a medic robot beside you. Last as many nights as you can, or repair the red hauler and drive out. One city of six districts, laid out afresh every run. No build step, no network. If 3D is not available it falls back to 2D.
+A pixelated 3D cyberpunk zombie survival game for the browser. You are a robot built from scrap. Search a ruined metropolis for old-world things, sell them for credits at the markets, swap in better parts (50 of them) and upgrade, with a technomancer partner and a medic robot beside you. Ruined high-rises can be entered and searched upstairs. Last as many nights as you can, or repair the red hauler and drive out. One city of six districts, laid out afresh every run. No build step, no network. If 3D is not available it falls back to 2D.
 
 **Play:** open `www/index.html`.
 

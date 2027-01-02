@@ -132,7 +132,7 @@
   let solo = false;
   // One city: dirt tracks between the districts become streets, and the ground round every building is paved. Only the look of the ground changes, and the sky train gets its pillars.
   function merge(m) {
-    const { GRASS, ROAD, WALK, DIRT } = Logic.GROUND, W = m.W, H = m.H, I = (x, y) => y * W + x, was = m.gt.slice(), run = (x, y, a, b) => { let n = 1; for (const k of [-1, 1]) for (let i = 1; i < 20; i++) { const X = x + a * i * k, Y = y + b * i * k; if (X < 0 || Y < 0 || X >= W || Y >= H || was[I(X, Y)] !== DIRT && was[I(X, Y)] !== ROAD) break; n++; } return n; }, road = new Uint8Array(W * H);
+    const { GRASS, ROAD, WALK, DIRT } = Logic.GROUND, W = m.W, H = m.H, I = (x, y) => y * W + x, was = Logic.highrise(m).gt.slice(), run = (x, y, a, b) => { let n = 1; for (const k of [-1, 1]) for (let i = 1; i < 20; i++) { const X = x + a * i * k, Y = y + b * i * k; if (X < 0 || Y < 0 || X >= W || Y >= H || was[I(X, Y)] !== DIRT && was[I(X, Y)] !== ROAD) break; n++; } return n; }, road = new Uint8Array(W * H);
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (was[I(x, y)] === DIRT) { const a = run(x, y, 1, 0) >= 20, b = run(x, y, 0, 1) >= 20; if (a && (was[I(x, Math.max(0, y - 1))] === DIRT || was[I(x, Math.min(H - 1, y + 1))] === DIRT) || b && (was[I(Math.max(0, x - 1), y)] === DIRT || was[I(Math.min(W - 1, x + 1), y)] === DIRT)) { m.gt[I(x, y)] = ROAD; road[I(x, y)] = 1; } }
     const pave = (x, y) => { const i = I(x, y); if (x >= 0 && y >= 0 && x < W && y < H && m.gt[i] === GRASS && !m.tall[i]) m.gt[i] = WALK; };
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (road[I(x, y)]) for (let j = -2; j < 3; j++) for (let i = -2; i < 3; i++) pave(x + i, y + j);
@@ -189,6 +189,7 @@
   function restore(o) {
     const xp = G.p.xp; Object.assign(G.p, o.p); G.p.xp = Object.assign(xp, o.p.xp); G.p.who = G.p.who || ME(); G.p.hurt = G.p.hurt || {}; G.p.up = Object.assign(Bot.fresh(), o.p.up); G.p.gear = G.p.gear.filter(k => GEAR[k]); if (!GEAR[G.p.wear.hand]) G.p.wear.hand = 'fists'; Object.assign(G, o.g); (o.lot || []).forEach((c, i) => { if (!G.lot[i]) return; if (!c.spot) unpark(G.lot[i]); Object.assign(G.lot[i], c); }); for (const b of o.built || []) setUp(b); G.items = o.items.map(([type, part, x, y]) => ({ type, part: part || undefined, x, y })); for (const id of o.done) G.m.props[id].done = true; for (const [i, v] of o.boards) G.m.doors[i].board = v;
     G.surv = o.surv.map((s, i) => Object.assign({ k: { r: 6 }, a: 0, path: null, pi: 0, think: 0, wait: 1, step: 0, ph: i, cd: 0, swing: 0, hurt: 0, say: '', sayT: 0, goal: null }, s)); if (!mate()) partner(); if (!medicBot()) parkMedic(); if (o.car) { rollOut(); Object.assign(G.car, o.car); } G.cam = { x: G.p.x, y: G.p.y }; if (G.p.drive) { G.cur = o.cur >= 0 && G.lot[o.cur] || G.car; if (G.cur) G.cur.run = true; else G.p.drive = false; } if (G.dark) for (const h of G.m.houses) h.lit = 0;
+    for (const q of [G.p, ...G.surv]) if (!G.p.hide && !walk(G.m, Math.floor(q.x / T), Math.floor(q.y / T))) { const c = { x: G.m.start.cx * T + 12, y: G.m.start.cy * T + 12 }; q.x = c.x; q.y = c.y; } // an older save can put someone inside a wall that is new
     for (let i = 0; i < crowd(G.zone) * 0.7; i++) if (G.left[G.zone] > 0 && spawn('walker', 22)) G.left[G.zone]--;
   }
   const saved = () => { const o = store.get('save', null); return o && o.v === 1 && LV[o.home] && DIFF[o.diff] ? o : null; };
@@ -251,6 +252,11 @@
   function firstPart() { const a = freeParts().filter(k => GEAR[k].tier === 1), q = wander(G.p, 5); if (G.m.world) G.items.push({ type: 'gear', part: pickOf(a), x: q.x, y: q.y }); }
   const LUCK = { city: 2, pass: 1.2, lake: 0.6 };
   function relics(n) { const m = G.m; if (!m.world) return; for (const z of m.zones) { const a = m.rooms.filter(q => Logic.zoneAt(m, q.cx, q.cy) === z.kind); for (let i = 0; i < n && a.length; i++) { const r = pickOf(a), q = wander({ x: r.cx * T + 12, y: r.cy * T + 12 }, 2); G.items.push({ type: Bot.find(Math.random(), LUCK[z.kind] || 0), x: q.x, y: q.y }); } } }
+  // The floors above: slower to search, better finds, and sometimes somebody is still up there.
+  function upstairs() {
+    const p = G.p, r = Math.random(); G.climbed = (G.climbed || 0) + 1; Sfx.play('pick'); const id = r < 0.3 && used() < room() && rareGear(); if (id) gain(id); else { foundRelic(); stow(r < 0.6 ? 'scrap' : 'chip', r < 0.6 ? 2 : 1); log(r < 0.6 ? 'And two pieces of scrap.' : 'And a chip.', 'good'); }
+    if (Math.random() < 0.3) { const q = wander(p, 3), z = spawn('walker', 7); if (z) { z.x = q.x; z.y = q.y; } log('Something follows you back down the stairs.', 'bad'); }
+  }
   function foundRelic() { const p = G.p, k = Bot.find(Math.random(), (LUCK[G.zone] || 0) + Math.min(3, G.nights * 0.3)); p[k]++; log('From before the fall: ' + RELIC[k][0].toLowerCase() + '. Worth ' + RELIC[k][2] + ' credits.', 'good'); num(G.p.x, G.p.y - 34, RELIC[k][0], '#f0cf6a'); Sfx.play('part'); }
   const STOCK = { core: 1, chip: 4, scrap: 6 }, left = k => (STOCK[k] || 5) - (G.bought[G.zone + k] || 0);
   function sell(k, all) { const p = G.p; if (!p[k]) return 0; const n = all ? p[k] : 1, c = n * Bot.price(k, G.zone); p[k] -= n; p.credits += c; Sfx.play('sell'); return c; }
@@ -465,6 +471,7 @@
     if (best.drink && p.wear.hand === 'rod') return { kind: 'fish', o: best, label: 'Fish', icon: 'rod' };
     if (best.drink) return p.wet > 92 ? p.bottle ? { kind: 'fill', o: best, label: 'Fill a flask', icon: 'water' } : null : { kind: 'sip', o: best, label: 'Cool down', icon: 'water' };
     if (best.type === 'homebed' && p.rest < 70 && G.danger < 0.3) return { kind: 'sleep', o: best, label: 'Reboot', icon: 'hide' };
+    if (best.type === 'stairs') return { kind: 'search', o: best, label: 'Search upstairs', icon: 'search' };
     return best.hide ? { kind: 'hide', o: best, label: 'Hide', icon: 'hide' } : { kind: 'search', o: best, label: 'Search', icon: 'search' };
   }
   function act() {
@@ -483,12 +490,12 @@
     }
     if (t.off && t.say) { log(t.say); return; }
     if (t.off) { log(t.kind === 'power' ? 'Still missing ' + (G.L.need - G.found) + '.' : 'Not yet. Hold them off.'); Sfx.play('click'); return; }
-    p.busy = { kind: t.kind, o: t.o, t: 0, need: ({ search: 1.3, power: 3, sip: 2, fill: 1.6, fuel: 2.2, mend: 3, unboard: 1.4, chop: 3.2, patch: 1.8, plant: 1.6, pour: 1.2, pick: 1.8, feed: 0.8, tap: 1.4, wire: 5, fuelup: 1.6, wake: 1.6, revive: REVIVE }[t.kind] || 0.7) * (has('shaky') ? 1.3 : 1) * (1 - gives('hands')), n: 0 };
+    p.busy = { kind: t.kind, o: t.o, t: 0, need: ({ search: 1.3, power: 3, sip: 2, fill: 1.6, fuel: 2.2, mend: 3, unboard: 1.4, chop: 3.2, patch: 1.8, plant: 1.6, pour: 1.2, pick: 1.8, feed: 0.8, tap: 1.4, wire: 5, fuelup: 1.6, wake: 1.6, revive: REVIVE }[t.kind] || 0.7) * (t.o && t.o.type === 'stairs' ? 2.4 : 1) * (has('shaky') ? 1.3 : 1) * (1 - gives('hands')), n: 0 };
   }
   function finishBusy(b) {
     const p = G.p;
     if (b.kind === 'search') {
-      b.o.done = true; if (b.o.type !== 'sink' && Math.random() < 0.15 + (LUCK[G.zone] || 0) * 0.03 + gives('luck')) foundRelic(); const r = Math.random(), t = b.o.type, give = (k, n, s) => { if (k === 'ammo') p.ammo += n; else stow(k, n); log('Found ' + s, 'good'); Sfx.play('pick'); };
+      b.o.done = true; if (b.o.type === 'stairs') { upstairs(); return true; } if (b.o.type !== 'sink' && Math.random() < 0.15 + (LUCK[G.zone] || 0) * 0.03 + gives('luck')) foundRelic(); const r = Math.random(), t = b.o.type, give = (k, n, s) => { if (k === 'ammo') p.ammo += n; else stow(k, n); log('Found ' + s, 'good'); Sfx.play('pick'); };
       const rare = t !== 'sink' && Math.random() < 0.11 && used() < room() && rareGear();
       if (rare) gain(rare);
       else if (t === 'sink') { if (G.nights > 2) log('The taps are dry. Ponds and bottles only now.'); else if (r < 0.85) give('water', 1, 'a flask of clean coolant.'); else log('The tap coughs up rust.'); }
@@ -573,7 +580,7 @@
   function drink(id) { const p = G.p; id = id || (p.water ? 'water' : 'pondw'); if (!p[id] || p.wet > 92 || p.busy || p.hide || G.over) return; p.busy = { kind: 'drink', id, t: 0, need: 1.3, n: 0 }; }
   const doorNear = () => { const p = G.p; let b = null, bd = 36; for (const d of G.m.doors) { const q = hyp(d.x * T + 12 - p.x, d.y * T + 12 - p.y); if (q < bd) { bd = q; b = d; } } return b; };
   function board() {
-    const p = G.p, d = doorNear(); if (p.busy || p.hide || p.drive || G.over) return; if (G.plan) { stopPlan(); return; } if (!d || d.board > 90) { openBag('build'); return; } if (!p.wood) { log('No panels. Search for some, or tear them off dead trees and wrecks.'); return; }
+    const p = G.p, d = doorNear(); if (p.busy || p.hide || p.drive || G.over) return; if (G.plan) { stopPlan(); return; } if (!d || d.board > 90) { openBag('build'); return; } if (!p.wood) { log('No panels. Search for some, or tear them off old masts and wrecks.'); return; }
     if (Math.abs(d.x * T + 12 - p.x) < 19 && Math.abs(d.y * T + 12 - p.y) < 17) { log('Step out of the doorway first.'); return; }
     p.a = Math.atan2(d.y * T + 12 - p.y, d.x * T + 12 - p.x); p.busy = { kind: 'board', o: d, t: 0, need: 1.9, n: 0 };
   }
@@ -1210,6 +1217,7 @@ function partIcons() { const f = $('#parts'); f.textContent = ''; for (const k o
     'Get better: open the bag, then Robot' + (touch ? '' : ' (or press U)') + '. Scrap and chips buy upgrades, and the best ones need a power core. Each mark changes how you look.',
     'Swap whole parts: heads, bodies, arms and feet. Each does something different. Find them in the ruins, take them from hulks, or buy one. Break up the ones you do not need for scrap and chips.',
     'Earn credits: search the ruins for old-world things such as music tapes, paper books and gold records, then sell them at a market. Every district has one, by the fire, shown in yellow on the map.',
+    'Ruined high-rises stand in every district. Walk in through the door or the hole in the wall and search the stairs: the floors above hold better things.',
     'Prices depend on the district. Each market makes one kind of part, sells it cheap and pays little for it. Carry it to another district and it pays twice as much. New parts come in at dawn.',
     'Surge (' + (touch ? 'the lightning button' : 'R') + ') hits everything around you and stuns it. It needs your partner close, and time to come back.',
     'Your fists never break, and every third punch lets the current go. Hit one from behind before it notices and it dies silently.',
@@ -1220,7 +1228,7 @@ function partIcons() { const f = $('#parts'); f.textContent = ''; for (const k o
     'Everything hunts by sight and sound. Running is loud, crouching is silent. The yellow bar over a zombie is how close it is to noticing you. Red means run.',
     'Hide in lockers, under beds or in tall grass, but not while one is watching. Go quiet (' + (touch ? 'the first button' : 'Q or Space') + ') if it searches nearby.',
     'The red hauler needs a battery, fuel, keys and a wheel, each in a different place. Fix it, hold out while it warms up, then drive off either end of the main road, or stay. Other cars run again for some scrap.',
-    'Build a home from panels and bolts: walls, a gate, a storage box, a grow bed, a fire. Tear panels off dead trees and wrecks.',
+    'Build a home from panels and bolts: walls, a gate, a storage box, a grow bed, a fire. Tear panels off old masts and wrecks.',
     'After a few nights the city power fails for good. A generator gives light and heat, but it burns fuel and makes noise.',
     'The game saves by itself. Being scrapped ends that robot for good.'].concat(touch ? [] : ['WASD move, Shift run, C crouch, E use, left click or J hit, right click or 1 pistol, 2 flask, 3 repair, 4 power cell, 5 coolant, 6 fire flask, R surge, U robot, B board a door, V build, I bag, F torch, Esc map.']);
   const begin = (b, f) => () => { Sfx.start(); Sfx.mute(muted); b.textContent = 'Building the land…'; b.disabled = true; setTimeout(() => { f(); b.disabled = false; }, 40); };

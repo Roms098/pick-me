@@ -11,6 +11,8 @@ Names, art and sound here are original; nothing is taken from either game.
 
 **One city:** the six places are districts of one metropolis (Rust, Mast, Green, Frost, Neon, Water). Every run starts in the Rust District. `merge` in `game.js` paves, adds streets, the sky train and the markets after the land is made, so a seed still gives the same land.
 
+**High-rises** (`highrise` in `logic.js`, `spire` and `walls` in `world.js`): ruined towers take the place of trees in every district. You go in by the door or a hole in the wall; the stairs are slow to search, hold better finds, and sometimes wake someone. They open up when you are inside or behind them. The map's edge is lined with tall fronts on the two far sides and low roofs on the two near ones, so nothing stands in front of the camera.
+
 **Places** (`MAPS`): one generator, six sets of numbers. `Rotward.solo` still plays a single place; the menu backdrop and the rule tests use it. Town: two streets, four houses. Woods: cabins, dense trees, a pond. Farm: open fields of tall grass, a pond. Snow: always snowing, so steps are loud. City: ten buildings and the most dead. Lake: three ponds and cabins, little food.
 
 **Rules**
@@ -37,7 +39,7 @@ Names, art and sound here are original; nothing is taken from either game.
 **Home**
 - Seven things to build, one tile each (`BUILD` in `game.js`): plank wall, gate, storage box, campfire, garden bed, rain barrel, bedroll. Taking one apart gives back half.
 - The dead walk round what you built if there is a way, and break through if not. A wall holds one walker for about 18 seconds. Gates open only for the living. A broken box spills what it held.
-- Trees give two planks each to a machete, once, and loudly. Scrap can be cut into nails.
+- Old masts give two panels each to a machete, once, and loudly. Scrap can be cut into nails.
 - Garden: potatoes and onions ripen in about a day and a half while the soil is wet, and hardly at all when dry. Rain waters it. Not in snow.
 - Fishing: hold a rod beside a pond, pull when the float goes under. Five a day per pond.
 - Fires cook and boil. Pond water and raw fish can bring a fever. A fire burns planks and goes out.
