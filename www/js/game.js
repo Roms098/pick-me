@@ -89,10 +89,10 @@
     knee: { name: 'Old knee', pts: 2, say: 'You run 12% slower.', not: 'lungs' }, frail: { name: 'Bruises easily', pts: 2, say: 'Every blow does 15% more.', not: 'tough' }, clumsy: { name: 'Heavy feet', pts: 1, say: 'Your steps carry 30% further.', not: 'hush' },
     hungry: { name: 'Always hungry', pts: 1, say: 'You grow hungry 30% faster.', not: 'little' }, shaky: { name: 'Shaky hands', pts: 1, say: 'Searching and building take 30% longer.' }, sleepy: { name: 'Sleepyhead', pts: 1, say: 'You tire out 35% faster.' },
   };
-  const LOOKS = { body: ['Man', 'Woman'], cut: ['Long coat', 'Parka'], skin: ['#f0c6a0', '#dba27a', '#a86f4a', '#6e452e'], hair: ['#c2ad86', '#3a2417', '#a8662c', '#1d1512', '#8a8a86'], coat: ['#48607c', '#2a2c31', '#e27a2c', '#8c2f2a', '#3f6a72', '#5b6e3a', '#c9a13a'] };
+  const LOOKS = { body: ['Man', 'Woman'], cut: ['Long coat', 'Parka'], skin: ['#f0c6a0', '#dba27a', '#a86f4a', '#6e452e'], hair: ['#c2ad86', '#3a2417', '#a8662c', '#1d1512', '#8a8a86'], coat: ['#48607c', '#383b44', '#e27a2c', '#8c2f2a', '#3f6a72', '#5b6e3a', '#c9a13a'] };
   // The hero, unless you change them.
-  const ME = () => ({ name: 'Corin Vale', job: 'none', traits: [], look: { body: 0, cut: 0, skin: 0, hair: 0, coat: 0 } });
-  const who = (() => { const a = ME(), b = store.get('who', null); if (!b || typeof b !== 'object') return a; if (JOB[b.job]) a.job = b.job; if (typeof b.name === 'string' && b.name.trim()) a.name = b.name.slice(0, 16); if (Array.isArray(b.traits)) a.traits = b.traits.filter(k => TRAIT[k]); for (const k in LOOKS) if (b.look && LOOKS[k][b.look[k]]) a.look[k] = b.look[k]; if (points(a) < 0) a.traits = []; return a; })();
+  const ME = () => ({ name: 'Corin Vale', job: 'none', traits: [], look: { body: 0, cut: 0, skin: 0, hair: 3, coat: 1 }, v: 2 });
+  const who = (() => { const a = ME(), b = store.get('who', null); if (!b || typeof b !== 'object') return a; if (JOB[b.job]) a.job = b.job; if (typeof b.name === 'string' && b.name.trim()) a.name = b.name.slice(0, 16); if (Array.isArray(b.traits)) a.traits = b.traits.filter(k => TRAIT[k]); if (b.v === 2 || b.look && Object.values(b.look).some(v => v)) for (const k in LOOKS) if (b.look && LOOKS[k][b.look[k]]) a.look[k] = b.look[k]; if (points(a) < 0) a.traits = []; return a; })();
   function points(w) { return (JOB[w.job].pts || 0) + w.traits.reduce((n, k) => n + TRAIT[k].pts, 0); }
   const is = k => G.p.who.job === k, has = k => G.p.who.traits.includes(k);
   // Where a blow lands, and what it costs you until it heals.
@@ -791,7 +791,7 @@
   function resize() {
     const r = $('#app').getBoundingClientRect(), s = Math.max(1, Math.min(r.width, r.height) / 250);
     VW = Math.max(200, Math.round(r.width / s)); VH = Math.max(200, Math.round(r.height / s));
-    if (W3) { const q = Math.max(1, Math.min(r.width, r.height) / (slow.level > 2 ? 230 : 330)); VW = Math.round(r.width / q); VH = Math.round(r.height / q); WD.size(VW, VH); }
+    if (W3) { const q = Math.max(1, Math.min(r.width, r.height) / [330, 330, 300, 270, 220][slow.level]); VW = Math.round(r.width / q); VH = Math.round(r.height / q); WD.size(VW, VH); }
     view.width = dark.width = VW; view.height = dark.height = VH; ctx.imageSmoothingEnabled = false;
   }
   const RAYS = 320, poly = new Float32Array(RAYS * 2);
@@ -1119,12 +1119,13 @@ function partIcons() { const f = $('#parts'); f.textContent = ''; for (const k o
   let last = 0;
   function demo(dt) { const p = G.p; G.t += dt; p.a += dt * 0.35; p.dir = dirOf(p.a); for (const z of G.zs) { z.see = 0; z.st = 'patrol'; z.flash = 0; z.mark = 0; if (z.wait > 0) z.wait -= dt; else { if (!z.goal) z.goal = wander(hyp(z.x - p.x, z.y - p.y) > 150 ? { x: p.x, y: p.y } : z, 5); if (goTo(z, z.goal.x, z.goal.y, z.k.slow, dt)) { z.goal = null; z.wait = rand(0.3, 2); } } } const wide = VW > VH; if (W3) { const c = Math.cos(yaw), s = Math.sin(yaw), ox = wide ? -96 : 0, oy = wide ? 0 : 96; G.cam.x = p.x + ox * c + oy * s; G.cam.y = p.y + oy * c - ox * s; } else { G.cam.x = p.x - (wide ? VW * 0.22 : 0); G.cam.y = p.y + (wide ? 0 : VH * 0.24); } }
   // Watch the real frame rate and give up detail, a step at a time, if the device cannot keep up.
-  let slow = { n: 0, sum: 0, level: 0, on: null };
+  // What it settles on is remembered, so the next visit starts smooth.
+  let slow = { n: -30, sum: 0, level: clamp(store.get('slow', 0) | 0, 0, 4), on: null };
   function pace(ms) {
-    if (!W3 || mode !== 'play') { slow.n = slow.sum = 0; return; }
-    if (slow.on !== G) { slow.on = G; draw(); for (let i = 1; i <= Math.min(2, slow.level); i++) WD.ease(i); if (slow.level > 2) resize(); }
-    if (ms > 250) return; slow.sum += ms; if (++slow.n < 90) return; const a = slow.sum / slow.n; slow.n = slow.sum = 0;
-    if (a > 30 && slow.level < 3) { slow.level++; if (slow.level < 3) WD.ease(slow.level); else resize(); }
+    if (!W3 || mode !== 'play' && mode !== 'menu') { slow.n = slow.sum = 0; return; }
+    if (slow.on !== G) { slow.on = G; draw(); for (let i = 1; i <= Math.min(3, slow.level); i++) WD.ease(i); slow.n = -30; slow.sum = 0; }
+    if (ms > 250) return; if (++slow.n <= 0) return; slow.sum += ms; if (slow.n < 45) return; const a = slow.sum / slow.n; slow.n = slow.sum = 0;
+    if (a > 23 && slow.level < 4) { slow.level++; slow.n = -15; store.set('slow', slow.level); if (slow.level < 4) WD.ease(slow.level); resize(); }
   }
   function frame(t) {
     if (last) pace(t - last);

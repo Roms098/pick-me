@@ -42,7 +42,7 @@ Names, art and sound here are original; nothing is taken from either game.
 - Farming, fishing and cooking are skills like the others.
 
 **Who you are**
-- The hero is Corin Vale, our own character: wind-swept pale hair, long slate coat, ochre scarf, satchel, axe. Name, body, coat and colours can be changed.
+- The hero is Corin Vale, our own character: wind-swept black hair, long charcoal coat, ochre scarf, satchel, axe. Name, body, coat and colours can be changed.
 - One of eight jobs, and strengths paid for with weaknesses. Points can never go below zero.
 
 **Deeper survival**
@@ -65,7 +65,8 @@ First-person 3D was rejected once the owner's recording showed the top-down styl
 - One grid tile is one 3D unit. The picture is rendered small and enlarged. The camera is turned 0.6 rad, and movement input is turned to match.
 - A house's roof and upper walls vanish when you are inside but still cast shadows. Trees and walls dissolve where they would cover you.
 - People share one 14-joint skeleton (the right wrist has its own, and carries whatever is held), posed in code. Feet are placed first and the hips and knees solved from real leg lengths, with stride length taken from the distance actually moved, so planted feet do not slide. Hips shift, tilt and turn over the standing leg, shoulders and arms counter them a beat late, and the body leans into starts, stops and corners.
-- Detail drops by itself when frames take longer than 30 ms: smaller shadows, then no torch shadows, then fewer pixels.
+- Shadows cost as much as the rest of the picture, so they take turns: the sun on one frame, the lamps on the next. By day the lamps and torch are left out altogether.
+- Detail drops by itself when frames take longer than 23 ms: smaller shadows, then no torch shadows, then thinner grass, with fewer pixels along the way. The level reached is remembered for the next visit.
 - Weather comes from the seed: clear, rain (hides footsteps) or snow (crunches).
 - Scavengers: three people search houses. They fight one zombie, flee from more, follow if asked, and rise again if killed. Anyone near the truck when you leave is saved.
 - Each evening a horde walks a road from one end to the other.
