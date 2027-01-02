@@ -32,6 +32,15 @@ Names, art and sound here are original; nothing is taken from either game.
 - Only the dead near you are simulated. Each place keeps a count, so clearing one thins it until later nights refill it.
 - One life is saved at a time, as the seed plus what changed. Death and escape clear it.
 
+**Home**
+- Seven things to build, one tile each (`BUILD` in `game.js`): plank wall, gate, storage box, campfire, garden bed, rain barrel, bedroll. Taking one apart gives back half.
+- The dead walk round what you built if there is a way, and break through if not. A wall holds one walker for about 18 seconds. Gates open only for the living. A broken box spills what it held.
+- Trees give two planks each to an axe or machete, once, and loudly. Scrap can be cut into nails.
+- Garden: potatoes and onions ripen in about a day and a half while the soil is wet, and hardly at all when dry. Rain waters it. Not in snow.
+- Fishing: hold a rod beside a pond, pull when the float goes under. Five a day per pond.
+- Fires cook and boil. Pond water and raw fish can bring a fever. A fire burns planks and goes out.
+- Farming, fishing and cooking are skills like the others.
+
 **Approach chosen:** real-time canvas 2D with no runtime dependencies, wrapped in a small offline Android WebView app.
 Turn-based (closer to Gorehide) was rejected because being hunted in real time suits hiding better.
 First-person 3D was rejected once the owner's recording showed the top-down style.
@@ -42,6 +51,7 @@ First-person 3D was rejected once the owner's recording showed the top-down styl
 
 - Ground is painted in squares of 16 by 16 tiles near the camera, a few milliseconds per frame, and dropped when far away.
 - `www/js/world.js` only draws. Rules, paths, sight and sound stay on the 2D grid in `logic.js` and `game.js`, so bots can test them without a screen.
+- The look: real shapes and scanned surfaces, drawn small and enlarged so the pixels stay, like the Unfallen trailer. Shapes come from `models.js`, pictures from `surfaces.js`, both made by `tools/assets`.
 - One grid tile is one 3D unit. The picture is rendered small and enlarged. The camera is turned 0.6 rad, and movement input is turned to match.
 - A house's roof and upper walls vanish when you are inside but still cast shadows. Trees and walls dissolve where they would cover you.
 - People share one 13-joint skeleton, posed in code. Feet are placed first and the hips and knees solved from real leg lengths, with stride length taken from the distance actually moved, so planted feet do not slide. Hips shift, tilt and turn over the standing leg, shoulders and arms counter them a beat late, and the body leans into starts, stops and corners.

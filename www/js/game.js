@@ -22,11 +22,11 @@
   const PARTS = { need: 4, icons: ['battery', 'fuel', 'keys', 'wheel'], find: 'Search houses for truck parts', got: 'Part', all: 'All parts found', next: 'Now get to the red truck.', fix: 'Fit the parts to the red truck', out: 'Get in the truck', fixBtn: 'Fix the truck' };
   const LV = {
     town:  { name: 'Town', open: ['Hollow Creek', 'Last light', 'Nobody home'], wake: 'Hollow Creek. Everyone left in a hurry, or did not leave.', won: 'The town shrinks in the mirror. You do not look back.', lead: 'Two streets, four houses, one red truck.' },
-    woods: { name: 'Woods', open: ['Blackpine', 'Under the trees'], wake: 'Blackpine. Cabins, a pond, and a lot of places to lose sight of them.', won: 'The pines close behind you like a door.', lead: 'Cabins far apart. Good cover, long walks, clean water.' },
+    woods: { name: 'Woods', open: ['Blackpine', 'Under the trees'], wake: 'Blackpine. Cabins, a pond, and a lot of places to lose sight of them.', won: 'The pines close behind you like a door.', lead: 'Cabins far apart. Good cover, long walks, and a pond to fish.' },
     farm:  { name: 'Farm', open: ['Harrow Farm', 'The long grass'], wake: 'Harrow Farm. The grass is tall. So you can hide in it, and so can they.', won: 'Dust behind you, road ahead.', lead: 'Open fields of tall grass. They see far here.' },
     pass:  { name: 'Snow', open: ['Coldwater Pass', 'White out'], wake: 'Coldwater Pass. Snow is loud underfoot, and it keeps your tracks.', won: 'Down below the snow line, something like spring.', lead: 'Always snowing. Every step is heard.', sky: 'snow' },
     city:  { name: 'City', open: ['Marrow Street', 'Rush hour'], wake: 'Marrow Street. Ten buildings to search, and twice as many of them.', won: 'The bridge is clear. You do not stop.', lead: 'Ten buildings, full streets. The most food and the most teeth.' },
-    lake:  { name: 'Lake', open: ['Mirror Lake', 'Still water'], wake: 'Mirror Lake. Three ponds, a few cabins, and something walking the far shore.', won: 'The water goes dark behind you.', lead: 'Clean water everywhere, not much to eat.' },
+    lake:  { name: 'Lake', open: ['Mirror Lake', 'Still water'], wake: 'Mirror Lake. Three ponds, a few cabins, and something walking the far shore.', won: 'The water goes dark behind you.', lead: 'Water and fish everywhere, little in the cupboards.' },
   }; for (const k in LV) Object.assign(LV[k], PARTS);
   // How many dead a place holds near you at once. Clear them and it stays quieter until the next nights refill it.
   const CROWD = { town: 1, woods: 0.9, farm: 0.9, pass: 1, lake: 0.8, city: 1.6 };
@@ -37,6 +37,7 @@
     machete: { name: 'Machete', slot: 'hand', say: 'Faster, and cuts much deeper.', dmg: [40, 52], st: 7, cd: 0.34, loud: 80, stun: 0, wear: 2 },
     spear:   { name: 'Spear', slot: 'hand', say: 'Long reach. Keeps them off you, but wears out fast.', dmg: [32, 42], st: 8, cd: 0.5, loud: 70, stun: 0, wear: 3.2, far: 16, made: 1 },
     spike:   { name: 'Spiked bat', slot: 'hand', say: 'A bat that means it. Stuns and tears.', dmg: [40, 50], st: 8, cd: 0.46, loud: 120, stun: 0.9, wear: 2.2, made: 1 },
+    rod:     { name: 'Fishing rod', slot: 'hand', say: 'Hold it beside a pond to fish. A poor weapon.', dmg: [9, 14], st: 6, cd: 0.5, loud: 50, stun: 0, wear: 3, far: 10, made: 1 },
     fists:   { name: 'Bare hands', slot: 'hand', say: 'Better than nothing. Find or make a weapon.', dmg: [9, 14], st: 5, cd: 0.34, loud: 45, stun: 0, wear: 0, made: 1 },
     cap:     { name: 'Wool cap', slot: 'head', say: 'Warm. You grow hungry 15% slower.' },
     helmet:  { name: 'Hard hat', slot: 'head', say: 'Bites and blows hurt 15% less.' },
@@ -45,18 +46,35 @@
     hiker:   { name: 'Hiking pack', slot: 'back', say: 'Room for 10 more things.' },
     soft:    { name: 'Soft shoes', slot: 'feet', say: 'Your footsteps carry 35% less far.' },
   }, SLOTS = { head: 'Head', body: 'Body', back: 'Back', feet: 'Feet', hand: 'Hand' };
-  const STUFF = { food: ['Canned food', 'Fills you up by 45.', 'eat', 'Eat'], water: ['Water', 'Quenches 50 of your thirst.', 'drink', 'Drink'], bandage: ['Bandage', 'Heals 45 health and stops bleeding.', 'heal', 'Use'], bottle: ['Empty bottle', 'Throw it to draw them away.'], wood: ['Plank', 'Boards up one door.'],
-    gas: ['Petrol can', 'Fills the truck by 40, or makes a fire bottle.'], molo: ['Fire bottle', 'Burns everything where it lands. Including you.', 'burn', 'Throw'], pills: ['Pills', 'Fights off a fever.', 'pills', 'Take'], rag: ['Cloth', 'For bandages and fire bottles.'], nails: ['Nails', 'For a spiked bat.'], scrap: ['Scrap metal', 'Mends a weapon or the truck.'] };
+  const STUFF = { food: ['Canned food', 'Fills you up by 45.', 'eat', 'Eat'], water: ['Water', 'Quenches 50 of your thirst.', 'drink', 'Drink'], bandage: ['Bandage', 'Heals 45 health and stops bleeding.', 'heal', 'Use'], bottle: ['Empty bottle', 'Throw it to draw them away, or fill it with water.'], wood: ['Plank', 'For building, for boarding up a door, and for the fire.'],
+    pondw: ['Pond water', 'Quenches 50, but may bring a fever. Boil it on a fire, or water your garden.', 'drink', 'Drink'], potato: ['Potato', 'Plant it, or bake it. Raw it fills 12.', 'eat', 'Eat raw'], onion: ['Onion', 'Plant it, or put it in a stew. Raw it fills 8.', 'eat', 'Eat raw'], fish: ['Raw fish', 'Grill it on a fire. Raw it may make you ill.', 'eat', 'Eat raw'],
+    baked: ['Baked potato', 'Fills you up by 32.', 'eat', 'Eat'], grill: ['Grilled fish', 'Fills you up by 42.', 'eat', 'Eat'], stew: ['Fish stew', 'Fills you up by 80, and quenches 25.', 'eat', 'Eat'],
+    gas: ['Petrol can', 'Fills the truck by 40, or makes a fire bottle.'], molo: ['Fire bottle', 'Burns everything where it lands. Including you.', 'burn', 'Throw'], pills: ['Pills', 'Fights off a fever.', 'pills', 'Take'], rag: ['Cloth', 'For bandages and fire bottles.'], nails: ['Nails', 'For building, hooks and a spiked bat.'], scrap: ['Scrap metal', 'Mends a weapon or the truck. Can be cut into nails.'] };
+  const FILL = { food: 45, baked: 32, grill: 42, stew: 80, potato: 12, onion: 8, fish: 18 }, READY = ['baked', 'grill', 'food', 'stew'];
   const SMALL = { pills: 1, rag: 1, nails: 1, scrap: 1 }; // these fit in your pockets
   const MAKE = [
     { id: 'bandage', need: { rag: 2 }, say: 'Heals and stops bleeding.' }, { id: 'spear', need: { wood: 1, rag: 1 }, say: 'Long reach, wears out fast.' },
     { id: 'spike', need: { bat: 1, nails: 2 }, say: 'Turns your baseball bat into something worse.' }, { id: 'molo', need: { bottle: 1, rag: 1, gas: 1 }, say: 'Throw it at a crowd.' },
+    { id: 'rod', need: { wood: 1, rag: 1, nails: 1 }, say: 'Hold it beside a pond to catch fish.' }, { id: 'nails', n: 4, need: { scrap: 1 }, say: 'Four nails from one piece of scrap.' },
     { id: 'mendw', need: { scrap: 1 }, name: 'Mend weapon', say: 'Puts 45% back on what you are holding.' },
   ];
-  const SKILL = { fight: ['Fighting', 'Hit harder, break weapons less'], sneak: ['Sneaking', 'Harder to notice while crouched'], build: ['Building', 'Stronger boards'], run: ['Running', 'Running tires you less'] };
+  const COOK = [
+    { id: 'baked', need: { potato: 1 }, say: 'Fills 32.' }, { id: 'grill', need: { fish: 1 }, say: 'Fills 42.' },
+    { id: 'stew', need: { fish: 1, potato: 1, onion: 1, water: 1 }, say: 'Fills 80 and quenches 25.' }, { id: 'water', name: 'Boil pond water', need: { pondw: 1 }, say: 'Makes it safe to drink.' },
+  ];
+  const BUILD = {
+    wall:   { name: 'Plank wall', need: { wood: 1, nails: 1 }, hp: 150, say: 'Blocks the way and the view until they break it.' },
+    gate:   { name: 'Gate', need: { wood: 2, nails: 2 }, hp: 130, say: 'Opens for you and your friends only.' },
+    box:    { name: 'Storage box', need: { wood: 3, nails: 2 }, hp: 90, say: 'Keeps 40 things safe.' },
+    camp:   { name: 'Campfire', need: { wood: 2, rag: 1 }, hp: 60, say: 'Cook, boil water and get warm. Feed it planks.' },
+    plot:   { name: 'Garden bed', need: { wood: 2, nails: 1 }, hp: 70, say: 'Grows potatoes and onions. Not in snow.' },
+    barrel: { name: 'Rain barrel', need: { wood: 3, scrap: 1 }, hp: 80, say: 'Collects clean water when it rains.' },
+    roll:   { name: 'Bedroll', need: { rag: 4 }, hp: 40, say: 'Sleep anywhere. Put walls round it first.' },
+  }, HOLD = 40;
+  const SKILL = { fight: ['Fighting', 'Hit harder, break weapons less'], sneak: ['Sneaking', 'Harder to notice while crouched'], build: ['Building', 'Stronger boards'], run: ['Running', 'Running tires you less'], farm: ['Farming', 'Bigger harvests'], fish: ['Fishing', 'Lose fewer fish'], cook: ['Cooking', 'Meals fill you more'] };
   const lvl = k => Math.min(5, Math.floor(Math.sqrt(G.p.xp[k] / 10)));
   function learn(k, n) { const a = lvl(k); G.p.xp[k] += n; if (lvl(k) > a) { log(SKILL[k][0] + ' is now level ' + lvl(k) + '.', 'good'); Sfx.play('part'); } }
-  const freeGear = () => Object.keys(GEAR).filter(k => !GEAR[k].made && !G.items.some(i => i.part === k) && !G.p.gear.includes(k) && !wears(k));
+  const freeGear = () => Object.keys(GEAR).filter(k => !GEAR[k].made && !G.items.some(i => i.part === k) && !G.p.gear.includes(k) && !wears(k) && !G.built.some(b => b.gear && b.gear.includes(k)));
   const wears = id => Object.values(G.p.wear).includes(id), room = () => wears('hiker') ? 24 : 14, used = () => { const p = G.p; let n = p.gear.length; for (const k in STUFF) if (!SMALL[k]) n += p[k]; return n; };
   // Whatever does not fit is left on the ground beside you.
   function stow(k, n) { const p = G.p; for (let i = 0; i < n; i++) if (SMALL[k] || used() < room()) p[k]++; else spill(k); }
@@ -79,13 +97,13 @@
     W3 = use3d && !!WD && WD.init(gl3); yaw = W3 ? WD.YAW : 0; gl3.style.display = W3 ? 'block' : 'none';
     const wx = old ? old.wx : m.world ? ['clear', 'clear', 'rain'][sd % 3] : ['clear', 'rain', 'clear', 'snow'][sd % 4], sky = forceSky || LV[level].sky || wx, snowAt = (x, y) => forceSky ? forceSky === 'snow' : m.world ? !!LV[Logic.zoneAt(m, x + Math.sin(y * 0.7) * 2.2 + Math.sin(y * 0.23 + 2) * 2.5, y + Math.sin(x * 0.6) * 1.6 + Math.sin(x * 0.19) * 1.8)].sky : sky === 'snow', ground = new A.Ground(m, W3, snowAt);
     G = {
-      L: LV[level], sky, wx, snowAt, ground, fires: [], zone: level, left: {}, car: null, aid: 0, saveT: 20, bolt: 0, horde: 0, camp: campers(m), day: 1, nights: 0, night: false, hunt: 0, cap: Math.round(D.cap * Math.sqrt(size)), warm: 0, wave: 0, roofs: !W3 ? m.houses.map(h => ({ h, c: A.paintRoof(h), a: 1 })) : [], m, D, fg: ground, t: 0, zs: [], fx: [], nums: [], shots: [], rings: [], falls: [], surv: [], turning: [], saved: 0, have: [], items: m.items.slice(), found: 0, power: false, shake: 0, flash: 0, kills: 0, hides: 0, over: false, banner: 0, seen: new Uint8Array(m.W * m.H), siren: 0, goalT: 0, danger: 0,
-      p: { x: m.start.cx * T + 12, y: m.start.cy * T + 12, hp: 100, st: 100, a: Math.PI / 2, dir: 0, step: 0, crouch: false, light: true, hide: null, back: null, inv: 0, cd: 0, swing: 0, swa: 0, ammo: D.ammo, bottle: 2, bandage: 1, food: 1, water: 1, wood: 2, gear: [], wear: { hand: 'axe' }, cond: { axe: 100 }, xp: { fight: 0, sneak: 0, build: 0, run: 0 }, gas: 0, molo: 0, pills: 0, rag: 0, nails: 0, scrap: 0, bleed: 0, sick: 0, rest: 100, sleep: false, drive: false, fed: 100, wet: 100, busy: null, held: false, stepS: 0, breathT: 0, still: 0, tired: false, loud: 0, moving: false },
+      built: [], plan: null, spot: null, caught: {}, cut: [], L: LV[level], sky, wx, snowAt, ground, fires: [], zone: level, left: {}, car: null, aid: 0, saveT: 20, bolt: 0, horde: 0, camp: campers(m), day: 1, nights: 0, night: false, hunt: 0, cap: Math.round(D.cap * Math.sqrt(size)), warm: 0, wave: 0, roofs: !W3 ? m.houses.map(h => ({ h, c: A.paintRoof(h), a: 1 })) : [], m, D, fg: ground, t: 0, zs: [], fx: [], nums: [], shots: [], rings: [], falls: [], surv: [], turning: [], saved: 0, have: [], items: m.items.slice(), found: 0, power: false, shake: 0, flash: 0, kills: 0, hides: 0, over: false, banner: 0, seen: new Uint8Array(m.W * m.H), siren: 0, goalT: 0, danger: 0,
+      p: { x: m.start.cx * T + 12, y: m.start.cy * T + 12, hp: 100, st: 100, a: Math.PI / 2, dir: 0, step: 0, crouch: false, light: true, hide: null, back: null, inv: 0, cd: 0, swing: 0, swa: 0, ammo: D.ammo, bottle: 2, bandage: 1, food: 1, water: 1, wood: 2, gear: [], wear: { hand: 'axe' }, cond: { axe: 100 }, xp: { fight: 0, sneak: 0, build: 0, run: 0, farm: 0, fish: 0, cook: 0 }, pondw: 0, potato: 0, onion: 0, fish: 0, baked: 0, grill: 0, stew: 0, gas: 0, molo: 0, pills: 0, rag: 0, nails: 0, scrap: 0, bleed: 0, sick: 0, rest: 100, sleep: false, drive: false, fed: 100, wet: 100, busy: null, held: false, stepS: 0, breathT: 0, still: 0, tired: false, loud: 0, moving: false },
     };
-    G.fogC = A.cv(m.W, m.H); G.fogI = G.fogC[1].createImageData(m.W, m.H);
+    m.shut = new Uint8Array(m.W * m.H); G.fogC = A.cv(m.W, m.H); G.fogI = G.fogC[1].createImageData(m.W, m.H);
     for (let i = 0; i < m.W * m.H; i++) G.fogI.data[i * 4 + 3] = 255;
     G.cam = { x: G.p.x, y: G.p.y }; resize(); if (m.world) for (const z of m.zones) G.left[z.kind] = Math.round(crowd(z.kind) * 2.4);
-    if (old) restore(old); else { if (W3 || m.world) scavengers(); for (let i = 0; i < Math.round(D.walkers * 1.7 * size); i++) spawn('walker', 16); dropGear(m.world ? 8 : 2 + Math.round(m.houses.length / 2)); spawn('runner', 20); spawn('listener', 20); } G.base = m.world ? crowd(G.zone) + 2 : G.zs.length;
+    if (old) restore(old); else { if (W3 || m.world) scavengers(); for (let i = 0; i < Math.round(D.walkers * 1.7 * size); i++) spawn('walker', 16); dropGear(m.world ? 8 : 2 + Math.round(m.houses.length / 2)); spawn('runner', 20); spawn('listener', 20); pantry(); } G.base = m.world ? crowd(G.zone) + 2 : G.zs.length;
     $('#log').textContent = '';
     partIcons(); if (old) { log('You pick up where you left off.'); banner('Day ' + (G.nights + 1)); } else { log(G.L.wake); banner(pickOf(G.L.open)); }
     setHud(true); tips(); mode = 'play'; show(null);
@@ -99,13 +117,13 @@
     if (G.zs.length < crowd(k) && G.left[k] > 0) { const q = Math.random(), z = spawn(q < 0.1 ? 'runner' : q < 0.18 ? 'listener' : 'walker', 30); if (z) G.left[k]--; }
   }
   /* A life is kept as the seed of its land and what changed since. */
-  const KEEP = ['hp', 'st', 'x', 'y', 'a', 'crouch', 'light', 'ammo', 'bottle', 'bandage', 'food', 'water', 'wood', 'gear', 'wear', 'cond', 'xp', 'gas', 'molo', 'pills', 'rag', 'nails', 'scrap', 'bleed', 'sick', 'rest', 'fed', 'wet'], KEEPG = ['t', 'nights', 'night', 'found', 'have', 'power', 'warm', 'kills', 'hides', 'left', 'wx', 'horde', 'aid', 'zone'];
+  const KEEP = ['hp', 'st', 'x', 'y', 'a', 'crouch', 'light', 'ammo', 'bottle', 'bandage', 'food', 'water', 'wood', 'gear', 'wear', 'cond', 'xp', 'gas', 'molo', 'pills', 'rag', 'nails', 'scrap', 'bleed', 'sick', 'rest', 'fed', 'wet', 'pondw', 'potato', 'onion', 'fish', 'baked', 'grill', 'stew'], KEEPG = ['caught', 'cut', 't', 'nights', 'night', 'found', 'have', 'power', 'warm', 'kills', 'hides', 'left', 'wx', 'horde', 'aid', 'zone'];
   function save() {
-    if (!G || !G.m.world || G.over || mode === 'menu') return; const o = { v: 1, seed: G.m.seed, home: G.m.kind, diff, p: {}, g: {}, items: G.items.map(i => [i.type, i.part, i.x | 0, i.y | 0]), done: G.m.props.filter(q => q.search && q.done).map(q => q.id), boards: G.m.doors.map((d, i) => [i, Math.round(d.board || 0)]).filter(q => q[1] > 0), surv: G.surv.map(q => ({ who: q.who, name: q.name, x: q.x, y: q.y, hp: q.hp, st: q.st, met: q.met, loot: q.loot })), car: G.car && { x: G.car.x, y: G.car.y, a: G.car.a, fuel: G.car.fuel, hp: G.car.hp } };
+    if (!G || !G.m.world || G.over || mode === 'menu') return; const o = { v: 1, built: G.built, seed: G.m.seed, home: G.m.kind, diff, p: {}, g: {}, items: G.items.map(i => [i.type, i.part, i.x | 0, i.y | 0]), done: G.m.props.filter(q => q.search && q.done).map(q => q.id), boards: G.m.doors.map((d, i) => [i, Math.round(d.board || 0)]).filter(q => q[1] > 0), surv: G.surv.map(q => ({ who: q.who, name: q.name, x: q.x, y: q.y, hp: q.hp, st: q.st, met: q.met, loot: q.loot })), car: G.car && { x: G.car.x, y: G.car.y, a: G.car.a, fuel: G.car.fuel, hp: G.car.hp } };
     for (const k of KEEP) o.p[k] = G.p[k]; if (G.p.hide) { o.p.x = G.p.back.x; o.p.y = G.p.back.y; } if (G.p.drive) o.p.drive = true; for (const k of KEEPG) o.g[k] = G[k]; o.wx = G.wx; store.set('save', o);
   }
   function restore(o) {
-    Object.assign(G.p, o.p); Object.assign(G, o.g); G.items = o.items.map(([type, part, x, y]) => ({ type, part: part || undefined, x, y })); for (const id of o.done) G.m.props[id].done = true; for (const [i, v] of o.boards) G.m.doors[i].board = v;
+    const xp = G.p.xp; Object.assign(G.p, o.p); G.p.xp = Object.assign(xp, o.p.xp); Object.assign(G, o.g); for (const b of o.built || []) setUp(b); G.items = o.items.map(([type, part, x, y]) => ({ type, part: part || undefined, x, y })); for (const id of o.done) G.m.props[id].done = true; for (const [i, v] of o.boards) G.m.doors[i].board = v;
     G.surv = o.surv.map((s, i) => Object.assign({ k: { r: 6 }, a: 0, path: null, pi: 0, think: 0, wait: 1, step: 0, ph: i, cd: 0, swing: 0, hurt: 0, say: '', sayT: 0, goal: null }, s)); if (o.car) { rollOut(); Object.assign(G.car, o.car); } G.cam = { x: G.p.x, y: G.p.y }; if (G.p.drive) G.car.run = true;
     for (let i = 0; i < crowd(G.zone) * 0.7; i++) if (G.left[G.zone] > 0 && spawn('walker', 22)) G.left[G.zone]--;
   }
@@ -223,8 +241,8 @@
 
   /* ================= movement ================= */
   // Boards stop you and the dead. Scavengers know a way round.
-  const boarded = (tx, ty) => { const m = G.m, i = ty * m.W + tx; return m.g[i] === 2 && m.doors[m.doorAt[i]].board > 0 ? m.doors[m.doorAt[i]] : null; };
-  function solid(x, y, o) { const tx = Math.floor(x / T), ty = Math.floor(y / T); return !walk(G.m, tx, ty) || !(o && o.name) && !!boarded(tx, ty); }
+  const boarded = (tx, ty) => { const m = G.m, i = ty * m.W + tx; if (m.shut[i]) return builtAt(tx, ty); return m.g[i] === 2 && m.doors[m.doorAt[i]].board > 0 ? m.doors[m.doorAt[i]] : null; };
+  function solid(x, y, o) { const tx = Math.floor(x / T), ty = Math.floor(y / T); if (!walk(G.m, tx, ty)) return true; if (o && o.name) return false; const b = boarded(tx, ty); return !!b && !(b.kind === 'gate' && !(o && o.kind)); }
   function push(o, dx, dy, r) {
     const h = r * 0.62, free = (x, y) => !solid(x - r, y - h, o) && !solid(x + r, y - h, o) && !solid(x - r, y + h, o) && !solid(x + r, y + h, o);
     let moved = false; const n = Math.max(1, Math.ceil(Math.max(Math.abs(dx), Math.abs(dy)) / 6));
@@ -271,6 +289,7 @@
   /* ================= player ================= */
   function target() {
     const p = G.p, m = G.m; let best = null, bd = 34;
+    if (G.plan) { const q = G.spot, u = G.plan === 'undo'; return { kind: 'place', label: q && q.why || (u ? 'Take it apart' : 'Place ' + BUILD[G.plan].name.toLowerCase()), icon: G.plan, off: !q || !!q.why }; }
     if (p.hide) return { kind: 'leave', label: 'Get out', icon: 'hide' }; if (p.drive) return { kind: 'park', label: 'Get out', icon: 'exit' }; if (p.sleep) return { kind: 'wake', label: 'Wake up', icon: 'exit' };
     const c0 = G.car; if (c0 && hyp(c0.x - p.x, c0.y - p.y) < 62) { if (c0.fuel < 60 && p.gas) return { kind: 'fuel', label: 'Refuel', icon: 'gas', o: c0 }; if (c0.hp < 50 && p.scrap) return { kind: 'mend', label: 'Mend truck', icon: 'scrap', o: c0 }; return { kind: 'ride', label: 'Drive', icon: 'exit', o: c0 }; }
     for (const o of m.props) {
@@ -281,16 +300,20 @@
     }
     if (!best || best !== m.truck) for (const s of G.surv) { const d = hyp(s.x - p.x, s.y - p.y); if (d < 32 && (d < bd || !best) && !G.zs.some(z => z.st === 'chase' && hyp(z.x - p.x, z.y - p.y) < 130)) return { kind: 'talk', o: s, label: s.st === 'follow' ? 'Wait here' : s.met ? 'Follow me' : 'Ask to join', icon: 'talk' }; }
     const d0 = doorNear(); if (d0 && d0.board > 0 && best !== m.truck && (!best || hyp(d0.x * T + 12 - p.x, d0.y * T + 12 - p.y) - 12 < bd)) return { kind: 'unboard', o: d0, label: 'Pull boards off', icon: 'wood' };
-    if (!best) return null;
+    const mine = best === m.truck ? null : homely(best ? bd : 34); if (mine) return mine;
+    if (!best) return woodcut();
     if (best === m.truck && G.power) return { kind: 'exit', o: best, label: G.warm > 0 ? 'Warming up' : 'Drive', icon: 'exit', off: G.warm > 0 };
     if (best === m.truck) return { kind: 'power', o: best, label: G.found < G.L.need ? 'Needs ' + (G.L.need - G.found) + ' more' : G.L.fixBtn, icon: 'power', off: G.found < G.L.need };
+    if (best.drink && p.wear.hand === 'rod') return { kind: 'fish', o: best, label: 'Fish', icon: 'rod' };
     if (best.drink) return p.wet > 92 ? p.bottle ? { kind: 'fill', o: best, label: 'Fill a bottle', icon: 'water' } : null : { kind: 'sip', o: best, label: 'Drink', icon: 'water' };
     if (best.type === 'homebed' && p.rest < 70 && G.danger < 0.3) return { kind: 'sleep', o: best, label: 'Sleep', icon: 'hide' };
     return best.hide ? { kind: 'hide', o: best, label: 'Hide', icon: 'hide' } : { kind: 'search', o: best, label: 'Search', icon: 'search' };
   }
   function act() {
-    const p = G.p, t = target(); if (!t || G.over) return;
+    const p = G.p; if (p.busy && p.busy.kind === 'fish') { reel(); return; } const t = target(); if (!t || G.over) return;
     if (p.busy) { p.busy = null; return; }
+    if (t.kind === 'place') { place(); return; } if (t.kind === 'open') { openBag('box', t.o); return; } if (t.kind === 'cook') { openBag('cook'); return; }
+    if (t.kind === 'fish') { cast(t.o); return; }
     if (t.kind === 'leave') { p.x = p.back.x; p.y = p.back.y; p.hide = null; p.held = false; Sfx.play('locker'); noise(p.x, p.y, 34, true); return; }
     if (t.kind === 'talk') { talk(t.o); return; } if (t.kind === 'ride') { getIn(); return; } if (t.kind === 'park') { getOut(); return; } if (t.kind === 'wake') { p.sleep = false; return; }
     if (t.kind === 'sleep') { p.sleep = true; p.crouch = false; log('You lie down. Anything close will wake you.'); return; }
@@ -300,8 +323,9 @@
       if (G.zs.some(z => z.sawHide)) log('It saw you get in.', 'bad'); else if (G.hides === 1) log('Hidden. Hold your breath when one is close.');
       return;
     }
+    if (t.off && t.say) { log(t.say); return; }
     if (t.off) { log(t.kind === 'power' ? 'Still missing ' + (G.L.need - G.found) + '.' : 'Not yet. Hold them off.'); Sfx.play('click'); return; }
-    p.busy = { kind: t.kind, o: t.o, t: 0, need: { search: 1.3, power: 3, sip: 2, fill: 1.6, fuel: 2.2, mend: 3, unboard: 1.4 }[t.kind] || 0.7, n: 0 };
+    p.busy = { kind: t.kind, o: t.o, t: 0, need: { search: 1.3, power: 3, sip: 2, fill: 1.6, fuel: 2.2, mend: 3, unboard: 1.4, chop: 3.2, patch: 1.8, plant: 1.6, pour: 1.2, pick: 1.8, feed: 0.8, tap: 1.4 }[t.kind] || 0.7, n: 0 };
   }
   function finishBusy(b) {
     const p = G.p;
@@ -311,18 +335,19 @@
       if (rare && rare.length && used() < room()) gain(pickOf(rare));
       else if (t === 'sink') { if (G.nights > 2) log('The taps are dry. Ponds and bottles only now.'); else if (r < 0.85) give('water', 1, 'a bottle of clean water.'); else log('The tap coughs up rust.'); }
       else if (t === 'cabinet' && r < 0.16) give('pills', 1, 'a strip of pills.');
-      else if (t === 'fridge') { if (r < 0.6) give('food', 1, 'something still sealed.'); else if (r < 0.85) give('water', 1, 'a bottle of water.'); else log('Everything in here has legs now.'); }
+      else if (t === 'fridge') { if (r < 0.5) give('food', 1, 'something still sealed.'); else if (r < 0.7) give('water', 1, 'a bottle of water.'); else if (r < 0.82) give('potato', 2, 'two potatoes, sprouting.'); else if (r < 0.92) give('onion', 2, 'two onions.'); else log('Everything in here has legs now.'); }
       else if (r < 0.3) { const n = Math.random() < 0.4 ? 2 : 1; give('ammo', n, n + (n > 1 ? ' bullets.' : ' bullet.')); }
-      else if (r < 0.4) give('bandage', 1, 'a bandage.'); else if (r < 0.48) give('bottle', 1, 'an empty bottle.'); else if (r < 0.62) give('wood', 2, 'two good planks.'); else if (r < 0.7) give('food', 1, 'a dented can of food.'); else if (r < 0.79) give('rag', 2, 'some clean cloth.'); else if (r < 0.86) give('nails', 2, 'a tin of nails.'); else if (r < 0.92) give('scrap', 1, 'scrap metal.');
+      else if (r < 0.4) give('bandage', 1, 'a bandage.'); else if (r < 0.48) give('bottle', 1, 'an empty bottle.'); else if (r < 0.62) give('wood', 2, 'two good planks.'); else if (r < 0.7) give('food', 1, 'a dented can of food.'); else if (r < 0.79) give('rag', 2, 'some clean cloth.'); else if (r < 0.86) give('nails', 4, 'a tin of nails.'); else if (r < 0.92) give('scrap', 1, 'scrap metal.');
       else log(pickOf(['Nothing but teeth.', 'Empty. Someone was here first.', 'Just stained paperwork.']));
-    } else if (b.kind === 'eat') { p.food--; p.fed = Math.min(100, p.fed + 45); num(p.x, p.y - 30, 'Fed', '#e0a860');
-    } else if (b.kind === 'drink') { p.water--; p.wet = Math.min(100, p.wet + 50); num(p.x, p.y - 30, 'Refreshed', '#8fc4dc');
-    } else if (b.kind === 'sip') { p.wet = Math.min(100, p.wet + 45); num(p.x, p.y - 30, 'Refreshed', '#8fc4dc');
-    } else if (b.kind === 'fill') { p.bottle--; stow('water', 1); log('You fill a bottle.', 'good');
+    } else if (b.kind === 'eat') { const k = b.id; p[k]--; p.fed = Math.min(100, p.fed + FILL[k] * (/baked|grill|stew/.test(k) ? 1 + lvl('cook') * 0.06 : 1)); if (k === 'stew') p.wet = Math.min(100, p.wet + 25); num(p.x, p.y - 30, 'Fed', '#e0a860'); if (k === 'fish') ill(0.35);
+    } else if (b.kind === 'drink') { p[b.id]--; p.bottle++; p.wet = Math.min(100, p.wet + 50); if (b.id === 'pondw') ill(0.25); num(p.x, p.y - 30, 'Refreshed', '#8fc4dc');
+    } else if (b.kind === 'sip') { p.wet = Math.min(100, p.wet + 45); ill(0.12); num(p.x, p.y - 30, 'Refreshed', '#8fc4dc');
+    } else if (b.kind === 'fill') { p.bottle--; stow('pondw', 1); log('You fill a bottle. Boil it before you drink it.', 'good');
     } else if (b.kind === 'fuel') { p.gas--; b.o.fuel = Math.min(100, b.o.fuel + 40); b.o.dry = false; log('Tank at ' + Math.round(b.o.fuel) + '%.', 'good');
     } else if (b.kind === 'mend') { p.scrap--; b.o.hp = Math.min(100, b.o.hp + 40); learn('build', 5); log('The truck holds together. Just.', 'good');
     } else if (b.kind === 'pills') { p.pills--; p.sick = Math.max(0, p.sick - 70); num(p.x, p.y - 30, p.sick ? 'Better' : 'Cured', '#9cc47e'); if (!p.sick) log('The fever breaks.', 'good');
-    } else if (b.kind === 'make') { const q = b.o; for (const k in q.need) if (k === 'bat') { const i = p.gear.indexOf('bat'); if (i >= 0) p.gear.splice(i, 1); else p.wear.hand = 'fists'; } else p[k] -= q.need[k]; learn('build', 4); if (q.id === 'mendw') { p.cond[p.wear.hand] = Math.min(100, p.cond[p.wear.hand] + 45); log('Good as it will get.', 'good'); } else if (GEAR[q.id]) { p.cond[q.id] = 100; gain(q.id); } else { stow(q.id, 1); log('Made: ' + STUFF[q.id][0].toLowerCase() + '.', 'good'); }
+    } else if (b.kind === 'make') { const q = b.o; for (const k in q.need) if (k === 'bat') { const i = p.gear.indexOf('bat'); if (i >= 0) p.gear.splice(i, 1); else p.wear.hand = 'fists'; } else p[k] -= q.need[k]; if (!q.fire) learn('build', 4); if (q.id === 'mendw') { p.cond[p.wear.hand] = Math.min(100, p.cond[p.wear.hand] + 45); log('Good as it will get.', 'good'); } else if (GEAR[q.id]) { p.cond[q.id] = 100; gain(q.id); } else if (q.fire) { stow(q.id, 1); learn('cook', 5); if (q.id === 'stew') p.bottle++; log(q.id === 'water' ? 'Boiled. Safe to drink.' : 'It smells like home. ' + STUFF[q.id][0] + '.', 'good'); } else { stow(q.id, q.n || 1); log('Made: ' + STUFF[q.id][0].toLowerCase() + '.', 'good'); }
+    } else if (homeDone(b)) { /* what you build and grow */
     } else if (b.kind === 'board') {
       const d = b.o, x = d.x * T + 12, y = d.y * T + 12; if ([p].concat(G.zs, G.surv).some(o => Math.abs(o.x - x) < 19 && Math.abs(o.y - y) < 17)) { log('Something is in the doorway.'); return; }
       p.wood--; d.board = 100 + lvl('build') * 20; learn('build', 6); d.hold = 0; log('Boarded up. It will hold for a while.', 'good');
@@ -376,22 +401,22 @@
     p.busy = { kind: 'heal', t: 0, need: 1.5, n: 0 };
   }
   function pills() { const p = G.p; if (!p.pills || !p.sick || p.busy || p.hide || G.over) return; p.busy = { kind: 'pills', t: 0, need: 1.2, n: 0 }; }
-  const canMake = q => { const p = G.p; if (q.id === 'mendw' ? !GEAR[p.wear.hand].wear || p.cond[p.wear.hand] > 90 : GEAR[q.id] && (wears(q.id) || p.gear.includes(q.id))) return false; return Object.keys(q.need).every(k => k === 'bat' ? wears('bat') || p.gear.includes('bat') : p[k] >= q.need[k]); };
-  function make(q) { const p = G.p; if (!canMake(q) || p.busy || p.hide || p.drive || G.over) return; p.busy = { kind: 'make', o: q, t: 0, need: 2.2, n: 0 }; }
-  function eat() { const p = G.p; if (!p.food || p.fed > 92 || p.busy || p.hide || G.over) return; p.busy = { kind: 'eat', t: 0, need: 1.8, n: 0 }; }
-  function drink() { const p = G.p; if (!p.water || p.wet > 92 || p.busy || p.hide || G.over) return; p.busy = { kind: 'drink', t: 0, need: 1.3, n: 0 }; }
+  const canMake = q => { const p = G.p; if (q.fire && !byFire()) return false; if (q.id === 'mendw' ? !GEAR[p.wear.hand].wear || p.cond[p.wear.hand] > 90 : GEAR[q.id] && (wears(q.id) || p.gear.includes(q.id))) return false; return Object.keys(q.need).every(k => k === 'bat' ? wears('bat') || p.gear.includes('bat') : p[k] >= q.need[k]); };
+  function make(q) { const p = G.p; if (!canMake(q) || p.busy || p.hide || p.drive || G.over) return; p.busy = { kind: 'make', o: q, t: 0, need: q.fire ? 3 : 2.2, n: 0 }; }
+  function eat(id) { const p = G.p; id = id || READY.find(k => p[k]); if (!p[id] || p.fed > 92 || p.busy || p.hide || G.over) return; p.busy = { kind: 'eat', id, t: 0, need: 1.8, n: 0 }; }
+  function drink(id) { const p = G.p; id = id || (p.water ? 'water' : 'pondw'); if (!p[id] || p.wet > 92 || p.busy || p.hide || G.over) return; p.busy = { kind: 'drink', id, t: 0, need: 1.3, n: 0 }; }
   const doorNear = () => { const p = G.p; let b = null, bd = 36; for (const d of G.m.doors) { const q = hyp(d.x * T + 12 - p.x, d.y * T + 12 - p.y); if (q < bd) { bd = q; b = d; } } return b; };
   function board() {
-    const p = G.p, d = doorNear(); if (p.busy || p.hide || p.drive || G.over) return; if (!p.wood) { log('No planks. Search for some.'); return; } if (!d) { log('Stand beside a door to board it up.'); return; } if (d.board > 90) return;
+    const p = G.p, d = doorNear(); if (p.busy || p.hide || p.drive || G.over) return; if (G.plan) { stopPlan(); return; } if (!d || d.board > 90) { openBag('build'); return; } if (!p.wood) { log('No planks. Search for some, or cut branches with an axe.'); return; }
     if (Math.abs(d.x * T + 12 - p.x) < 19 && Math.abs(d.y * T + 12 - p.y) < 17) { log('Step out of the doorway first.'); return; }
     p.a = Math.atan2(d.y * T + 12 - p.y, d.x * T + 12 - p.x); p.busy = { kind: 'board', o: d, t: 0, need: 1.9, n: 0 };
   }
-  const ACT = { act, melee, eat, drink, board, pills, shoot, throw: () => toss(), burn: () => toss(true), heal, crouch() { const p = G.p; if (!p.hide && !p.drive) p.crouch = !p.crouch; }, light() { G.p.light = !G.p.light; Sfx.play('click'); } };
+  const ACT = { act, melee() { if (G.plan && usingMouse()) act(); else melee(); }, eat: () => eat(), drink: () => drink(), board, pills, shoot() { if (G.plan) stopPlan(); else shoot(); }, throw: () => toss(), burn: () => toss(true), heal, crouch() { const p = G.p; if (!p.hide && !p.drive) p.crouch = !p.crouch; }, light() { G.p.light = !G.p.light; Sfx.play('click'); } };
   function fire(a) { if (mode !== 'play' || !G || G.over) return; if (G.p.hide && a === 'melee') return; ACT[a](); hud(); }
 
   // Food lasts a little over a day, water a little less. Empty means you are dying; well fed means you slowly mend.
   function needs(p, dt, hard) {
-    if (G.over) return; const was = [p.fed, p.wet], k = (G.m.world ? 0.75 : 1) * (hard ? 1.5 : 1) * (diff === 'quiet' ? 0.8 : diff === 'rotten' ? 1.2 : 1) * (p.sleep ? 0.45 : 1), cold = G.sky === 'snow' && !wears('leather') && !wears('camo') ? 1.4 : 1; p.cold = cold > 1; p.fed = Math.max(0, p.fed - dt * 0.33 * k * cold * (wears('cap') ? 0.85 : 1)); p.wet = Math.max(0, p.wet - dt * 0.42 * k);
+    if (G.over) return; const was = [p.fed, p.wet], k = (G.m.world ? 0.75 : 1) * (hard ? 1.5 : 1) * (diff === 'quiet' ? 0.8 : diff === 'rotten' ? 1.2 : 1) * (p.sleep ? 0.45 : 1), cold = G.sky === 'snow' && !byFire() && !wears('leather') && !wears('camo') ? 1.4 : 1; p.cold = cold > 1; p.fed = Math.max(0, p.fed - dt * 0.33 * k * cold * (wears('cap') ? 0.85 : 1)); p.wet = Math.max(0, p.wet - dt * 0.42 * k);
     for (const [i, v, low, out] of [[0, p.fed, 'Your stomach is cramping. Eat something.', 'You are starving.'], [1, p.wet, 'Your mouth is dust. Drink something.', 'You are dying of thirst.']]) { if (was[i] >= 25 && v < 25) log(low, 'bad'); if (was[i] > 0 && v <= 0) { log(out, 'bad'); Sfx.play('hurt'); } }
     const r0 = p.rest; if (!p.sleep) p.rest = Math.max(0, p.rest - dt * 0.27 * (diff === 'quiet' ? 0.85 : 1)); if (r0 >= 25 && p.rest < 25) log('You can barely keep your eyes open. Find a bed.', 'bad');
     if (p.bleed > 0) { p.bleed = Math.max(0, p.bleed - dt / 50); p.hp -= dt * 0.5 * Math.ceil(p.bleed); if ((p.drip = (p.drip || 0) - dt) < 0) { p.drip = 0.9; A.splat(G.fg, p.x, p.y, 0.25, 0.9, G.m); } if (p.hp <= 0) { die(p, p.a, 'Bled out'); return; } }
@@ -431,7 +456,8 @@
     p.dir = dirOf(p.a);
     if (p.busy) {
       const b = p.busy; b.t += dt; b.n -= dt;
-      if (b.n < 0) { b.n = 0.4; if (b.kind === 'search') { Sfx.play('rummage'); noise(p.x, p.y, 42, true); } if (/board|make|mend/.test(b.kind)) { Sfx.play('hammer'); noise(p.x, p.y, 120, true); } if (b.kind === 'heal') Sfx.play('heal'); if (b.kind === 'eat' || b.kind === 'pills') Sfx.play('eat', 0.7); if (/drink|sip|fill|fuel/.test(b.kind)) Sfx.play('gulp'); }
+      if (b.n < 0) { b.n = 0.4; if (b.kind === 'search') { Sfx.play('rummage'); noise(p.x, p.y, 42, true); } if (/board|mend|raise|undo|patch|chop/.test(b.kind) || b.kind === 'make' && !b.o.fire) { Sfx.play('hammer'); noise(p.x, p.y, 120, true); } if (b.kind === 'heal') Sfx.play('heal'); if (b.kind === 'eat' || b.kind === 'pills') Sfx.play('eat', 0.7); if (/drink|sip|fill|fuel|pour|tap/.test(b.kind)) Sfx.play('gulp'); if (/plant|pick|feed/.test(b.kind)) Sfx.play('rummage'); if (b.kind === 'make' && b.o.fire) Sfx.play('heal', 0.6); }
+      if (b.kind === 'fish') bites(b, dt);
       if (b.t >= b.need) { p.busy = null; if (b.kind === 'heal') { p.bandage--; p.hp = Math.min(100, p.hp + 45); p.bleed = 0; num(p.x, p.y - 30, '+45', '#9cc47e'); } else finishBusy(b); }
     }
     for (let i = G.items.length - 1; i >= 0 && !p.drive; i--) {
@@ -443,7 +469,7 @@
         G.have.push(o.part || 'part');
         if (G.zs.length < G.cap) spawn(['walker', 'runner', 'listener', 'runner', 'walker'][G.found - 1], 14);
       } else if (o.type === 'gear') gain(o.part);
-      else { p[o.type]++; Sfx.play('pick'); log('Picked up ' + { bottle: 'an empty bottle.', bandage: 'a bandage.', food: 'a can of food.', water: 'a bottle of water.', wood: 'a plank.', gas: 'a can of petrol.', scrap: 'scrap metal.', pills: 'a strip of pills.', rag: 'some cloth.', nails: 'some nails.', molo: 'a fire bottle.' }[o.type], 'good'); }
+      else { p[o.type]++; Sfx.play('pick'); log('Picked up ' + { bottle: 'an empty bottle.', bandage: 'a bandage.', food: 'a can of food.', potato: 'a potato.', onion: 'an onion.', fish: 'a raw fish.', baked: 'a baked potato.', grill: 'a grilled fish.', stew: 'a pot of stew.', pondw: 'a bottle of pond water.', water: 'a bottle of water.', wood: 'a plank.', gas: 'a can of petrol.', scrap: 'scrap metal.', pills: 'a strip of pills.', rag: 'some cloth.', nails: 'a few nails.', molo: 'a fire bottle.' }[o.type], 'good'); }
     }
     for (const d of m.doors) {
       const cx = d.x * T + 12, cy = d.y * T + 12; let near = Math.abs(p.x - cx) < 20 && Math.abs(p.y - cy) < 20;
@@ -457,7 +483,7 @@
   /* ================= zombies ================= */
   function goTo(z, x, y, sp, dt) {
     const m = G.m; z.think -= dt;
-    if (!z.path || z.think <= 0) { z.think = z.st === 'chase' ? 0.35 : 1.2; z.path = findPath(m, Math.floor(z.x / T), Math.floor(z.y / T), Math.floor(x / T), Math.floor(y / T)) || []; z.pi = 0; }
+    if (!z.path || z.think <= 0) { z.think = z.st === 'chase' ? 0.35 : 1.2; { const a = [m, Math.floor(z.x / T), Math.floor(z.y / T), Math.floor(x / T), Math.floor(y / T)]; let q = null; if (G.built.length) { q = findPath(...a, true); if (q && z.kind && q.length > 24 + 2 * hyp(a[3] - a[1], a[4] - a[2])) q = null; } z.path = q || findPath(...a) || []; } z.pi = 0; }
     let tx, ty; const d = hyp(x - z.x, y - z.y);
     while (z.pi < z.path.length && hyp(z.path[z.pi][0] * T + 12 - z.x, z.path[z.pi][1] * T + 12 - z.y) < 5) z.pi++;
     if (z.pi < z.path.length) { tx = z.path[z.pi][0] * T + 12; ty = z.path[z.pi][1] * T + 12; }
@@ -466,7 +492,7 @@
     const wall = z.kind && z.pi < z.path.length && boarded(z.path[z.pi][0], z.path[z.pi][1]);
     if (wall && hyp(tx - z.x, ty - z.y) < 30) { // pound on the boards, or give up if it was only wandering
       if (z.st === 'patrol' && !z.hunt) return true; z.a += angd(Math.atan2(ty - z.y, tx - z.x), z.a) * Math.min(1, dt * 9); if (z.cd > 0) return false;
-      z.cd = 1.1; z.hit = 0.3; wall.hit = G.t; wall.board -= z.k.dmg * (z.kind === 'butcher' ? 1.6 : 0.6); play('bang', tx, ty); if (wall.board <= 0) { wall.board = 0; wall.hold = 1; play('crack', tx, ty); if (hyp(tx - G.p.x, ty - G.p.y) < 260) log('The boards give way!', 'bad'); } return false;
+      z.cd = 1.1; z.hit = 0.3; wall.hit = G.t; wall.board -= z.k.dmg * (z.kind === 'butcher' ? 1.6 : 0.6); play('bang', tx, ty); if (wall.board <= 0) { wall.board = 0; wall.hold = 1; play('crack', tx, ty); if (wall.kind) { takeDown(wall, true); if (hyp(tx - G.p.x, ty - G.p.y) < 400) log('They broke your ' + BUILD[wall.kind].name.toLowerCase() + '!', 'bad'); return false; } if (hyp(tx - G.p.x, ty - G.p.y) < 260) log('The boards give way!', 'bad'); } return false;
     }
     const a = Math.atan2(ty - z.y, tx - z.x); z.a += angd(a, z.a) * Math.min(1, dt * 9);
     const ox = z.x, oy = z.y; push(z, Math.cos(a) * sp * dt, Math.sin(a) * sp * dt, Math.min(z.k.r, 8)); const w = hyp(z.x - ox, z.y - oy); z.step += w / 8;
@@ -531,11 +557,91 @@
     if (goTo(z, z.goal.x, z.goal.y, k.slow * (G.power ? 1.5 : 1), dt)) { z.goal = null; z.wait = rand(0.5, 3.5); }
   }
 
+  /* ================= home: building, growing, fishing, cooking ================= */
+  // Everything you build fills one tile. m.shut marks it; the dead go round it if they can and through it if they cannot.
+  const builtAt = (x, y) => G.built.find(b => b.x === x && b.y === y) || null, byFire = () => (G.m.fires || []).concat(G.m.fire || []).some(f => hyp(f.x * T + 12 - G.p.x, f.y * T + 12 - G.p.y) < 62), afford = k => Object.keys(BUILD[k].need).every(n => G.p[n] >= BUILD[k].need[n]);
+  for (const q of COOK) q.fire = 1;
+  function ill(chance) { const p = G.p; if (p.sick || Math.random() > chance) return; p.sick = 1; log('That was not clean. You start to feel hot.', 'bad'); }
+  function setUp(b) { const m = G.m, i = b.y * m.W + b.x; G.built.push(b); m.shut[i] = 1; if (m.tall) m.tall[i] = 0; if (/wall|gate/.test(b.kind)) m.opq[i] = 1; if (b.kind === 'camp' && b.fuel > 0) light(b); return b; }
+  function light(b) { const m = G.m; if (!m.fires || !m.fires.length) m.fires = [m.fire].filter(Boolean); m.fires.push({ x: b.x, y: b.y, w: 1, h: 1, b }); }
+  function douse(b) { const m = G.m; m.fires = (m.fires || []).filter(f => f.b !== b); if (m.fire && m.fire.b === b) m.fire = m.fires[0]; }
+  function takeDown(b, broken) {
+    const m = G.m, i = b.y * m.W + b.x; G.built.splice(G.built.indexOf(b), 1); m.shut[i] = 0; if (/wall|gate/.test(b.kind)) m.opq[i] = 0; if (b.kind === 'camp') douse(b);
+    const out = (type, part) => G.items.push({ type, part, x: b.x * T + rand(3, 21), y: b.y * T + rand(3, 21), rest: 0.6 }); if (broken && b.store) { for (const k in b.store) for (let n = b.store[k]; n--;) out(k); for (const id of b.gear) out('gear', id); }
+  }
+  function startPlan(k) { const p = G.p; if (p.drive || p.hide || G.over) return; G.plan = k; G.spot = null; aimSpot(); if (!G.planned) { G.planned = true; log(touch ? 'Face a free spot and press the yellow button. The plank button stops.' : 'Point at a free spot and click, or press E. Right click or B stops.', 'good'); } hud(); }
+  function stopPlan() { G.plan = null; G.spot = null; }
+  // Where the next piece would stand: under the pointer if it is in reach, otherwise one step ahead.
+  function aimSpot() {
+    const p = G.p, m = G.m, k = G.plan; let x = p.x + Math.cos(p.a) * 27, y = p.y + Math.sin(p.a) * 27; if (usingMouse()) { const w = W3 ? WD.pick(mouse.x, mouse.y, 0.1) : [mouse.x + camX, mouse.y + camY], d = hyp(w[0] - p.x, w[1] - p.y), r = Math.min(d, 76); x = p.x + (w[0] - p.x) / (d || 1) * r; y = p.y + (w[1] - p.y) / (d || 1) * r; }
+    x = Math.floor(x / T); y = Math.floor(y / T); G.spot = { kind: k, x, y, v: Math.abs(Math.cos(p.a)) > Math.abs(Math.sin(p.a)) ? 1 : 0, why: k === 'undo' ? (b => b ? b.store && inBox(b) + Object.keys(b.store).length ? 'Empty it first' : '' : 'Point at something you built')(builtAt(x, y)) : noSpot(k, x, y) };
+  }
+  function noSpot(k, x, y) {
+    const m = G.m, i = y * m.W + x, cx = x * T + 12, cy = y * T + 12, inside = m.gt[i] === 4; if (!afford(k)) return 'Not enough to build with'; if (x < 3 || y < 3 || x > m.W - 4 || y > m.H - 4 || m.g[i] !== 1 || m.block[i] || m.shut[i]) return 'No room there';
+    if (/camp|plot|barrel/.test(k) && inside) return 'Only outdoors'; if (k === 'plot' && m.gt[i] !== 0 && m.gt[i] !== 3) return 'Needs soft ground'; if (k === 'plot' && G.snowAt(x, y)) return 'Too cold to grow here';
+    if ((m.exits || []).some(e => Math.abs(e.x - x) < 3 && Math.abs(e.y - y) < 5)) return 'Keep the road open'; if (G.car && hyp(G.car.x - cx, G.car.y - cy) < 52) return 'The truck is in the way'; if ([G.p].concat(G.zs, G.surv, G.camp).some(o => Math.abs(o.x - cx) < 18 && Math.abs(o.y - cy) < 16)) return 'Someone is in the way'; return '';
+  }
+  function place() { const p = G.p; aimSpot(); const q = G.spot; if (p.busy || !q) return; if (q.why) { Sfx.play('click'); num(p.x, p.y - 30, q.why, '#e0a860'); return; } p.a = Math.atan2(q.y * T + 12 - p.y, q.x * T + 12 - p.x); p.busy = { kind: G.plan === 'undo' ? 'undo' : 'raise', o: q, t: 0, need: G.plan === 'undo' ? 1.2 : 1.5, n: 0 }; }
+  // What the nearest thing you built, or the nearest fire, offers.
+  function homely(reach) {
+    const p = G.p; let b = null, bd = reach; for (const o of G.built) { if (Math.abs(o.x * T + 12 - p.x) > 60 || Math.abs(o.y * T + 12 - p.y) > 60) continue; const d = hyp(clamp(p.x, o.x * T, o.x * T + T) - p.x, clamp(p.y, o.y * T, o.y * T + T) - p.y); if (d < 26 && d + (/wall|gate/.test(o.kind) ? 8 : 0) < bd && (!/wall|gate/.test(o.kind) || o.board < o.max * 0.7 && p.wood)) { bd = d; b = o; } }
+    const drop = p.pondw ? 'pondw' : p.water ? 'water' : '';
+    if (b) {
+      if (b.kind === 'box') return { kind: 'open', o: b, label: 'Open box', icon: 'box' }; if (b.kind === 'roll') return { kind: 'sleep', o: b, label: 'Sleep', icon: 'roll', off: p.rest >= 70 || G.danger >= 0.3, say: p.rest >= 70 ? 'You are not tired yet.' : 'Not with them so close.' };
+      if (b.kind === 'camp') return b.fuel < 90 && p.wood ? { kind: 'feed', o: b, label: b.fuel > 0 ? 'Add a plank' : 'Light the fire', icon: 'wood' } : b.fuel > 0 ? { kind: 'cook', o: b, label: 'Cook', icon: 'camp' } : { kind: 'feed', o: b, label: 'Needs a plank', icon: 'wood', off: true, say: 'The fire is out. It needs a plank.' };
+      if (b.kind === 'barrel') return b.water < 1 ? { kind: 'tap', o: b, label: 'Barrel is empty', icon: 'barrel', off: true, say: 'It fills when it rains.' } : p.wet < 75 ? { kind: 'tap', o: b, label: 'Drink', icon: 'water' } : p.bottle ? { kind: 'tap', o: b, fill: true, label: 'Fill a bottle', icon: 'water' } : { kind: 'tap', o: b, label: Math.floor(b.water) + ' bottles left', icon: 'barrel', off: true, say: 'You have no empty bottle.' };
+      if (b.kind === 'plot') {
+        if (!b.crop) { const k = p.potato >= p.onion ? 'potato' : 'onion'; return p[k] ? { kind: 'plant', o: b, crop: k, label: k === 'potato' ? 'Plant a potato' : 'Plant an onion', icon: k } : { kind: 'plant', o: b, label: 'Nothing to plant', icon: 'plot', off: true, say: 'Find a potato or an onion to plant. Fridges and the farm have them.' }; }
+        if (b.g >= 1) return { kind: 'pick', o: b, label: 'Harvest', icon: b.crop }; if (b.wet < 0.4 && drop) return { kind: 'pour', o: b, label: 'Water it', icon: 'water' };
+        return { kind: 'pour', o: b, label: Math.floor(b.g * 100) + '% grown' + (b.wet <= 0 ? ', dry' : ''), icon: b.crop, off: true, say: b.wet <= 0 ? 'The soil is dry. Bring a bottle of water.' : 'It needs time. Keep the soil wet.' };
+      }
+      return { kind: 'patch', o: b, label: 'Mend ' + BUILD[b.kind].name.toLowerCase(), icon: 'wood' };
+    }
+    const f = G.m.fire; if (f && reach >= 34 && hyp(f.x * T + 12 - p.x, f.y * T + 12 - p.y) < 46 && COOK.some(q => canMake(q))) return { kind: 'cook', label: 'Cook', icon: 'camp' }; return null;
+  }
+  function woodcut() { const p = G.p; if (!/axe|machete/.test(p.wear.hand) || p.crouch) return null; for (const o of G.m.props) if (o.type === 'tree' && Math.abs(o.x * T + 12 - p.x) < 34 && Math.abs(o.y * T + 12 - p.y) < 34 && !G.cut.includes(o.id)) return { kind: 'chop', o, label: 'Cut branches', icon: 'wood' }; return null; }
+  function homeDone(b) {
+    const p = G.p, o = b.o; if (b.kind === 'raise') { if (noSpot(o.kind, o.x, o.y)) return true; const q = BUILD[o.kind]; for (const n in q.need) p[n] -= q.need[n]; const max = Math.round(q.hp * (1 + lvl('build') * 0.15)), n = { kind: o.kind, x: o.x, y: o.y, v: o.v, board: max, max }; if (o.kind === 'box') { n.store = {}; n.gear = []; } if (o.kind === 'camp') n.fuel = 200; if (o.kind === 'barrel') n.water = 0; if (o.kind === 'plot') { n.crop = ''; n.g = 0; n.wet = 0.3; } setUp(n); learn('build', 5); Sfx.play('door'); if (!afford(o.kind)) { stopPlan(); log(q.name + ' built. You are out of materials.', 'good'); } return true; }
+    if (b.kind === 'undo') { const d = builtAt(o.x, o.y); if (!d) return true; const q = BUILD[d.kind]; takeDown(d); for (const n in q.need) stow(n, Math.ceil(q.need[n] / 2)); Sfx.play('door'); if (!G.built.length) stopPlan(); return true; }
+    if (b.kind === 'patch') { p.wood--; o.board = o.max; learn('build', 3); num(p.x, p.y - 30, 'Mended', '#9cc47e'); return true; }
+    if (b.kind === 'chop') { G.cut.push(o.id); stow('wood', 2); p.cond[p.wear.hand] = Math.max(1, p.cond[p.wear.hand] - 1.5); log('Two rough planks. That was loud.', 'good'); return true; }
+    if (b.kind === 'feed') { p.wood--; const was = o.fuel; o.fuel = Math.min(420, Math.max(0, o.fuel) + 130); if (was <= 0) light(o); return true; }
+    if (b.kind === 'tap') { o.water--; if (p.wet < 75) { p.wet = Math.min(100, p.wet + 50); num(p.x, p.y - 30, 'Refreshed', '#8fc4dc'); } else { p.bottle--; stow('water', 1); log('You fill a bottle with rain water.', 'good'); } return true; }
+    if (b.kind === 'plant') { const k = p.potato >= p.onion ? 'potato' : 'onion'; p[k]--; o.crop = k; o.g = 0; learn('farm', 3); log('Planted. Keep it watered.', 'good'); return true; }
+    if (b.kind === 'pour') { const k = p.pondw ? 'pondw' : 'water'; if (!p[k]) return true; p[k]--; p.bottle++; o.wet = 1; learn('farm', 2); num(p.x, p.y - 30, 'Watered', '#8fc4dc'); return true; }
+    if (b.kind === 'pick') { const n = 3 + Math.floor(Math.random() * 2) + Math.floor(lvl('farm') / 2); stow(o.crop, n); log('You dig up ' + n + (o.crop === 'potato' ? ' potatoes.' : ' onions.'), 'good'); Sfx.play('pick'); o.crop = ''; o.g = 0; learn('farm', 8); return true; }
+    return false;
+  }
+  // Fishing: wait for the float to go under, then pull before it comes back up. A pond gives five a day.
+  function cast(o) { const p = G.p; if ((G.caught[o.id] || 0) >= 5) { log('Nothing is biting here today. Try again tomorrow.'); return; } const c = centre(o); p.a = Math.atan2(c.y - p.y, c.x - p.x); p.crouch = false; p.busy = { kind: 'fish', o, t: 0, need: 1e9, n: 0, bite: rand(2.5, 7), on: false, left: 0 }; Sfx.play('swing'); if (!G.fished) { G.fished = true; log('Wait for the float to go under, then pull.', 'good'); } }
+  function bites(b, dt) { if (b.on) { b.left -= dt; if (b.left < 0) { b.on = false; b.bite = rand(2.5, 7); num(G.p.x, G.p.y - 30, 'It got away', '#aaa'); } } else if ((b.bite -= dt) < 0) { b.on = true; b.left = 1.3 + lvl('fish') * 0.15; Sfx.play('gulp'); num(G.p.x, G.p.y - 30, 'Pull!', '#f0cc4a'); } }
+  function reel() {
+    const p = G.p, b = p.busy; p.busy = null; if (!b.on) return; G.caught[b.o.id] = (G.caught[b.o.id] || 0) + 1; const r = Math.random(); p.cond.rod -= 2; learn('fish', 5); Sfx.play('pick');
+    if (r < 0.1) { stow('scrap', 1); log('You pull up a piece of scrap metal.'); } else { stow('fish', 1); log('A fish! Cook it on a fire.', 'good'); } if (p.cond.rod <= 0) { delete p.cond.rod; const i = p.gear.findIndex(k => GEAR[k].slot === 'hand'); p.wear.hand = i < 0 ? 'fists' : p.gear.splice(i, 1)[0]; log('The rod snaps.', 'bad'); }
+  }
+  // Rain fills barrels and waters the garden, fires burn down, gates swing for the living.
+  function home(dt) {
+    const p = G.p, m = G.m; if (G.plan) { if (p.drive || p.hide || p.sleep || G.over) stopPlan(); else if (!p.busy) aimSpot(); } if (!G.built.length) return;
+    for (const b of G.built) {
+      if (b.kind === 'camp') { if (b.fuel > 0 && (b.fuel -= dt) <= 0) { b.fuel = 0; douse(b); if (hyp(b.x * T - p.x, b.y * T - p.y) < 500) log('Your fire has burned out.'); } }
+      else if (b.kind === 'barrel') { if (G.sky !== 'clear') b.water = Math.min(8, b.water + dt / (G.sky === 'rain' ? 25 : 60)); }
+      else if (b.kind === 'plot') { b.wet = G.sky === 'rain' ? 1 : Math.max(0, b.wet - dt / 220); if (b.crop && b.g < 1) { b.g = Math.min(1, b.g + dt / 400 * (b.wet > 0 ? 1 : 0.12)); if (b.g >= 1) log('Something in your garden is ready.', 'good'); } }
+      else if (b.kind === 'gate') { const cx = b.x * T + 12, cy = b.y * T + 12, near = [p].concat(G.surv).some(o => !o.hide && Math.abs(o.x - cx) < 23 && Math.abs(o.y - cy) < 23); if (near && !b.near) play('door', cx, cy, 0.6); b.near = near; b.open = clamp((b.open || 0) + (near ? dt * 6 : -dt * 4), 0, 1); }
+    }
+    let best = m.fire, d = best ? hyp(best.x * T - p.x, best.y * T - p.y) : 1e9; for (const f of m.fires || []) { const q = hyp(f.x * T - p.x, f.y * T - p.y); if (q < d) { d = q; best = f; } } m.fire = best;
+  }
+  // Something to plant and to build with, lying about from the first day. The farm has most of it.
+  function pantry() {
+    const m = G.m; if (!m.world) return; for (const z of m.zones) { const r = m.rooms.filter(q => Logic.zoneAt(m, q.cx, q.cy) === z.kind), n = z.kind === 'farm' ? 9 : 3; if (!r.length) continue; for (let i = 0; i < n; i++) { const q = pickOf(r), w = wander({ x: q.cx * T + 12, y: q.cy * T + 12 }, i % 3 ? 2 : 7); G.items.push({ type: i % 2 ? 'onion' : 'potato', x: w.x, y: w.y }); } for (let i = 0; i < 4; i++) { const q = pickOf(r), w = wander({ x: q.cx * T + 12, y: q.cy * T + 12 }, 2); G.items.push({ type: i % 2 ? 'nails' : 'wood', x: w.x, y: w.y }); } }
+  }
+  // The flat fallback view draws what you built with plain boxes.
+  function flatHome() { for (const b of G.built.concat(G.spot && G.plan ? G.spot : [])) { const x = sx(b.x * T), y = sy(b.y * T), c = { wall: '#9a7446', gate: '#b08850', box: '#7a5a34', camp: '#c8702a', plot: '#4a3424', barrel: '#4f86a0', roll: '#6f8f62', undo: '#d0222f' }[b.kind]; ctx.globalAlpha = b === G.spot ? b.why ? 0.25 : 0.6 : 1; A.box(ctx, '#1a1410', x + 1, y + 1, 22, 22); A.box(ctx, c, x + 2, y + 2, 20, 18); if (b.crop) A.box(ctx, '#7fa04a', x + 6, y + 14 - b.g * 9, 12, 2 + b.g * 9); ctx.globalAlpha = 1; } }
+
   /* ================= step ================= */
   function update(dt) {
     G.t += dt; const p = G.p;
     if (G.over) { G.endT -= dt; if (G.endT <= 0) { end(); return; } }
-    if (G.over !== 'dead') updP(dt); if (G.over === 'dead' && G.p.drive) G.p.drive = false; if (G.m.world && !G.over) { if ((G.streamT = (G.streamT || 0) - dt) < 0) { G.streamT = 0.8; stream(); } if ((G.saveT -= dt) < 0) { G.saveT = 20; save(); } } fires(dt);
+    if (G.over !== 'dead') updP(dt); if (G.over === 'dead' && G.p.drive) G.p.drive = false; if (G.m.world && !G.over) { if ((G.streamT = (G.streamT || 0) - dt) < 0) { G.streamT = 0.8; stream(); } if ((G.saveT -= dt) < 0) { G.saveT = 20; save(); } } fires(dt); home(dt);
     if (G.over !== 'won') for (const z of G.zs.slice()) { updZ(z, dt); if (G.car) offCar(z, z.k.r); }
     for (let i = 0; i < G.zs.length; i++) for (let j = i + 1; j < G.zs.length; j++) { const a = G.zs[i], b = G.zs[j], dx = b.x - a.x, dy = b.y - a.y, d = hyp(dx, dy), r = a.k.r + b.k.r + 2; if (d < r && d > 0.01) { const f = (r - d) * 0.25 / d; push(a, -dx * f, -dy * f, 6); push(b, dx * f, dy * f, 6); } }
     let dng = 0; for (const z of G.zs) { const d = hyp(z.x - p.x, z.y - p.y); dng = Math.max(dng, clamp(1 - d / (z.st === 'chase' ? 300 : 130), 0, 1) * (z.st === 'chase' ? 1 : z.st === 'look' ? 0.75 : 0.5)); }
@@ -571,13 +677,13 @@
     if (!G.night && c > DUSK && c < DAWN) { G.night = true; G.hunt = 6; banner('Night ' + (G.nights + 1)); log('They hunt at night. Get inside and board the door.', 'bad'); }
     if (G.night && c < DAWN && (G.hunt -= dt) < 0) { G.hunt = Math.max(4, 13 - G.nights * 2); if (G.zs.length < G.cap + 4 + G.nights * 3) { const z = spawn(Math.random() < 0.15 + G.nights * 0.07 ? 'runner' : 'walker', 14); if (z) { z.st = 'look'; z.sus = 25; z.wait = 0; z.last = { x: p.x, y: p.y }; } } }
     if (G.night && c >= DAWN) {
-      G.night = false; G.nights++; G.horde = 0; for (const z of G.zs.slice()) if (G.zs.length > G.base + G.nights && z.st !== 'chase' && hyp(z.x - p.x, z.y - p.y) > 330) G.zs.splice(G.zs.indexOf(z), 1);
-      for (const k in G.left) G.left[k] = Math.min(Math.round(crowd(k) * 2.4), G.left[k] + Math.round(crowd(k) * 0.7)); if (G.m.world) { G.wx = Math.random() < 0.3 ? 'rain' : 'clear'; if (G.nights === 3) log('The taps have run dry. Ponds and bottles only now.', 'bad'); } for (const o of G.m.props) if (o.search && o.done && Math.random() < 0.5) o.done = false; let n = 3 + Math.round(G.m.houses.length / 2); while (n--) { const r = pickOf(G.m.rooms), q = wander({ x: r.cx * T + 12, y: r.cy * T + 12 }, 2); G.items.push({ type: pickOf(['food', 'food', 'water', 'water', 'wood', 'bandage', 'rag', 'nails', 'pills', 'scrap']), x: q.x, y: q.y }); }
+      G.night = false; G.nights++; G.caught = {}; G.horde = 0; for (const z of G.zs.slice()) if (G.zs.length > G.base + G.nights && z.st !== 'chase' && hyp(z.x - p.x, z.y - p.y) > 330) G.zs.splice(G.zs.indexOf(z), 1);
+      for (const k in G.left) G.left[k] = Math.min(Math.round(crowd(k) * 2.4), G.left[k] + Math.round(crowd(k) * 0.7)); if (G.m.world) { G.wx = Math.random() < 0.3 ? 'rain' : 'clear'; if (G.nights === 3) log('The taps have run dry. Ponds and bottles only now.', 'bad'); } for (const o of G.m.props) if (o.search && o.done && Math.random() < 0.5) o.done = false; let n = 3 + Math.round(G.m.houses.length / 2); while (n--) { const r = pickOf(G.m.rooms), q = wander({ x: r.cx * T + 12, y: r.cy * T + 12 }, 2); G.items.push({ type: pickOf(['food', 'food', 'water', 'water', 'wood', 'wood', 'bandage', 'rag', 'nails', 'nails', 'pills', 'scrap', 'potato', 'onion']), x: q.x, y: q.y }); }
       dropGear(1); for (const q of G.camp) if (q.who === 'guardA') q.ammo = 10; banner('Day ' + (G.nights + 1)); log('You made it through the night. Time to look for supplies.', 'good'); save(); const k = 'wnights.' + level + '.' + diff; if (G.nights > store.get(k, 0)) store.set(k, G.nights);
     }
   }
   function townLife(dt) {
-    const p = G.p, m = G.m, f = centre(m.fire), near = hyp(p.x - f.x, p.y - f.y);
+    const p = G.p, m = G.m, f = m.fire ? centre(m.fire) : { x: -1e4, y: -1e4 }, near = hyp(p.x - f.x, p.y - f.y);
     if (near < 75 && !p.hide && p.hp < 100 && !G.zs.some(z => z.st === 'chase')) { p.hp = Math.min(100, p.hp + dt * 3); if (!G.warmed) { G.warmed = true; log('The fire warms you. Rest here to heal.', 'good'); } }
     for (const s of G.surv.slice()) updS(s, dt);
     for (const z of G.zs) { // the dead hunt the living, not only you
@@ -677,13 +783,15 @@
     if (p.sleep) { ctx.fillStyle = 'rgba(4,5,12,.72)'; ctx.fillRect(0, 0, VW, VH); ctx.font = '26px Jersey, monospace'; ctx.textAlign = 'center'; text3('Sleeping' + '.'.repeat(1 + Math.floor(t / 4) % 3), VW / 2, VH * 0.42, '#b9c8d6'); }
     if (p.hide) { const [x, y] = WD.project(p.x, p.y, 1.1), q = ctx.createRadialGradient(x, y, 40, x, y, Math.max(VW, VH) * 0.6); q.addColorStop(0, 'rgba(4,5,10,.12)'); q.addColorStop(0.45, 'rgba(4,5,10,.72)'); q.addColorStop(1, 'rgba(4,5,10,.9)'); ctx.fillStyle = q; ctx.fillRect(0, 0, VW, VH); }
     const [hx, hy] = WD.project(p.x, p.y, 2.05);
-    if (p.busy) { const q = p.busy.t / p.busy.need; A.box(ctx, '#0a0809', hx - 17, hy - 6, 34, 6); A.box(ctx, '#d8a94a', hx - 16, hy - 5, 32 * q, 4); }
+    if (p.busy && p.busy.kind === 'fish') line3(p, t); else if (p.busy) { const q = p.busy.t / p.busy.need; A.box(ctx, '#0a0809', hx - 17, hy - 6, 34, 6); A.box(ctx, '#d8a94a', hx - 16, hy - 5, 32 * q, 4); }
     ctx.font = '15px Jersey, monospace'; ctx.textAlign = 'center';
     for (const n of G.camp.concat(G.surv)) if (n.sayT > 0 && mode !== 'menu' && (n.ammo !== undefined || los(m, p.x, p.y, n.x, n.y))) { const [x, y] = WD.project(n.x, n.y, n.sit ? 1.6 : 2.1); ctx.globalAlpha = Math.min(1, n.sayT * 2); text3(n.say, clamp(x, 90, VW - 90), y, '#f2cf7a'); ctx.globalAlpha = 1; }
     for (const n of G.nums) { const [x, y] = WD.project(n.x, n.y + 30, 1.8); ctx.globalAlpha = Math.min(1, (0.9 - n.t) * 3); text3(n.s, x, Math.round(y - n.t * 22), n.c); ctx.globalAlpha = 1; }
     const g = G.aimAt; if (g && !p.hide && hyp(g.x - p.x, g.y - p.y) > 80) { const a = WD.project(p.x, p.y, 0.05), d = hyp(g.x - p.x, g.y - p.y), b = WD.project(p.x + (g.x - p.x) / d * 46, p.y + (g.y - p.y) / d * 46, 0.05), an = Math.atan2(b[1] - a[1], b[0] - a[0]); ctx.save(); ctx.translate(b[0], b[1]); ctx.rotate(an); ctx.fillStyle = '#0a0809'; ctx.beginPath(); ctx.moveTo(8, 0); ctx.lineTo(-5, -6); ctx.lineTo(-5, 6); ctx.fill(); ctx.fillStyle = '#f0c050'; ctx.beginPath(); ctx.moveTo(6, 0); ctx.lineTo(-3, -4); ctx.lineTo(-3, 4); ctx.fill(); ctx.restore(); }
     $('#hurt').style.opacity = Math.max(G.flash * 0.9, p.hp < 30 ? 0.35 + Math.sin(t * 4) * 0.1 : 0);
   }
+  // The line runs from the rod to a float, which bobs, then goes under.
+  function line3(p, t) { const b = p.busy, c = centre(b.o), a = Math.atan2(c.y - p.y, c.x - p.x), d = Math.min(64, hyp(c.x - p.x, c.y - p.y)), dip = b.on ? -0.08 + Math.sin(t * 30) * 0.05 : Math.sin(t * 2.4) * 0.025, A0 = WD.project(p.x + Math.cos(a) * 24, p.y + Math.sin(a) * 24, 1.75), B0 = WD.project(p.x + Math.cos(a) * d, p.y + Math.sin(a) * d, 0.12 + dip); { const H = WD.project(p.x + Math.cos(a) * 7, p.y + Math.sin(a) * 7, 1.08); ctx.strokeStyle = '#8a6238'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(H[0], H[1]); ctx.lineTo(A0[0], A0[1]); ctx.stroke(); ctx.lineWidth = 1; } ctx.strokeStyle = 'rgba(232,236,230,.75)'; ctx.beginPath(); ctx.moveTo(A0[0], A0[1]); ctx.quadraticCurveTo((A0[0] + B0[0]) / 2, Math.max(A0[1], B0[1]) - 4, B0[0], B0[1]); ctx.stroke(); A.box(ctx, '#0a0809', B0[0] - 2, B0[1] - 3, 5, 6); A.box(ctx, '#e0483a', B0[0] - 1, B0[1] - 2, 3, 2); if (!b.on) A.box(ctx, '#f2ead8', B0[0] - 1, B0[1], 3, 2); if (b.on) { ctx.strokeStyle = '#dfeef0'; circle3(p.x + Math.cos(a) * d, p.y + Math.sin(a) * d, 7 + Math.sin(t * 20) * 3); ctx.stroke(); } }
   function scan3() { if (G.seenAll) return; G.seenAll = true; G.seen.fill(1); }
   function weather(t) {
     if (G.m.gt[Math.floor(G.p.y / T) * G.m.W + Math.floor(G.p.x / T)] === 4 && G.sky !== 'clear') ctx.globalAlpha = 0.35;
@@ -749,7 +857,7 @@
       else if (z.see > 0.05 || z.st === 'look') { A.box(ctx, '#0a0809', x - 7, y + 3, 15, 4); A.box(ctx, '#e6c34a', x - 6, y + 4, Math.max(1, 13 * Math.max(z.see, z.st === 'look' ? 0.12 : 0)), 2); }
     }
     if (p.hide) hideView();
-    if (p.busy) { const q = p.busy.t / p.busy.need, x = Math.round(sx(p.x)) - 16, y = Math.round(sy(p.y)) - 38; A.box(ctx, '#0a0809', x - 1, y - 1, 34, 6); A.box(ctx, '#d8a94a', x, y, 32 * q, 4); }
+    flatHome(); if (p.busy && p.busy.kind !== 'fish') { const q = p.busy.t / p.busy.need, x = Math.round(sx(p.x)) - 16, y = Math.round(sy(p.y)) - 38; A.box(ctx, '#0a0809', x - 1, y - 1, 34, 6); A.box(ctx, '#d8a94a', x, y, 32 * q, 4); }
     ctx.font = '12px Jersey, monospace'; ctx.textAlign = 'center';
     for (const n of G.nums) { ctx.globalAlpha = Math.min(1, (0.9 - n.t) * 3); const x = Math.round(sx(n.x)), y = Math.round(sy(n.y) - n.t * 20); ctx.fillStyle = '#000'; ctx.fillText(n.s, x + 1, y + 1); ctx.fillStyle = n.c; ctx.fillText(n.s, x, y); ctx.globalAlpha = 1; }
     const t = G.aimAt; if (t && !p.hide && hyp(t.x - p.x, t.y - p.y) > 70) { const a = Math.atan2(t.y - p.y, t.x - p.x), x = sx(p.x) + Math.cos(a) * 46, y = sy(p.y) - 10 + Math.sin(a) * 40; ctx.save(); ctx.translate(Math.round(x), Math.round(y)); ctx.rotate(a); ctx.globalAlpha = 0.55; A.box(ctx, '#d8a94a', -3, -1, 5, 2); A.box(ctx, '#d8a94a', 0, -3, 2, 6); A.box(ctx, '#d8a94a', 2, -2, 2, 4); A.box(ctx, '#d8a94a', 4, -1, 2, 2); ctx.restore(); }
@@ -792,17 +900,17 @@
   }
 
   /* ================= HUD ================= */
-  const btn = {}; document.querySelectorAll('#bar button').forEach(b => { const a = b.dataset.a, ic = { melee: 'pipe', shoot: 'pistol', throw: 'bottle', heal: 'bandage', crouch: 'crouch', light: 'torch', eat: 'food', drink: 'water', board: 'wood' }[a], c = document.createElement('canvas'); c.width = c.height = 16; c.getContext('2d').drawImage(A.icons[ic], 0, 0); b.appendChild(c); const n = document.createElement('b'), k = document.createElement('u'); k.textContent = { melee: 'J', shoot: '1', throw: '2', heal: '3', crouch: 'C', light: 'F', eat: '4', drink: '5', board: 'B' }[a]; b.append(n, k); b.setAttribute('aria-label', { melee: 'Attack', shoot: 'Shoot pistol', throw: 'Throw bottle', heal: 'Use bandage', crouch: 'Crouch', light: 'Torch', eat: 'Eat', drink: 'Drink', board: 'Board up a door' }[a]); btn[a] = { b, n }; });
+  const btn = {}; document.querySelectorAll('#bar button').forEach(b => { const a = b.dataset.a, ic = { melee: 'pipe', shoot: 'pistol', throw: 'bottle', heal: 'bandage', crouch: 'crouch', light: 'torch', eat: 'food', drink: 'water', board: 'wood' }[a], c = document.createElement('canvas'); c.width = c.height = 16; c.getContext('2d').drawImage(A.icons[ic], 0, 0); b.appendChild(c); const n = document.createElement('b'), k = document.createElement('u'); k.textContent = { melee: 'J', shoot: '1', throw: '2', heal: '3', crouch: 'C', light: 'F', eat: '4', drink: '5', board: 'B' }[a]; b.append(n, k); b.setAttribute('aria-label', { melee: 'Attack', shoot: 'Shoot pistol', throw: 'Throw bottle', heal: 'Use bandage', crouch: 'Crouch', light: 'Torch', eat: 'Eat', drink: 'Drink', board: 'Build, or board up a door' }[a]); btn[a] = { b, n }; });
 function partIcons() { const f = $('#parts'); f.textContent = ''; for (const k of G.L.icons) { const c = document.createElement('canvas'); c.width = c.height = 18; c.getContext('2d').drawImage(A.icons[k], (18 - A.icons[k].width) >> 1, (18 - A.icons[k].height) >> 1); f.appendChild(c); } }
   let hudKey = '';
   function hud() {
-    const p = G.p, t = p.busy ? null : target(), key = [p.hp | 0, p.st | 0, G.found, p.ammo, p.bottle, p.bandage, p.food, p.water, p.wood, p.fed | 0, p.wet | 0, p.crouch, p.light, p.wear.hand, p.cond[p.wear.hand] | 0, p.bleed > 0, p.sick | 0, p.rest < 25, p.cold, p.drive && G.car.fuel | 0, p.drive && G.car.hp | 0, t && t.label, !!p.hide, p.tired].join(); if (key === hudKey) return; hudKey = key;
+    const p = G.p, t = p.busy ? p.busy.kind === 'fish' ? { label: p.busy.on ? 'Pull!' : 'Reel in', icon: 'rod' } : null : target(), eats = READY.reduce((n, k) => n + p[k], 0), key = [eats, p.pondw, G.plan, t && t.icon, t && t.off, p.hp | 0, p.st | 0, G.found, p.ammo, p.bottle, p.bandage, p.food, p.water, p.wood, p.fed | 0, p.wet | 0, p.crouch, p.light, p.wear.hand, p.cond[p.wear.hand] | 0, p.bleed > 0, p.sick | 0, p.rest < 25, p.cold, p.drive && G.car.fuel | 0, p.drive && G.car.hp | 0, t && t.label, !!p.hide, p.tired].join(); if (key === hudKey) return; hudKey = key;
     $('.hp i').style.width = p.hp + '%'; $('.hp b').textContent = 'HP ' + Math.ceil(p.hp);
     { const M = []; if (p.drive) M.push([G.car.hp < 35, 'Truck ' + Math.ceil(G.car.hp) + '%']); if (p.bleed > 0) M.push([1, 'Bleeding']); if (p.sick > 0) M.push([p.sick >= 50, p.sick >= 50 ? 'High fever' : 'Fever']); if (p.rest < 25) M.push([p.rest < 8, 'Tired']); if (p.cold) M.push([0, 'Cold']); const w = GEAR[p.wear.hand]; if (w.wear && p.cond[p.wear.hand] <= 20) M.push([0, 'Weapon worn']); const e = $('#moods'); e.textContent = ''; for (const [bad, x] of M) { const q = document.createElement('span'); q.textContent = x; if (bad) q.className = 'bad'; e.appendChild(q); } } $('.st i').style.width = (p.drive ? G.car.fuel : p.st) + '%'; $('.st b').textContent = p.drive ? 'Fuel ' + Math.ceil(G.car.fuel) : p.hide ? 'Breath ' + Math.ceil(p.st) : 'ST ' + Math.ceil(p.st);
     for (const [c, v, n] of [['.fd', p.fed, 'Food'], ['.wt', p.wet, 'Water']]) { $(c + ' i').style.width = v + '%'; $(c + ' b').textContent = n + ' ' + Math.ceil(v); $(c).classList.toggle('low', v < 25); }
     [...$('#parts').children].forEach((c, i) => c.classList.toggle('on', G.have.includes(G.L.icons[i])));
-    btn.shoot.n.textContent = p.ammo; btn.throw.n.textContent = p.bottle; btn.heal.n.textContent = p.bandage; btn.eat.n.textContent = p.food; btn.drink.n.textContent = p.water; btn.board.n.textContent = p.wood;
-    btn.shoot.b.classList.toggle('off', !p.ammo); btn.throw.b.classList.toggle('off', !p.bottle); btn.heal.b.classList.toggle('off', !p.bandage || p.hp >= 100 && !p.bleed); btn.eat.b.classList.toggle('off', !p.food || p.fed > 92); btn.drink.b.classList.toggle('off', !p.water || p.wet > 92); btn.board.b.classList.toggle('off', !p.wood);
+    btn.shoot.n.textContent = p.ammo; btn.throw.n.textContent = p.bottle; btn.heal.n.textContent = p.bandage; btn.eat.n.textContent = eats; btn.drink.n.textContent = p.water + p.pondw; btn.board.n.textContent = p.wood;
+    btn.shoot.b.classList.toggle('off', !p.ammo); btn.throw.b.classList.toggle('off', !p.bottle); btn.heal.b.classList.toggle('off', !p.bandage || p.hp >= 100 && !p.bleed); btn.eat.b.classList.toggle('off', !eats || p.fed > 92); btn.drink.b.classList.toggle('off', !p.water && !p.pondw || p.wet > 92); btn.board.b.classList.toggle('on', !!G.plan);
     btn.crouch.b.classList.toggle('on', p.crouch); btn.light.b.classList.toggle('on', p.light); 
     const hb = btn.melee.b.querySelector('canvas').getContext('2d'); hb.clearRect(0, 0, 16, 16); hb.drawImage(A.icons[p.hide ? 'breath' : p.wear.hand === 'axe' ? 'pipe' : p.wear.hand], 0, 0); btn.melee.b.setAttribute('aria-label', p.hide ? 'Hold breath' : 'Attack'); btn.melee.b.querySelector('u').textContent = p.hide ? 'Q' : 'J'; btn.melee.b.classList.toggle('on', !!p.hide && !p.tired);
     const b = $('#bAct'); b.style.display = t ? 'flex' : 'none'; if (t) { b.querySelector('span').textContent = t.label; const g = b.querySelector('canvas').getContext('2d'); g.clearRect(0, 0, 16, 16); g.drawImage(A.icons[t.icon], 0, 0); b.style.opacity = t.off ? 0.6 : 1; }
@@ -834,49 +942,64 @@ function partIcons() { const f = $('#parts'); f.textContent = ''; for (const k o
     if (mode !== 'play' || G.over) return; mode = 'pause'; letGo(); Sfx.suspend(); show('pause');
     const m = G.m, c = $('#map'), s = m.world ? 4 : 6; save(); c.width = m.W * s; c.height = m.H * s; const g = c.getContext('2d'); A.box(g, '#cdbb92', 0, 0, c.width, c.height);
     for (let y = 0; y < m.H; y++) for (let x = 0; x < m.W; x++) { const i = y * m.W + x; if (m.gt[i] !== 4) { A.box(g, m.g[i] === 0 ? '#6d6a3e' : ['#b9b07a', '#8d8674', '#d9ccaa', '#c4a272'][m.gt[i]], x * s, y * s, s, s); if (m.block[i]) A.box(g, '#7d7a48', x * s + 1, y * s + 1, s - 2, s - 2); continue; } A.box(g, m.g[i] === 0 ? '#4a3a24' : m.g[i] === 2 ? '#8a5a2a' : '#e6d8b2', x * s, y * s, s, s); if (m.block[i]) A.box(g, '#b09a6c', x * s + 1, y * s + 1, s - 2, s - 2); }
-    for (const q of m.ponds) A.box(g, '#4f86a0', q.x * s, q.y * s, q.w * s, q.h * s); for (const f of m.fires || [m.fire]) A.box(g, '#c8702a', f.x * s - 2, f.y * s - 2, s + 4, s + 4); { const t = carAt(); A.box(g, '#b3262b', t.x / T * s - 9, t.y / T * s - 6, 18, 12); }
+    for (const q of m.ponds) A.box(g, '#4f86a0', q.x * s, q.y * s, q.w * s, q.h * s); for (const q of G.built) A.box(g, /wall|gate/.test(q.kind) ? '#3a2a1a' : '#6f8f44', q.x * s, q.y * s, s, s); for (const f of m.fires || [m.fire]) A.box(g, '#c8702a', f.x * s - 2, f.y * s - 2, s + 4, s + 4); { const t = carAt(); A.box(g, '#b3262b', t.x / T * s - 9, t.y / T * s - 6, 18, 12); }
     const x = G.p.x / T * s, y = G.p.y / T * s; A.box(g, '#000', x - 5, y - 5, 10, 10); A.box(g, '#fff', x - 3, y - 3, 6, 6);
-    if (yaw) { const src = A.cv(c.width, c.height)[0], co = Math.cos(yaw), si = Math.sin(yaw), w = c.width, h = c.height; src.getContext('2d').drawImage(c, 0, 0); c.width = Math.ceil(w * co + h * si); c.height = Math.ceil(w * si + h * co); g.imageSmoothingEnabled = false; g.translate(c.width / 2, c.height / 2); g.rotate(yaw); g.drawImage(src, -w / 2, -h / 2); } if (m.world) { g.setTransform(1, 0, 0, 1, 0, 0); const co = Math.cos(yaw), si = Math.sin(yaw), w = m.W * s / 2, h = m.H * s / 2; g.font = '52px Jersey, monospace'; g.textAlign = 'center'; g.lineWidth = 7; g.strokeStyle = 'rgba(12,11,10,.85)'; for (const z of m.zones) { const a = (z.x + z.w / 2) * s - w, b = (z.y + z.h / 2) * s - h, X = c.width / 2 + a * co - b * si, Y = c.height / 2 + a * si + b * co; g.strokeText(LV[z.kind].name, X, Y); g.fillStyle = z.kind === G.zone ? '#f0c050' : '#efe6cc'; g.fillText(LV[z.kind].name, X, Y); } } c.style.background = yaw ? 'none' : ''; c.style.borderColor = yaw ? 'transparent' : ''; $('#mapKey').textContent = 'White: you. Red: the truck. Orange: camps. Blue: water.' + (m.world ? ' One truck part lies in each of four places.' : ' Supplies and parts are inside the houses.');
+    if (yaw) { const src = A.cv(c.width, c.height)[0], co = Math.cos(yaw), si = Math.sin(yaw), w = c.width, h = c.height; src.getContext('2d').drawImage(c, 0, 0); c.width = Math.ceil(w * co + h * si); c.height = Math.ceil(w * si + h * co); g.imageSmoothingEnabled = false; g.translate(c.width / 2, c.height / 2); g.rotate(yaw); g.drawImage(src, -w / 2, -h / 2); } if (m.world) { g.setTransform(1, 0, 0, 1, 0, 0); const co = Math.cos(yaw), si = Math.sin(yaw), w = m.W * s / 2, h = m.H * s / 2; g.font = '52px Jersey, monospace'; g.textAlign = 'center'; g.lineWidth = 7; g.strokeStyle = 'rgba(12,11,10,.85)'; for (const z of m.zones) { const a = (z.x + z.w / 2) * s - w, b = (z.y + z.h / 2) * s - h, X = c.width / 2 + a * co - b * si, Y = c.height / 2 + a * si + b * co; g.strokeText(LV[z.kind].name, X, Y); g.fillStyle = z.kind === G.zone ? '#f0c050' : '#efe6cc'; g.fillText(LV[z.kind].name, X, Y); } } c.style.background = yaw ? 'none' : ''; c.style.borderColor = yaw ? 'transparent' : ''; $('#mapKey').textContent = 'White: you. Red: the truck. Orange: fires. Blue: water. Brown and green: what you built.' + (m.world ? ' One truck part lies in each of four places.' : ' Supplies and parts are inside the houses.');
   }
   /* ---------- the bag: time stops while you look through it ---------- */
-  let held = null, tab = 'bag';
-  const WHERE = { bag: '#tabBag', make: '#tabMake', you: '#tabYou' };
+  let held = null, tab = 'bag', chest = null;
+  const WHERE = { bag: '#tabBag', make: '#tabMake', build: '#tabBuild', you: '#tabYou' };
   const pic = id => { const c = document.createElement('canvas'), q = A.icons[id]; c.width = c.height = 16; if (q) c.getContext('2d').drawImage(q, (16 - q.width) >> 1, (16 - q.height) >> 1); return c; };
-  function openBag() { if (mode !== 'play' || G.over || G.p.hide) return; mode = 'bag'; letGo(); held = null; tab = 'bag'; G.p.sleep = false; save(); drawBag(); show('bag'); }
+  function openBag(to, box) { if (mode !== 'play' || G.over || G.p.hide || to && G.p.drive) return; mode = 'bag'; letGo(); stopPlan(); held = null; tab = to || 'bag'; chest = box || null; G.p.sleep = false; save(); drawBag(); show('bag'); }
   function shutBag() { if (mode !== 'bag') return; mode = 'play'; show(null); last = 0; hudKey = ''; hud(); }
   function drawBag() {
     const p = G.p, tile = (id, name, sub, key) => { const b = document.createElement('button'), t = document.createElement('span'); if (id) b.appendChild(pic(id === 'axe' ? 'pipe' : id)); t.textContent = name; b.appendChild(t); if (sub) { const n = document.createElement('b'); n.textContent = sub; b.appendChild(n); } const on = held && held.key === key; b.className = (on ? 'on ' : '') + (id ? '' : 'none'); b.setAttribute('aria-pressed', !!on); return b; };
-    for (const k in WHERE) { $(WHERE[k]).className = k === tab ? 'on' : ''; $(WHERE[k]).setAttribute('aria-pressed', k === tab); } $('#worn').hidden = $('#stuff').hidden = $('#bagSay').hidden = tab !== 'bag'; $('#sheet').hidden = tab === 'bag'; if (tab !== 'bag') { $('#bagGo').hidden = $('#bagDrop').hidden = true; sheet(); return; }
+    for (const k in WHERE) { $(WHERE[k]).className = k === tab ? 'on' : ''; $(WHERE[k]).setAttribute('aria-pressed', k === tab); } $('#worn').hidden = tab !== 'bag'; $('#stuff').hidden = $('#bagSay').hidden = tab !== 'bag' && tab !== 'box'; $('#store').hidden = tab !== 'box'; $('#sheet').hidden = tab === 'bag' || tab === 'box'; if (tab === 'box') { boxes(tile); return; } if (tab !== 'bag') { $('#bagGo').hidden = $('#bagDrop').hidden = true; sheet(); return; }
     $('#bagN').textContent = used() + ' of ' + room() + ' carried. Small things are free.'; const W = $('#worn'), L = $('#stuff'), at = L.scrollTop; W.textContent = L.textContent = '';
     const cond = id => p.cond[id] === undefined ? '' : Math.ceil(p.cond[id]) + '%';
     for (const s in SLOTS) { const id = p.wear[s], b = tile(id, id ? GEAR[id].name : 'Nothing', s === 'hand' && id !== 'fists' ? cond(id) : SLOTS[s], 'w' + s); if (id) b.onclick = () => { held = { key: 'w' + s, id, slot: s }; drawBag(); }; else b.disabled = true; W.appendChild(b); }
     for (const k in STUFF) if (p[k]) { const b = tile(k, STUFF[k][0], 'x' + p[k], k); b.onclick = () => { held = { key: k, k }; drawBag(); }; L.appendChild(b); }
     p.gear.forEach((id, i) => { const b = tile(id, GEAR[id].name, cond(id), 'g' + i); b.onclick = () => { held = { key: 'g' + i, id, i }; drawBag(); }; L.appendChild(b); }); if (!L.children.length) L.textContent = 'Empty. Search the houses.'; L.scrollTop = at;
-    const h = held, say = $('#bagSay'), go = $('#bagGo'), drop = $('#bagDrop'); go.hidden = drop.hidden = true;
+    const h = held, say = $('#bagSay'), go = $('#bagGo'), drop = $('#bagDrop'); go.hidden = drop.hidden = true; drop.textContent = 'Drop';
     if (!h) { say.textContent = 'Tap a thing to see what it does.'; return; }
-    if (h.k) { const q = STUFF[h.k]; say.textContent = q[1]; drop.hidden = false; if (q[2]) { go.hidden = false; go.textContent = q[3]; go.disabled = { eat: p.fed > 92, drink: p.wet > 92, heal: p.hp >= 100 && !p.bleed, pills: !p.sick, burn: false }[q[2]]; go.onclick = () => { shutBag(); fire(q[2]); }; } drop.onclick = () => { p[h.k]--; spill(h.k); if (!p[h.k]) held = null; drawBag(); }; return; }
+    if (h.k) { const q = STUFF[h.k]; say.textContent = q[1]; drop.hidden = false; if (q[2]) { go.hidden = false; go.textContent = q[3]; go.disabled = { eat: p.fed > 92, drink: p.wet > 92, heal: p.hp >= 100 && !p.bleed, pills: !p.sick, burn: false }[q[2]]; go.onclick = () => { shutBag(); if (q[2] === 'eat') eat(h.k); else if (q[2] === 'drink') drink(h.k); else fire(q[2]); }; } drop.onclick = () => { p[h.k]--; spill(h.k); if (!p[h.k]) held = null; drawBag(); }; return; }
     const g = GEAR[h.id]; say.textContent = g.say;
     if (h.slot === 'hand') { if (h.id !== 'fists') say.textContent += ' ' + Math.ceil(p.cond[h.id]) + '% left.'; return; }
     if (h.slot) { go.hidden = false; go.disabled = false; go.textContent = 'Take off'; go.onclick = () => { if (h.id === 'hiker' ? used() + 1 > 14 : used() >= room()) { say.textContent = 'No room in the bag for it. Drop something first.'; return; } p.wear[h.slot] = undefined; p.gear.push(h.id); held = null; drawBag(); draw(); }; return; }
     drop.hidden = false; go.hidden = false; go.disabled = false; go.textContent = g.slot === 'hand' ? 'Hold' : 'Wear'; go.onclick = () => { const old = p.wear[g.slot]; p.gear.splice(h.i, 1); if (old && old !== 'fists') p.gear.push(old); p.wear[g.slot] = h.id; held = null; Sfx.play('locker'); drawBag(); draw(); };
     drop.onclick = () => { p.gear.splice(h.i, 1); spill('gear', h.id); held = null; drawBag(); };
   }
+  const many = (n, k) => n + ' ' + (k === 'nails' && n === 1 ? 'nail' : k === 'wood' && n > 1 ? 'planks' : STUFF[k][0].toLowerCase());
   // The other two pages: what you can make, and the state you are in.
   function sheet() {
     const p = G.p, L = $('#sheet'); L.textContent = ''; const row = (a, b, c) => { const d = document.createElement(c ? 'button' : 'div'), x = document.createElement('strong'), y = document.createElement('span'); x.textContent = a; y.textContent = b; d.append(x, y); if (c) d.onclick = c; L.appendChild(d); return d; };
-    if (tab === 'make') { $('#bagN').textContent = 'Making takes a moment and some noise.'; for (const q of MAKE) { const need = Object.keys(q.need).map(k => q.need[k] + ' ' + (k === 'bat' ? 'baseball bat' : STUFF[k][0].toLowerCase()) + ' (' + (k === 'bat' ? +(wears('bat') || p.gear.includes('bat')) : p[k]) + ')').join(', '), b = row(q.name || (GEAR[q.id] ? GEAR[q.id].name : STUFF[q.id][0]), need + '. ' + q.say, () => { shutBag(); make(q); }); b.disabled = !canMake(q); if (q.id !== 'mendw') b.prepend(pic(q.id)); else b.prepend(pic('scrap')); } return; }
+    if (tab === 'build') {
+      $('#bagN').textContent = 'You carry ' + p.wood + (p.wood === 1 ? ' plank, ' : ' planks, ') + many(p.nails, 'nails') + ', ' + p.rag + ' cloth.'; for (const k in BUILD) { const q = BUILD[k], b = row(q.name, Object.keys(q.need).map(n => many(q.need[n], n)).join(', ') + '. ' + q.say, () => { shutBag(); startPlan(k); }); b.disabled = !afford(k); b.prepend(pic(k)); }
+      const b = row('Take apart', 'Gives back half of what it took.', () => { shutBag(); startPlan('undo'); }); b.disabled = !G.built.length; b.prepend(pic('undo')); return;
+    }
+    if (tab === 'make' || tab === 'cook') { const hot = byFire(); $('#bagN').textContent = tab === 'cook' ? 'What the fire can do for you.' : 'Making takes a moment and some noise.'; for (const q of tab === 'cook' ? COOK : MAKE.concat(COOK)) { const need = Object.keys(q.need).map(k => (k === 'bat' ? '1 baseball bat' : many(q.need[k], k)) + ' (' + (k === 'bat' ? +(wears('bat') || p.gear.includes('bat')) : p[k]) + ')').join(', ') + (q.fire && !hot ? ', and a fire' : ''), b = row(q.name || (GEAR[q.id] ? GEAR[q.id].name : STUFF[q.id][0]), need + '. ' + q.say, () => { shutBag(); make(q); }); b.disabled = !canMake(q); if (q.id !== 'mendw') b.prepend(pic(q.id)); else b.prepend(pic('scrap')); } return; }
     $('#bagN').textContent = 'Skills grow as you use them.'; for (const k in SKILL) { const d = row(SKILL[k][0] + ' ' + lvl(k), SKILL[k][1]), i = document.createElement('i'), n = lvl(k); i.style.width = (n > 4 ? 100 : (p.xp[k] - 10 * n * n) / (10 * (2 * n + 1)) * 100) + '%'; d.appendChild(i); }
     row('Rest ' + Math.ceil(p.rest) + '%', p.rest < 25 ? 'You need a bed. Sleep in any house.' : 'Sleep in a bed when it drops below 70.'); row(p.sick ? 'Fever ' + Math.ceil(p.sick) + '%' : 'No fever', p.sick ? 'At 100% it kills you. Pills bring it down.' : 'Some bites bring one on.'); row(p.bleed > 0 ? 'Bleeding' : 'No open wounds', p.bleed > 0 ? 'A bandage stops it at once.' : 'Bites and blows can open one.');
   }
+  // A storage box: tap a thing to move it across.
+  const inBox = b => b.gear.length + Object.keys(b.store).reduce((n, k) => n + (SMALL[k] ? 0 : b.store[k]), 0);
+  function boxes(tile) {
+    const p = G.p, b = chest, S = $('#store'), L = $('#stuff'), say = $('#bagSay'), put = k => { if (!SMALL[k] && inBox(b) >= HOLD) return false; p[k]--; b.store[k] = (b.store[k] || 0) + 1; return true; }, take = k => { if (!SMALL[k] && used() >= room()) return false; p[k]++; if (!--b.store[k]) delete b.store[k]; return true; }, cond = id => p.cond[id] === undefined ? '' : Math.ceil(p.cond[id]) + '%';
+    const redo = ok => { Sfx.play(ok ? 'pick' : 'click'); drawBag(); if (!ok) say.textContent = 'No room for more.'; }, at = [S.scrollTop, L.scrollTop]; S.textContent = L.textContent = ''; $('#bagN').textContent = 'In the box: ' + inBox(b) + ' of ' + HOLD + '. In your bag: ' + used() + ' of ' + room() + '.'; say.textContent = 'Above is the box, below your bag. Tap to move one.';
+    for (const k in STUFF) { if (b.store[k]) { const q = tile(k, STUFF[k][0], 'x' + b.store[k]); q.onclick = () => redo(take(k)); S.appendChild(q); } if (p[k]) { const q = tile(k, STUFF[k][0], 'x' + p[k]); q.onclick = () => redo(put(k)); L.appendChild(q); } }
+    b.gear.forEach((id, i) => { const q = tile(id, GEAR[id].name, cond(id)); q.onclick = () => { const ok = used() < room(); if (ok) { b.gear.splice(i, 1); p.gear.push(id); } redo(ok); }; S.appendChild(q); }); p.gear.forEach((id, i) => { const q = tile(id, GEAR[id].name, cond(id)); q.onclick = () => { const ok = inBox(b) < HOLD; if (ok) { p.gear.splice(i, 1); b.gear.push(id); } redo(ok); }; L.appendChild(q); });
+    if (!S.children.length) S.textContent = 'The box is empty.'; if (!L.children.length) L.textContent = 'Your bag is empty.'; [S.scrollTop, L.scrollTop] = at; const go = $('#bagGo'), drop = $('#bagDrop'); go.hidden = drop.hidden = false; go.textContent = 'Store all'; go.disabled = false; drop.textContent = 'Take all';
+    go.onclick = () => { let ok = true; for (const k in STUFF) while (p[k] && (ok = put(k))); while (p.gear.length && inBox(b) < HOLD) b.gear.push(p.gear.pop()); redo(ok); }; drop.onclick = () => { let ok = true; for (const k of Object.keys(b.store)) while (b.store[k] && take(k)); while (b.gear.length && used() < room()) p.gear.push(b.gear.pop()); ok = !b.gear.length && !Object.keys(b.store).length; redo(ok); };
+  }
   for (const k in WHERE) $(WHERE[k]).onclick = () => { tab = k; held = null; drawBag(); };
   $('#bBag canvas').getContext('2d').drawImage(A.icons.bag, 0, 0);
-  $('#bBag').onclick = openBag; $('#bagShut').onclick = shutBag;
+  $('#bBag').onclick = () => openBag(); $('#bagShut').onclick = shutBag;
   function resume() { if (mode !== 'pause') return; Sfx.resume(); mode = 'play'; show(null); last = 0; }
   function letGo() { stick.id = null; $('#stick').style.display = 'none'; for (const k in keys) keys[k] = false; if (G) G.holdBreath = false; }
   function setMute() { muted = !muted; store.set('muted', muted); Sfx.mute(muted); drawMenuUi(); }
 
   /* ================= input ================= */
-  const HOW = () => ['Stay alive. Watch food and water: when either runs out, you start to die. Keep both above half and you slowly heal.', 'Search houses for food, water, planks and bullets. Fridges and sinks are your best bet. Supplies come back at dawn.', 'Nights get worse each time. Go inside, stand by the door and board it up (' + (touch ? 'the plank button' : 'B') + '). They will pound on it until it breaks.', 'The bag holds 14 things, and small things are free. Use, drop or wear what you find. Its other pages let you make things and show your skills.', 'Bleeding drains you until you use a bandage. A bite can bring a fever: take pills before it reaches 100%.', 'You get tired. Sleep in a bed, behind a boarded door. Time runs fast while you sleep, and anything close wakes you.', 'Weapons wear out. Mend them with scrap metal, or make a spear from a plank and cloth.', 'The truck needs a battery, fuel, keys and a wheel, each in a different place. Fix it, hold out while it warms up, then it is yours to drive.', 'Drive off either end of the main road to escape, or keep the truck and stay. It burns petrol and takes damage.', 'The game saves by itself. Dying ends that life for good.', 'Everything hunts by sight and sound. Running is loud. Crouching is silent, and makes you harder to see.', 'The yellow bar over a zombie is how close it is to noticing you. Red means run.', 'Hide in lockers and under beds, but not while one is watching. Hold your breath (' + (touch ? 'the first button' : 'Q or Space') + ') if it searches nearby.', 'Crouch in tall grass and they will walk right past.'].concat(['Scavengers search the houses. Ask one to join you: they fight at your side, and you can drive them out.', 'Rest by the campfire to heal. The campers shoot what comes close, while their bullets last.'], [ 'Hit one from behind before it notices and it dies silently.', 'The bandaged ones are blind. Crouch past them, or throw a bottle.', 'A gunshot wakes everything near.']).concat(touch ? [] : ['WASD move, Shift run, C crouch, E use, left click or J pipe, right click or 1 pistol, 2 bottle, 3 bandage, 4 eat, 5 drink, 6 fire bottle, B board a door, I bag, F torch, Esc map.']);
+  const HOW = () => ['Stay alive. Watch food and water: when either runs out, you start to die. Keep both above half and you slowly heal.', 'Search houses for food, water, planks and bullets. Fridges and sinks are your best bet. Supplies come back at dawn.', 'Nights get worse each time. Go inside, stand by the door and board it up (' + (touch ? 'the plank button' : 'B') + '). They will pound on it until it breaks.', 'The bag holds 14 things, and small things are free. Use, drop or wear what you find. Its other pages let you make things and show your skills.', 'Bleeding drains you until you use a bandage. A bite can bring a fever: take pills before it reaches 100%.', 'You get tired. Sleep in a bed, behind a boarded door. Time runs fast while you sleep, and anything close wakes you.', 'Weapons wear out. Mend them with scrap metal, or make a spear from a plank and cloth.', 'The truck needs a battery, fuel, keys and a wheel, each in a different place. Fix it, hold out while it warms up, then it is yours to drive.', 'Drive off either end of the main road to escape, or keep the truck and stay. It burns petrol and takes damage.', 'The game saves by itself. Dying ends that life for good.', 'Everything hunts by sight and sound. Running is loud. Crouching is silent, and makes you harder to see.', 'The yellow bar over a zombie is how close it is to noticing you. Red means run.', 'Hide in lockers and under beds, but not while one is watching. Hold your breath (' + (touch ? 'the first button' : 'Q or Space') + ') if it searches nearby.', 'Crouch in tall grass and they will walk right past.', 'Build a home: open the bag, then Build. Walls, a gate, a storage box, a garden, a fire and a bed. Planks come from houses, or from trees if you hold an axe.', 'Plant potatoes or onions in a garden bed and keep it watered. They are ready in about a day and a half.', 'Make a fishing rod, hold it beside a pond, and pull when the float goes under.', 'Cook on a fire. Pond water and raw fish can make you ill, so boil the one and grill the other.'].concat(['Scavengers search the houses. Ask one to join you: they fight at your side, and you can drive them out.', 'Rest by the campfire to heal. The campers shoot what comes close, while their bullets last.'], [ 'Hit one from behind before it notices and it dies silently.', 'The bandaged ones are blind. Crouch past them, or throw a bottle.', 'A gunshot wakes everything near.']).concat(touch ? [] : ['WASD move, Shift run, C crouch, E use, left click or J pipe, right click or 1 pistol, 2 bottle, 3 bandage, 4 eat, 5 drink, 6 fire bottle, B board a door, V build, I bag, F torch, Esc map.']);
   const begin = (b, f) => () => { Sfx.start(); Sfx.mute(muted); b.textContent = 'Building the land…'; b.disabled = true; setTimeout(() => { f(); b.disabled = false; }, 40); };
   $('#bPlay').onclick = begin($('#bPlay'), () => newGame()); $('#bAgain').onclick = begin($('#bAgain'), () => newGame()); $('#bCont').onclick = begin($('#bCont'), () => { const o = saved(); if (!o) { menu(); return; } level = o.home; diff = o.diff; newGame(o.seed, false, o); });
   $('#bHow').onclick = () => { const u = $('#howList'); u.textContent = ''; for (const s of HOW()) { const l = document.createElement('li'); l.textContent = s; u.appendChild(l); } show('how'); };
@@ -884,8 +1007,9 @@ function partIcons() { const f = $('#parts'); f.textContent = ''; for (const k o
   $('#bQuit').onclick = $('#bMenu').onclick = () => { if (mode === 'pause') save(); Sfx.resume(); menu(); };
   addEventListener('keydown', e => {
     if (e.repeat) { if (mode === 'play') e.preventDefault(); return; }
-    if (e.code === 'Escape' || e.code === 'KeyP' || e.code === 'Tab' && mode === 'play') { if (mode === 'play') { pause(); e.preventDefault(); } else if (mode === 'pause') resume(); else if (mode === 'bag') shutBag(); return; }
+    if (e.code === 'Escape' || e.code === 'KeyP' || e.code === 'Tab' && mode === 'play') { if (mode === 'play' && G.plan) { stopPlan(); hud(); e.preventDefault(); } else if (mode === 'play') { pause(); e.preventDefault(); } else if (mode === 'pause') resume(); else if (mode === 'bag') shutBag(); return; }
     if (e.code === 'KeyI' || e.code === 'KeyG' || e.code === 'Escape') { if (mode === 'bag') { shutBag(); return; } if (mode === 'play') { openBag(); e.preventDefault(); return; } }
+    if (e.code === 'KeyV' && (mode === 'play' || mode === 'bag')) { if (mode === 'play') openBag('build'); else shutBag(); e.preventDefault(); return; }
     if (mode !== 'play') return;
     keys[e.code] = true; if (touch) { touch = false; document.body.classList.remove('nokeys'); }
     const a = { KeyE: 'act', Enter: 'act', KeyJ: 'melee', Space: 'melee', Digit1: 'shoot', KeyK: 'shoot', Digit2: 'throw', Digit3: 'heal', Digit4: 'eat', Digit5: 'drink', Digit6: 'burn', KeyB: 'board', KeyC: 'crouch', ControlLeft: 'crouch', KeyF: 'light' }[e.code]; if (a) fire(a);
@@ -912,7 +1036,7 @@ function partIcons() { const f = $('#parts'); f.textContent = ''; for (const k o
   document.addEventListener('visibilitychange', () => { if (document.hidden) { if (mode === 'play') pause(); else Sfx.suspend(); } else if (mode !== 'pause') Sfx.resume(); });
   addEventListener('blur', () => { for (const k in keys) keys[k] = false; }); addEventListener('resize', resize);
   // Android back button: true means the game dealt with it.
-  window.rotwardBack = () => { if (mode === 'play') { pause(); return true; } if (mode === 'pause') { resume(); return true; } if (mode === 'bag') { shutBag(); return true; } if (mode === 'end' || !$('#how').hidden) { if (mode === 'end') menu(); else show('menu'); return true; } return false; };
+  window.rotwardBack = () => { if (mode === 'play' && G.plan) { stopPlan(); hud(); return true; } if (mode === 'play') { pause(); return true; } if (mode === 'pause') { resume(); return true; } if (mode === 'bag') { shutBag(); return true; } if (mode === 'end' || !$('#how').hidden) { if (mode === 'end') menu(); else show('menu'); return true; } return false; };
 
   /* ================= loop ================= */
   let last = 0;
@@ -933,5 +1057,5 @@ function partIcons() { const f = $('#parts'); f.textContent = ''; for (const k o
     else if (mode === 'end') draw();
   }
   A.ready.then(() => { resize(); Sfx.mute(muted); menu(); requestAnimationFrame(frame); });
-  window.Rotward = { setLevel(k) { level = k; }, set solo(v) { solo = v; }, save, saved, GEAR, MAKE, make, getOut, set yaw(v) { yaw = v; }, set flat(v) { use3d = !v; }, set sky(v) { forceSky = v; }, get G() { return G; }, get mode() { return mode; }, newGame, update, draw, fire, hurtZ, keys, spawn, DIFF };
+  window.Rotward = { setLevel(k) { level = k; }, set solo(v) { solo = v; }, save, saved, GEAR, MAKE, COOK, BUILD, STUFF, make, getOut, eat, drink, startPlan, place, setUp, takeDown, target, openBag, shutBag, set yaw(v) { yaw = v; }, set flat(v) { use3d = !v; }, set sky(v) { forceSky = v; }, get G() { return G; }, get mode() { return mode; }, newGame, update, draw, fire, hurtZ, keys, spawn, DIFF };
 })();

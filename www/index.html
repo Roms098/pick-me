@@ -65,9 +65,10 @@
   </section>
   <section id="bag" class="screen" hidden>
     <div class="panel">
-      <div class="tabs"><button id="tabBag">Bag</button><button id="tabMake">Make</button><button id="tabYou">You</button></div>
+      <div class="tabs"><button id="tabBag">Bag</button><button id="tabMake">Make</button><button id="tabBuild">Build</button><button id="tabYou">You</button></div>
       <p class="sub" id="bagN"></p>
       <div class="tiles" id="worn" aria-label="Wearing"></div>
+      <div class="tiles" id="store" aria-label="In the box" hidden></div>
       <div class="tiles" id="stuff" aria-label="Carrying"></div>
       <div id="sheet" hidden></div>
       <p class="sub" id="bagSay" aria-live="polite"></p>
@@ -86,6 +87,8 @@
 </div>
 <script src="js/logic.js"></script>
 <script src="js/sprites.js"></script>
+<script src="js/surfaces.js"></script>
+<script src="js/models.js"></script>
 <script src="js/art.js"></script>
 <script src="js/audio.js"></script>
 <script src="js/three.js"></script>

@@ -224,18 +224,20 @@
   }
   // Breadth-first path in tiles. A solid goal (a locker, say) is allowed: the path ends beside it.
   const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
-  function findPath(m, sx, sy, tx, ty) {
+  function findPath(m, sx, sy, tx, ty, around) { // around: keep clear of what the player built, and give up sooner
+    const shut = m.shut, full = around ? 3000 : 1e9;
     const W = m.W, s = sy * W + sx, t = ty * W + tx;
     if (s === t) return [];
     const prev = new Int32Array(W * m.H).fill(-1), q = [s]; prev[s] = s;
     const trace = n => { const p = []; for (let i = n; i !== s; i = prev[i]) p.push([i % W, (i / W) | 0]); p.reverse(); if (!walk(m, tx, ty)) p.pop(); return p; };
-    for (let h = 0; h < q.length; h++) {
+    for (let h = 0; h < q.length && h < full; h++) {
       const c = q[h], x = c % W, y = (c / W) | 0;
       for (let k = 0; k < 8; k++) {
         const a = DIRS[k][0], b = DIRS[k][1], nx = x + a, ny = y + b, n = ny * W + nx;
         if (nx < 0 || ny < 0 || nx >= W || ny >= m.H || prev[n] >= 0) continue;
         if (n === t && k < 4) { prev[n] = c; return trace(n); }
-        if (!walk(m, nx, ny)) continue;
+        if (!walk(m, nx, ny) || around && shut && shut[n]) continue;
+        if (k > 3 && shut && (shut[y * W + nx] || shut[ny * W + x] || shut[n] || shut[c])) continue;
         if (k > 3 && (!walk(m, nx, y) || !walk(m, x, ny) || m.g[n] === DOOR || m.g[c] === DOOR)) continue;
         prev[n] = c; q.push(n);
         if (n === t) return trace(n);

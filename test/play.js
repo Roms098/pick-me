@@ -4,7 +4,7 @@ async function part(b, name, seeds) {
   const p = await b.newPage({ viewport: { width: 915, height: 412 } }), errs = [];
   p.on('pageerror', e => errs.push(e.stack));
   if (!/townC/.test(name)) await p.addInitScript(() => { const q = HTMLCanvasElement.prototype, get = q.getContext; q.getContext = function (k, ...a) { return /webgl/.test(k) ? null : get.call(this, k, ...a); }; }); // rules only: no 3D to slow things down
-  await p.goto('file://' + path.resolve(__dirname, '../www/index.html')); await p.waitForTimeout(300);
+  await p.goto('file://' + path.resolve(__dirname, '../www/index.html')); await p.waitForFunction(() => window.Rotward && Rotward.G);
   const r = await p.evaluate(([name, seeds]) => {
     Rotward.setLevel(name.replace(/[A-Z]$/, '') in Logic.MAPS ? name.replace(/[A-Z]$/, '') : 'town'); const d3 = name === 'townC'; Rotward.flat = !d3; const R = Rotward, L = Logic; R.solo = name === 'rules'; const out = {}, step = n => { for (let i = 0; i < n && R.mode === 'play'; i++) R.update(1 / 40); };
     const clear = () => { for (const k in R.keys) R.keys[k] = false; };
