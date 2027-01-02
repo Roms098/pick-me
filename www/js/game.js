@@ -402,8 +402,9 @@
     A.splat(G.fg, x, y, 0.5 + n / 30, 0.95, G.m); G.floorDirty = true;
     for (let i = 0; i < n; i++) { const b = a === undefined ? rand(0, TAU) : a + rand(-0.7, 0.7), s = rand(20, 130); G.fx.push({ x, y, z: rand(6, 16), vx: Math.cos(b) * s, vy: Math.sin(b) * s * 0.8, vz: rand(10, 70), t: 0, c: pickOf(['#a5131f', '#7c0d16', '#d1222f']), s: rand(1, 3) | 0 }); }
   }
-  // Four advanced parts make a whole android. Said once, the moment the last one clicks in.
-  function complete() { const p = G.p, on = Bot.whole(p.wear); if (on && !p.whole) { banner('Android'); log('The last part clicks in. Somebody built this to be a person. You hit harder, take less, and the current jumps.', 'good'); G.fx.push({ surge: 40, x: p.x, y: p.y, t: 0 }); } p.whole = on; }
+  // Four parts of one advanced set make a whole machine. Said once, the moment the last one clicks in.
+  const SETSAY = { android: ['Android', 'Somebody built this to be a person. You hit harder, take less, and the current jumps.'], duel: ['Duelist', 'This one was built to fight. You hit much harder, and every blow mends you.'] };
+  function complete() { const p = G.p, on = Bot.whole(p.wear); if (on && p.whole !== on) { banner(SETSAY[on][0]); log('The last part clicks in. ' + SETSAY[on][1], 'good'); G.fx.push({ surge: 40, x: p.x, y: p.y, t: 0 }); } p.whole = on; }
   function hurtZ(z, dmg, a, sneak, by) {
     z.hp -= dmg; z.flash = 0.1; if (by && by.fire) z.st = z.st === 'patrol' ? 'look' : z.st; z.stun = Math.max(z.stun, by && by.fire ? 0 : z.k.big ? 0.08 : !by && G.p.swing > 0 && GEAR[G.p.wear.hand].stun || 0.38); if (!z.k.big) z.wind = 0; z.hurt = 0.28;
     if (!by || !by.fire) push(z, Math.cos(a) * (z.k.big ? 2 : 8), Math.sin(a) * (z.k.big ? 2 : 8), z.k.r);

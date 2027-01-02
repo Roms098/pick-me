@@ -26,6 +26,7 @@
       fan: ['Fan head', 2, '#3f8f9a #27606a #dfe6e8 #9ff6ff', 'Uses 15% less power.', { drain: 0.15 }],
       siren: ['Siren head', 2, '#3b4250 #23272f #d8dde2 #ff4060', 'Surge comes back 8 seconds sooner.', { surge: 8 }],
       jaw: ['Jaw head', 3, '#6a727a #3a4046 #d9aa4c #ff8a2a', 'Every blow gives you back 2 hull. Hits 8% harder.', { leech: 2, dmg: 0.08 }],
+      duelh: ['Duelist head', 4, '#8793a5 #12151d #d9922e #5affd2', 'No face, only two burning eyes that leave light behind them. Hits 15% harder.', { dmg: 0.15, sense: 0.1 }],
       android: ['Android head', 4, '#e8e4de #2a303c #d9aa4c #6af2ff', 'A human face. Shots do 30% more, and you see heat through walls.', { shot: 0.3, heat: 80 }],
       halo: ['Halo head', 3, '#eef0ea #b9c0c4 #d9aa4c #ffe27a', 'Surge comes back 12 seconds sooner, and your hull mends itself.', { surge: 12, mend: 0.35 }],
     },
@@ -39,6 +40,7 @@
       cage: ['Cage body', 2, '#e0b030 #97761c #2b2f33 #ff7a2a', 'Blows do 10% less, and you move 4% faster.', { guard: 0.1, speed: 0.04 }],
       barbs: ['Spiked body', 2, '#4a4f58 #2b2f36 #d8dde2 #ff3a6a', 'Whatever hits you takes 16 damage back.', { thorn: 16, guard: 0.05 }],
       round: ['Round body', 2, '#4f8fc0 #2f5f88 #f0ead8 #ffe27a', 'Moves 6% faster, with quieter steps.', { speed: 0.06, hush: 0.15 }],
+      duelb: ['Duelist body', 4, '#8793a5 #12151d #d9922e #5affd2', 'Blows do 12% less, and you move 7% faster.', { guard: 0.12, speed: 0.07 }],
       frame: ['Android body', 4, '#e8e4de #2a303c #d9aa4c #6af2ff', 'Blows do 18% less, and your hull mends itself.', { guard: 0.18, mend: 0.8 }],
       coilb: ['Storm body', 3, '#3a3f58 #24273a #c98a50 #b88aff', 'Your blows jump to one more, and surge comes back 6 seconds sooner.', { arc: 1, surge: 6 }],
       medic: ['Repair body', 3, '#f0f0ea #b8bcb8 #d8404a #7fff9a', 'Your hull mends itself all the time.', { mend: 0.9 }],
@@ -56,6 +58,7 @@
       drill: ['Drill arm', 2, '#3f8f9a #27606a #d8c060 #ffe27a', 'Hits 25% harder, and works 10% faster.', { dmg: 0.25, hands: 0.1 }],
       magnet: ['Magnet arm', 2, '#d8303a #8a1c24 #dfe6e8 #b88aff', 'Zombies drop chips and scrap much more often.', { loot: 0.3 }],
       shield: ['Shield arm', 2, '#3a5f9a #24406c #d9dee2 #6af2ff', 'Blows do 17% less.', { guard: 0.17 }],
+      duela: ['Duelist arms', 4, '#8793a5 #12151d #d9922e #5affd2', 'Hits 30% harder, swings 30% faster, and every blow gives you back 1 hull.', { dmg: 0.3, slow: -0.3, leech: 1 }],
       synth: ['Android arms', 4, '#e8e4de #2a303c #d9aa4c #6af2ff', 'Hits 40% harder, swings 15% faster and works 30% faster.', { dmg: 0.4, slow: -0.15, hands: 0.3 }],
       plasma: ['Plasma arms', 3, '#2c3040 #1b1e2a #8a96a2 #ff58d8', 'Hits 35% harder, and your blows jump to one more.', { dmg: 0.35, arc: 1 }],
       rail: ['Rail arm', 3, '#e4e8ea #98a2aa #3a78d8 #6af2ff', 'Shots do 80% more.', { shot: 0.8 }],
@@ -72,6 +75,7 @@
       wheels: ['Wheel feet', 2, '#d8502a #8a3018 #2b2f33 #ffe27a', 'Moves 17% faster, but much louder.', { speed: 0.17, hush: -0.3 }],
       spider: ['Spider feet', 2, '#4a3f68 #2c2542 #9a8ac0 #b88aff', 'Steps carry 30% less far, and they notice you 10% slower.', { hush: 0.3, sense: 0.1 }],
       anchor: ['Anchor feet', 2, '#3a5f7a #24404f #c9ced0 #6af2ff', 'Blows do 14% less, but you move 5% slower.', { guard: 0.14, speed: -0.05 }],
+      duell: ['Duelist legs', 4, '#8793a5 #12151d #d9922e #5affd2', 'Moves 18% faster, and running drains you far less.', { speed: 0.18, boost: 0.4 }],
       stride: ['Android legs', 4, '#e8e4de #2a303c #d9aa4c #6af2ff', 'Moves 16% faster, steps carry half as far, and running drains you less.', { speed: 0.16, hush: 0.5, boost: 0.3 }],
       jets: ['Jet feet', 3, '#dfe4e8 #8a96a2 #d8402a #ff9a3a', 'Moves 21% faster, and running drains you less. Loud.', { speed: 0.21, boost: 0.2, hush: -0.3 }],
       hover: ['Hover feet', 3, '#2c3340 #1b2029 #d9aa4c #6af2ff', 'You float. Steps carry 80% less far, and you move 6% faster.', { hush: 0.8, speed: 0.06 }],
@@ -79,9 +83,10 @@
   };
   for (const slot in LIST) for (const id in LIST[slot]) { const [name, tier, c, say, fx] = LIST[slot][id]; PART[id] = Object.assign({ slot, name, tier, c: c.split(' '), say: tier > 3 ? say + ' One of a set of four.' : say }, fx); }
   const WORTH = [0, 60, 150, 400, 900], COSTS = [0, 220, 520, 1400, 3000], PSLOT = { mHead: 'Robot head', mBody: 'Robot body', mArms: 'Robot arms', mLegs: 'Robot feet' }, PLAIN = { mHead: 'Plain head', mBody: 'Plain body', mArms: 'Plain arms', mLegs: 'Plain feet' };
-  // The four advanced parts are one machine, as near to a person as the old world ever built. Together they give more.
-  const ANDROID = { mHead: 'android', mBody: 'frame', mArms: 'synth', mLegs: 'stride' }, WHOLE = { dmg: 0.15, guard: 0.1, surge: 8, drain: 0.2, arc: 1 }, whole = w => !!w && Object.keys(ANDROID).every(k => w[k] === ANDROID[k]);
-  const gives = (w, f) => (whole(w) && WHOLE[f] || 0) + Object.keys(PSLOT).reduce((n, s) => n + (w && w[s] && PART[w[s]] && PART[w[s]][f] || 0), 0);
+  // Advanced parts come in sets of four. A whole set is one machine again and gives more: one is the nearest thing to a person, one was built to fight.
+  const SETS = { android: { mHead: 'android', mBody: 'frame', mArms: 'synth', mLegs: 'stride' }, duel: { mHead: 'duelh', mBody: 'duelb', mArms: 'duela', mLegs: 'duell' } }, WHOLE = { android: { dmg: 0.15, guard: 0.1, surge: 8, drain: 0.2, arc: 1 }, duel: { dmg: 0.25, leech: 1, surge: 12, speed: 0.05 } };
+  const whole = w => w && Object.keys(SETS).find(n => Object.keys(SETS[n]).every(k => w[k] === SETS[n][k])) || '', advanced = Object.values(SETS).flatMap(q => Object.values(q));
+  const gives = (w, f) => (whole(w) && WHOLE[whole(w)][f] || 0) + Object.keys(PSLOT).reduce((n, s) => n + (w && w[s] && PART[w[s]] && PART[w[s]][f] || 0), 0);
   const fresh = () => ({ core: 0, plate: 0, arms: 0, legs: 0, eyes: 0, link: 0 });
   const cost = n => n >= MAX ? null : { scrap: SCRAP[n], chip: CHIP[n], core: CORE[n] }, sum = u => Object.keys(MODS).reduce((n, k) => n + (u[k] || 0), 0);
   const mark = u => { const s = sum(u); let m = 0; MARK.forEach((q, i) => { if (s >= q) m = i; }); return m; }, title = u => 'Mark ' + ROMAN[mark(u)] + ', ' + NAME[mark(u)];
@@ -100,9 +105,9 @@
     pass: { name: 'Frost Market', made: q => q.slot === 'mBody', says: 'Bodies are made here' }, lake: { name: 'Water Market', made: q => q.slot === 'mArms', says: 'Arms are made here' }, city: { name: 'Neon Market', made: q => q.tier > 2, says: 'Old-world and advanced parts are sold here' },
   };
   const ask = (id, zone) => Math.round(COSTS[PART[id].tier] * (MARKET[zone].made(PART[id]) ? 0.75 : 1.15) / 5) * 5, bid = (id, zone) => Math.round(WORTH[PART[id].tier] * (MARKET[zone].made(PART[id]) ? 0.7 : 1.35) / 5) * 5;
-  // One android part is on sale in the Neon District every day, and nowhere else.
+  // One advanced part is on sale in the Neon District every day, and nowhere else.
   // Five parts on the shelf each day: mostly what the place makes, old-world ones almost only in the Neon District.
-  function shelf(zone, rnd) { const a = Object.keys(PART), out = []; while (out.length < 5) { const w = a.map(k => out.includes(k) ? 0 : (MARKET[zone].made(PART[k]) ? 7 : 1) * (PART[k].tier === 4 ? 0 : PART[k].tier === 3 ? zone === 'city' ? 1 : 0.12 : 1)); let t = rnd() * w.reduce((x, y) => x + y, 0), i = 0; while ((t -= w[i]) >= 0 && i < a.length - 1) i++; if (!out.includes(a[i])) out.push(a[i]); } if (zone === 'city') out[0] = Object.values(ANDROID)[Math.floor(rnd() * 4)]; return out; }
+  function shelf(zone, rnd) { const a = Object.keys(PART), out = []; while (out.length < 5) { const w = a.map(k => out.includes(k) ? 0 : (MARKET[zone].made(PART[k]) ? 7 : 1) * (PART[k].tier === 4 ? 0 : PART[k].tier === 3 ? zone === 'city' ? 1 : 0.12 : 1)); let t = rnd() * w.reduce((x, y) => x + y, 0), i = 0; while ((t -= w[i]) >= 0 && i < a.length - 1) i++; if (!out.includes(a[i])) out.push(a[i]); } if (zone === 'city') out[0] = advanced[Math.floor(rnd() * advanced.length)]; return out; }
   const BUY = { scrap: 22, chip: 65, core: 260, bandage: 55, food: 32, water: 26, pills: 60, ammo: 16, gas: 70, wood: 12 };
   const price = (k, zone) => RELIC[k] ? Math.round(RELIC[k][2] * (WANT[zone] === k ? 1.5 : 1)) : Math.max(2, Math.floor((BUY[k] || 12) * 0.35));
 
@@ -120,7 +125,7 @@
     const C = P('core'), B = P('plate'), A = P('arms'), L = P('legs'), E = P('eyes'), N = P('link'), pl = u.plate || 0, ar = u.arms || 0, le = u.legs || 0, ey = u.eyes || 0, co = u.core || 0, scrap = pl < 1;
 
     /* The android: porcelain plates over dark carbon muscle, gold at the joints, thin lines of light, and a face. */
-    const hu = k => !!wear && wear[k] === ANDROID[k], AN = (() => { const c = PART.android.c; return { a: c[0], b: c[1], t: c[2], g: c[3], skin: '#e9cdb8', dk: '#171b24', lip: '#b8746a', hair: '#20242f' }; })();
+    const hu = k => !!wear && wear[k] === SETS.android[k], du = k => !!wear && wear[k] === SETS.duel[k], DU = (() => { const c = PART.duelh.c; return { a: c[0], b: c[1], t: c[2], g: c[3], a2: '#5f6a7c', hi: '#b3bdca' }; })(), AN = (() => { const c = PART.android.c; return { a: c[0], b: c[1], t: c[2], g: c[3], skin: '#e9cdb8', dk: '#171b24', lip: '#b8746a', hair: '#20242f' }; })();
     function face() {
       const H = k => on('head'), q = AN; shell('head', [[1.27, 0.036, 0.038, 0, -0.012], [1.33, 0.033, 0.036, 0, -0.01], [1.37, 0.035, 0.038, 0, -0.008]], q.dk, 1, 12); on('head').prism(0, -0.011, 1.3, 1.308, 0.039, 0.039, 12, q.t, { both: 1 });
       shell('head', [[1.338, 0.016, 0.018, 0, 0.05], [1.346, 0.034, 0.042, 0, 0.032], [1.368, 0.052, 0.064, 0, 0.016], [1.4, 0.063, 0.077, 0, 0.007], [1.44, 0.068, 0.083, 0, 0.002], [1.48, 0.069, 0.084, 0, -0.001], [1.52, 0.062, 0.077, 0, -0.006], [1.55, 0.034, 0.048, 0, -0.01], [1.558, 0.006, 0.01, 0, -0.01]], q.skin, 0.94, 20);
@@ -150,6 +155,37 @@
       ball(k, X, 0.46, 0, 0.037, q.dk); shell(k, [[0.43, 0.014, 0.012, X, 0.034], [0.445, 0.029, 0.018, X, 0.037], [0.485, 0.029, 0.018, X, 0.037], [0.5, 0.014, 0.01, X, 0.033]], q.t, 0.7, 10); shell(k, [[0.1, 0.026, 0.03, X, 0], [0.17, 0.029, 0.034, X, -0.002], [0.27, 0.042, 0.05, X, -0.012], [0.35, 0.046, 0.055, X, -0.014], [0.42, 0.036, 0.041, X, -0.004], [0.45, 0.026, 0.03, X, 0]], q.b, 0.95, 16);
       shell(k, [[0.13, 0.018, 0.016, X, 0.02], [0.15, 0.028, 0.022, X, 0.02], [0.29, 0.038, 0.028, X, 0.022], [0.39, 0.035, 0.024, X, 0.024], [0.42, 0.018, 0.014, X, 0.026]], q.a, 0.7, 14); shell(k, [[0.24, 0.016, 0.012, X, -0.05], [0.27, 0.028, 0.02, X, -0.052], [0.37, 0.032, 0.022, X, -0.054], [0.4, 0.016, 0.012, X, -0.042]], q.a, 0.7, 10); lit(q.g, c => on(k).box(X + s * 0.038 - 0.003, 0.17, 0.004, X + s * 0.038 + 0.005, 0.37, 0.01, c)); on(k).prism(X, 0, 0.115, 0.128, 0.034, 0.034, 12, q.t, { both: 1, fz: 1.1 });
       ball(f, X, 0.09, -0.004, 0.032, q.dk); on(f).loft([[-0.064, 0.022, 0.026, X, -0.036, g.bone, null, 0], [-0.052, 0.035, 0.036, X, -0.038, g.bone, null, 0], [0.0, 0.038, 0.044, X, -0.046, g.bone, null, 0], [0.06, 0.042, 0.032, X, -0.034, g.bone, null, 0], [0.12, 0.041, 0.021, X, -0.024, g.bone, null, 0], [0.15, 0.026, 0.014, X, -0.019, g.bone, null, 0], [0.156, 0.01, 0.008, X, -0.017, g.bone, null, 0]], 14, q.a, { ax: 'z', sq: 0.72 }).box(X - 0.038, 0, -0.06, X + 0.038, 0.014, 0.142, q.dk); lit(q.g, c => on(f).box(X - 0.041, 0.016, -0.05, X + 0.041, 0.02, 0.1, c));
+    }
+    /* The duelist: a faceless fighting frame. Steel plates on a black skeleton, one great shoulder, a split crest, hip plates and an ochre sash. */
+    function mask() {
+      const q = DU, H = () => on('head'); shell('head', [[1.27, 0.03, 0.032, 0, -0.012], [1.33, 0.026, 0.028, 0, -0.01], [1.38, 0.03, 0.034, 0, -0.008]], q.b, 1, 12); for (const s of [-1, 1]) rod('head', s * 0.03, -0.022, 1.27, 1.37, 0.006, q.a2);
+      // black glass where a face would be, narrowing to the chin
+      shell('head', [[1.322, 0.006, 0.01, 0, 0.058], [1.34, 0.026, 0.036, 0, 0.04], [1.375, 0.047, 0.062, 0, 0.018], [1.43, 0.062, 0.082, 0, 0.003], [1.48, 0.066, 0.086, 0, -0.004], [1.53, 0.055, 0.074, 0, -0.012], [1.565, 0.02, 0.03, 0, -0.018]], q.b, 1, 20);
+      for (const s of [-1, 1]) { // the eyes slant; cheek guards end in points; the crest is split down the middle and swept back
+        lit(q.g, c => { H().prism(s * 0.014, 0.084, 1.43, 1.448, 0.009, 0.0125, 4, c, { dx: s * 0.02, dz: -0.006, both: 1 }).prism(s * 0.034, 0.078, 1.44, 1.466, 0.0115, 0.003, 4, c, { dx: s * 0.022, dz: -0.014, both: 1 }); });
+        shell('head', [[1.345, 0.005, 0.012, s * 0.04, 0.04], [1.375, 0.01, 0.03, s * 0.052, 0.022], [1.42, 0.012, 0.045, s * 0.064, 0.002], [1.47, 0.012, 0.05, s * 0.068, -0.016], [1.5, 0.006, 0.026, s * 0.064, -0.024]], q.a, 0.7, 10);
+        shell('head', [[1.49, 0.018, 0.045, s * 0.036, 0.018], [1.515, 0.027, 0.074, s * 0.033, -0.006], [1.55, 0.024, 0.066, s * 0.028, -0.018], [1.578, 0.012, 0.04, s * 0.02, -0.03]], q.a, 0.75, 12); H().prism(s * 0.03, -0.04, 1.535, 1.625, 0.022, 0.003, 4, q.hi, { dx: s * 0.02, dz: -0.17, fx: 0.4, fz: 1.9, both: 1 }).prism(s * 0.07, -0.03, 1.47, 1.56, 0.016, 0.002, 4, q.t, { dx: s * 0.02, dz: -0.09, fx: 0.4, fz: 1.7, both: 1 }); }
+      shell('head', [[1.36, 0.028, 0.02, 0, -0.056], [1.42, 0.052, 0.034, 0, -0.054], [1.5, 0.05, 0.034, 0, -0.056], [1.54, 0.024, 0.016, 0, -0.056]], q.a2, 0.6, 10); lit(q.g, c => H().box(-0.004, 1.4, -0.094, 0.004, 1.5, -0.082, c));
+    }
+    function cuirass() {
+      const q = DU; shell('spine', [[0.87, 0.07, 0.056, 0, -0.004], [0.93, 0.062, 0.052, 0, -0.002], [1.0, 0.072, 0.06, 0, 0], [1.06, 0.1, 0.074, 0, 0], [1.2, 0.13, 0.084, 0, -0.002], [1.27, 0.08, 0.06, 0, -0.008], [1.3, 0.045, 0.045, 0, -0.01]], q.b, 0.85, 18); for (let i = 0; i < 4; i++) on('spine').prism(0, -0.002, 0.915 + i * 0.03, 0.923 + i * 0.03, 0.071 + i * 0.004, 0.071 + i * 0.004, 14, q.a2, { both: 1, fz: 0.84 });
+      for (const s of [-1, 1]) { shell('spine', [[1.045, 0.014, 0.018, s * 0.024, 0.07], [1.07, 0.044, 0.034, s * 0.05, 0.066], [1.14, 0.074, 0.05, s * 0.08, 0.054], [1.215, 0.08, 0.042, s * 0.084, 0.044], [1.25, 0.056, 0.022, s * 0.078, 0.034]], q.a, 0.6, 14); shell('spine', [[1.05, 0.02, 0.014, s * 0.03, -0.072], [1.1, 0.056, 0.034, s * 0.06, -0.072], [1.2, 0.074, 0.038, s * 0.08, -0.062], [1.25, 0.05, 0.02, s * 0.072, -0.05]], q.a2, 0.6, 12);
+        // a high collar, open at the throat
+        shell('spine', [[1.245, 0.026, 0.05, s * 0.07, -0.014], [1.27, 0.018, 0.058, s * 0.07, -0.014], [1.345, 0.009, 0.05, s * 0.08, -0.024], [1.352, 0.003, 0.034, s * 0.08, -0.028]], q.hi, 0.55, 12); lit(q.g, c => { g.bone = JN.indexOf('spine'); g.prism(s * 0.016, 0.098, 1.07, 1.19, 0.003, 0.0055, 4, c, { dx: s * 0.03, both: 1 }); }); on('spine').box(s * 0.118 - 0.024, 1.218, 0.05, s * 0.118 + 0.024, 1.23, 0.088, q.t); }
+      lit(q.g, c => { for (let i = 0; i <= co; i++) on('spine').box(-0.03, 1.1 + i * 0.03, -0.118, 0.03, 1.11 + i * 0.03, -0.095, c); });
+      shell('hips', [[0.765, 0.036, 0.042, 0, 0], [0.8, 0.074, 0.06, 0, 0], [0.85, 0.092, 0.066, 0, -0.002], [0.9, 0.07, 0.056, 0, -0.002]], q.b, 0.85, 14); shell('hips', [[0.85, 0.096, 0.072, 0, -0.002], [0.858, 0.106, 0.08, 0, -0.002], [0.888, 0.1, 0.076, 0, -0.002], [0.895, 0.088, 0.066, 0, -0.002]], q.t, 0.85, 16);
+      for (const s of [-1, 1]) { const V = on('hips'); V.prism(s * 0.112, 0.0, 0.7, 0.86, 0.036, 0.05, 4, q.a, { dx: -s * 0.018, fx: 0.34, fz: 1.25, both: 1 }).prism(s * 0.05, 0.088, 0.735, 0.856, 0.024, 0.036, 4, q.a2, { dz: -0.016, fz: 0.34, both: 1 }); on('hips').box(s * 0.03 - 0.02, 0.56 + (s > 0 ? 0.06 : 0), -0.1, s * 0.03 + 0.016, 0.87, -0.088, s > 0 ? q.t : '#b5751f'); } on('hips').box(-0.1, 0.845, 0.05, -0.05, 0.9, 0.096, '#b5751f');
+    }
+    function guard(s, m, e, sx, ex, wx) {
+      const q = DU, big = s > 0; shell(m, [[1.0, 0.022, 0.024, ex, -0.01], [1.07, 0.029, 0.032, ex, -0.008], [1.14, 0.033, 0.036, sx + s * 0.006, -0.006], [1.22, 0.03, 0.034, sx, -0.008]], q.b, 0.95, 12); rod(m, sx + s * 0.03, 0.012, 1.02, 1.17, 0.006, q.a2);
+      // the left shoulder carries three plates, the right one
+      for (let i = 0; i < (big ? 3 : 1); i++) { const y = 1.225 - i * 0.042, w = (big ? 0.066 : 0.052) - i * 0.005, x = sx + s * (0.02 + i * 0.008); shell(m, [[y - 0.045, w * 0.94, w * 1.04, x + s * 0.006, -0.008], [y - 0.036, w, w * 1.12, x + s * 0.004, -0.008], [y + 0.012, w * 0.86, w, x, -0.008], [y + 0.04, w * 0.4, w * 0.5, x - s * 0.012, -0.008]], i % 2 ? q.a2 : q.a, 0.72, 14); } if (big) on(m).prism(sx + s * 0.03, -0.01, 1.25, 1.345, 0.03, 0.004, 4, q.hi, { dx: s * 0.065, dz: -0.02, fx: 0.5, fz: 1.5, both: 1 }); lit(q.g, c => on(m).box(sx + s * 0.02 - 0.03, 1.182, 0.04, sx + s * 0.02 + 0.03, 1.188, 0.056, c));
+      ball(e, ex, 1.0, -0.01, 0.027, q.a2); shell(e, [[0.775, 0.019, 0.022, wx, 0.004], [0.88, 0.029, 0.032, ex + s * 0.003, 0], [0.985, 0.023, 0.025, ex, -0.008]], q.b, 0.95, 12); shell(e, [[0.795, 0.03, 0.036, wx + s * 0.005, 0.002], [0.81, 0.035, 0.041, wx + s * 0.005, 0.002], [0.91, 0.041, 0.048, ex + s * 0.008, -0.002], [0.96, 0.03, 0.036, ex + s * 0.007, -0.006]], q.a, 0.6, 12); on(e).prism(ex + s * 0.05, -0.016, 0.87, 1.075, 0.022, 0.003, 4, q.hi, { dx: s * 0.016, dz: -0.06, fx: 0.32, fz: 1.6, both: 1 }).box(wx - 0.036, 0.815, -0.036, wx + 0.036 + 0.004 * s, 0.824, 0.044, q.t); lit(q.g, c => on(e).box(ex + s * 0.047, 0.83, 0.008, ex + s * 0.053, 0.93, 0.014, c));
+    }
+    function greave(s, t, k, f, x, X) {
+      const q = DU; shell(t, [[0.47, 0.03, 0.033, X, 0], [0.55, 0.036, 0.041, x, 0.002], [0.7, 0.048, 0.055, x, 0], [0.8, 0.044, 0.05, x, -0.002], [0.83, 0.026, 0.034, x, -0.004]], q.b, 0.95, 14); shell(t, [[0.53, 0.018, 0.02, x + s * 0.01, 0.028], [0.56, 0.036, 0.034, x + s * 0.012, 0.024], [0.68, 0.046, 0.042, x + s * 0.014, 0.022], [0.75, 0.034, 0.03, x + s * 0.014, 0.022]], q.a, 0.6, 12); lit(q.g, c => on(t).box(x + s * 0.06, 0.58, 0.016, x + s * 0.066, 0.69, 0.024, c));
+      ball(k, X, 0.46, 0, 0.033, q.b); on(k).prism(X, 0.04, 0.42, 0.55, 0.034, 0.005, 4, q.hi, { dz: 0.012, fz: 0.6, both: 1 }); shell(k, [[0.1, 0.022, 0.026, X, 0], [0.2, 0.026, 0.031, X, -0.004], [0.34, 0.038, 0.046, X, -0.014], [0.45, 0.024, 0.028, X, 0]], q.b, 0.95, 14); shell(k, [[0.115, 0.026, 0.026, X, 0.012], [0.14, 0.036, 0.036, X, 0.01], [0.3, 0.043, 0.04, X, 0.012], [0.4, 0.038, 0.03, X, 0.02], [0.43, 0.02, 0.014, X, 0.03]], q.a, 0.55, 12); on(k).prism(X, -0.045, 0.2, 0.4, 0.024, 0.004, 4, q.a2, { dz: -0.05, fx: 0.45, fz: 1.3, both: 1 }); lit(q.g, c => on(k).box(X - 0.003, 0.17, 0.045, X + 0.003, 0.36, 0.056, c));
+      ball(f, X, 0.088, -0.004, 0.028, q.b); on(f).loft([[-0.07, 0.014, 0.02, X, -0.03, g.bone, null, 0], [-0.05, 0.032, 0.034, X, -0.036, g.bone, null, 0], [0.01, 0.036, 0.042, X, -0.044, g.bone, null, 0], [0.08, 0.042, 0.024, X, -0.026, g.bone, null, 0]], 12, q.a2, { ax: 'z', sq: 0.6 }); for (const z of [-1, 1]) on(f).box(X + z * 0.022 - 0.018, 0, 0.06, X + z * 0.022 + 0.018, 0.034, 0.15, q.a).box(X + z * 0.022 - 0.014, 0, 0.148, X + z * 0.022 + 0.014, 0.02, 0.17, q.hi);
     }
     function swap(w) {
       const k = w.mHead, b = w.mBody, m = w.mArms, l = w.mLegs, paint = k => { const c = PART[k] ? PART[k].c : ['#888888', '#555555', '#aaaaaa', '#ffffff']; return { a: c[0], b: c[1], t: c[2], g: c[3], f: '#1c2024' }; }, E = paint(k), B = paint(b), C = B, A = paint(m), L = paint(l);
@@ -215,7 +251,7 @@
       }
     }
     /* trunk */
-    if (hu('mBody')) torso(); else {
+    if (hu('mBody')) torso(); else if (du('mBody')) cuirass(); else {
     rod('spine', 0, -0.03, 0.9, 1.34, 0.034, B.f); for (const y of [0.93, 0.965, 1.0]) shell('spine', [[y - 0.012, 0.05, 0.045, 0, -0.02], [y, 0.056, 0.05, 0, -0.02], [y + 0.012, 0.05, 0.045, 0, -0.02]], dark(B.b, 0.7), 0.8, 10);
     for (const s of [-1, 1]) { rod('spine', s * 0.062, 0.02, 0.86, 1.08, 0.012, '#9aa2a6', { dx: s * 0.02 }); if (pl < 2) { rod('spine', s * 0.03, 0.045, 0.87, 1.06, 0.006, s > 0 ? '#b8322c' : '#2f6fb0', { dx: s * 0.014 }); } }
     shell('spine', [[1.02, 0.088, 0.066, 0, 0, dark(B.a, 0.6)], [1.045, 0.126, 0.09], [1.1, 0.148, 0.103], [1.19, 0.162, 0.106], [1.245, 0.15, 0.092], [1.285, 0.094, 0.07], [1.3, 0.05, 0.05]], B.a, 0.62, 18);
@@ -242,6 +278,7 @@
     /* legs: while they are scrap, the two do not match */
     for (const [s, k] of [[1, 'L'], [-1, 'R']]) {
       const odd = le < 1 && s < 0, a = odd ? '#5b666a' : le < 1 ? '#8a8678' : L.a, b = odd ? '#454f54' : L.b, x = s * 0.087, X = s * 0.09, out = s * 0.02, t = 't' + k, q = 'k' + k, f = 'f' + k;
+      if (du('mLegs')) { greave(s, t, q, f, x, X); continue; }
       if (hu('mLegs')) { legOf(s, t, q, f, x, X); continue; }
       ball(t, x, 0.81, 0, 0.05, L.f); rod(t, x, 0, 0.47, 0.8, 0.026, L.f); shell(t, [[0.52, 0.034, 0.038, x, 0, dark(a, 0.65)], [0.55, 0.047, 0.05, x, 0.004], [0.66, 0.055, 0.058, x + out * 0.3, 0.004], [0.76, 0.052, 0.056, x + out * 0.4, 0], [0.785, 0.034, 0.038, x + out * 0.3, 0]], a, 0.66, 14);
       if (le < 2) rod(t, x - out * 2.2, -0.045, 0.52, 0.74, 0.009, '#a5adb1'); else on(t).box(x + s * 0.05 - 0.008, 0.58, -0.03, x + s * 0.05 + 0.012, 0.74, 0.03, b); if (le > 1) lit(L.g, c => on(t).box(x + s * 0.064 - 0.003, 0.61, -0.005, x + s * 0.064 + 0.003, 0.72, 0.005, c));
@@ -255,8 +292,8 @@
     }
     /* arms */
     for (const [s, k] of [[1, 'L'], [-1, 'R']]) {
-      const thin = ar < 1 && s > 0, a = thin ? '#5f6b45' : ar < 1 ? '#96803c' : A.a, b = hu('mArms') ? AN.a : thin ? '#4d5836' : A.b, sx = s * 0.17, ex = s * 0.179, wx = s * 0.186, m = 'a' + k, e = 'e' + k, h = s < 0 ? 'wR' : 'eL', w = thin ? 0.7 : 1 + ar * 0.07;
-      if (hu('mArms')) armOf(s, m, e, sx, ex, wx); else {
+      const thin = ar < 1 && s > 0, a = thin ? '#5f6b45' : ar < 1 ? '#96803c' : A.a, b = hu('mArms') ? AN.a : du('mArms') ? DU.a2 : thin ? '#4d5836' : A.b, sx = s * 0.17, ex = s * 0.179, wx = s * 0.186, m = 'a' + k, e = 'e' + k, h = s < 0 ? 'wR' : 'eL', w = thin ? 0.7 : 1 + ar * 0.07;
+      if (hu('mArms')) armOf(s, m, e, sx, ex, wx); else if (du('mArms')) guard(s, m, e, sx, ex, wx); else {
       ball(m, sx, 1.215, -0.008, 0.05, A.f); rod(m, sx + s * 0.004, -0.01, 1.0, 1.2, 0.02, A.f); if (!thin) shell(m, [[1.04, 0.026, 0.028, ex, -0.01, dark(a, 0.6)], [1.06, 0.036 * w, 0.038 * w, ex, -0.01], [1.14, 0.04 * w, 0.042 * w, sx + s * 0.006, -0.01], [1.17, 0.028, 0.03, sx + s * 0.004, -0.008]], a, 0.66, 12); else { rod(m, sx + s * 0.03, 0.015, 1.01, 1.19, 0.008, '#a5adb1'); rod(m, sx - s * 0.01, -0.035, 1.01, 1.19, 0.006, '#b8322c'); }
       // shoulder shell
       const r = 0.058 + ar * 0.007 + pl * 0.002; if (!thin) shell(m, [[1.19, r * 0.9, r, sx + s * 0.014, -0.008, dark(A.a, 0.6)], [1.205, r, r * 1.08, sx + s * 0.014, -0.008], [1.245, r * 0.92, r, sx + s * 0.01, -0.008], [1.272, r * 0.6, r * 0.66, sx + s * 0.004, -0.008], [1.28, 0.01, 0.01, sx, -0.008]], A.a, 0.7, 14);
@@ -268,7 +305,7 @@
       on(h).box(wx - 0.02, 0.715, -0.03, wx + 0.022, 0.785, 0.042, A.f); for (let i = 0; i < 4; i++) { const z = -0.026 + i * 0.019; if (s < 0) g.box(wx - 0.022, 0.668, z, wx + 0.02, 0.682, z + 0.015, b).box(wx - 0.03, 0.676, z, wx - 0.018, 0.735, z + 0.015, b).box(wx + 0.062, 0.68, z, wx + 0.073, 0.708, z + 0.015, b).box(wx + 0.018, 0.664, z, wx + 0.07, 0.678, z + 0.015, b); else g.box(wx + 0.008, 0.672, z, wx + 0.022, 0.72, z + 0.015, b).box(wx - 0.014, 0.645, z, wx + 0.016, 0.66, z + 0.015, b).box(wx + 0.002, 0.655, z, wx + 0.018, 0.68, z + 0.015, b); } g.box(wx - s * 0.02 - 0.008, 0.7, 0.036, wx - s * 0.02 + 0.008, 0.755, 0.052, b);
     }
     /* head: one good lens at first, then two, then a visor that gets sharper */
-    if (hu('mHead')) face(); else {
+    if (hu('mHead')) face(); else if (du('mHead')) mask(); else {
     rod('head', 0, -0.005, 1.29, 1.38, 0.032, E.f); for (const s of [-1, 1]) rod('head', s * 0.034, -0.02, 1.27, 1.37, 0.008, '#8f999e'); const HD = wear && wear.mHead, h = ey > 2 ? [[1.345, 0.034, 0.05, 0, 0.018], [1.37, 0.055, 0.074, 0, 0.012], [1.43, 0.072, 0.09, 0, 0.004], [1.48, 0.07, 0.092, 0, -0.004], [1.515, 0.05, 0.068, 0, -0.014], [1.53, 0.012, 0.02, 0, -0.018]] : [[1.345, 0.045, 0.05, 0, 0.008, dark(E.a, 0.6)], [1.365, 0.066, 0.072, 0, 0.008], [1.42, 0.074, 0.08, 0, 0.004], [1.48, 0.072, 0.08, 0, 0], [1.505, 0.058, 0.064, 0, -0.002], [1.515, 0.02, 0.02, 0, -0.004]]; if (!HD) { shell('head', h, ey > 2 ? E.a : ey ? E.a : '#77695a', ey > 2 ? 0.8 : ey ? 0.6 : 0.42, 16);
     if (ey < 1) { on('head').box(-0.066, 1.4, 0.07, 0.066, 1.468, 0.086, '#2b2724').box(-0.062, 1.47, 0.066, 0.07, 1.486, 0.094, '#8f5a34').box(-0.045, 1.352, 0.06, 0.045, 1.388, 0.082, '#4b4038'); for (let i = 0; i < 4; i++) g.box(-0.036 + i * 0.02, 1.356, 0.08, -0.026 + i * 0.02, 1.384, 0.0855, '#17130f'); lens('head', 0.024, 1.434, 0.092, 0.025, '#8b9599', E.g); lens('head', -0.036, 1.43, 0.084, 0.01, '#5f5348', '#5a2a14'); rod('head', -0.062, -0.01, 1.49, 1.56, 0.005, '#a5adb1', { dx: -0.02 }); rod('head', -0.082, -0.01, 1.555, 1.6, 0.004, '#a5adb1', { dx: -0.06, dz: -0.02 }); on('head').box(-0.078, 1.44, -0.06, -0.06, 1.5, 0.04, '#4a2a1c').box(-0.03, 1.5, -0.05, 0.03, 1.52, 0.04, '#4a2a1c').box(0.07, 1.4, -0.03, 0.09, 1.46, 0.03, '#6f7a4a'); }
     else if (ey < 2) { on('head').box(-0.064, 1.4, 0.07, 0.064, 1.47, 0.088, E.f).box(-0.04, 1.355, 0.062, 0.04, 1.385, 0.084, E.b); for (const s of [-1, 1]) { lens('head', s * 0.03, 1.436, 0.09, 0.016, E.b, E.g); on('head').box(s * 0.08 - 0.01, 1.4, -0.03, s * 0.08 + 0.01, 1.46, 0.03, E.t); } rod('head', -0.07, -0.02, 1.47, 1.6, 0.004, '#c9ced0'); }
@@ -303,6 +340,6 @@
     on('head').box(j.eye[0] - 0.02, j.eye[1] - 0.016, j.eye[2] + 0.004, j.eye[0] + 0.024, j.eye[1] + 0.018, j.eye[2] + 0.018, '#20282c').box(j.hw - 0.012, j.eye[1] - 0.01, j.zc, j.hw + 0.012, j.eye[1] + 0.012, j.eye[2] + 0.012, '#4a565e'); L('head', j.eye[0] - 0.012, j.eye[1] - 0.009, j.eye[2] + 0.016, j.eye[0] + 0.016, j.eye[1] + 0.011, j.eye[2] + 0.022);
     on('spine').box(-0.07, j.sh[1] - 0.26, j.back - 0.075, 0.07, j.sh[1] - 0.05, j.back - 0.015, '#39434a'); for (const s of [-1, 1]) L('spine', s * 0.045 - 0.008, j.sh[1] - 0.23, j.back - 0.081, s * 0.045 + 0.008, j.sh[1] - 0.08, j.back - 0.073); for (const s of [-1, 1]) L('spine', s * 0.05 - 0.004, 0.99, j.chest + 0.0, s * 0.05 + 0.004, j.sh[1] - 0.09, j.chest + 0.02);
   }
-  window.Robot = { ANDROID, whole, MARKET, ask, bid, shelf, LIST, WORTH, COSTS, PART, PSLOT, PLAIN, gives, MAX, MODS, RELIC, WANT, BUY, PAL, NAME, fresh, cost, sum, mark, title, next, find, price, build, chrome, tech };
+  window.Robot = { SETS, whole, MARKET, ask, bid, shelf, LIST, WORTH, COSTS, PART, PSLOT, PLAIN, gives, MAX, MODS, RELIC, WANT, BUY, PAL, NAME, fresh, cost, sum, mark, title, next, find, price, build, chrome, tech };
   if (typeof module !== 'undefined') module.exports = window.Robot;
 })();
